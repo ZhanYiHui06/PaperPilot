@@ -6,6 +6,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-6d1460ee",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/projects.html",
         "interactions": [
@@ -50,11 +62,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -63,6 +70,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 0,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-42985096",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/project-new.html",
         "interactions": [
@@ -122,11 +141,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -135,6 +149,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 480,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-a8ebf996",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/overview.html",
         "interactions": [
@@ -194,11 +220,6 @@
             "transitionLabel": "进入代码版本"
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -207,6 +228,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 960,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-1bef6ca0",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/code-versions.html",
         "interactions": [
@@ -271,11 +304,6 @@
             "transitionLabel": "进入实验记录"
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -284,6 +312,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 480,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-208e77b5",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/code-compare.html",
         "interactions": [
@@ -363,11 +403,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -376,6 +411,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 1440,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-552d24a9",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/experiments.html",
         "interactions": [
@@ -435,11 +482,6 @@
             "transitionLabel": "进入论文撰写"
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -448,6 +490,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 1920,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-966dfe64",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/writing.html",
         "interactions": [
@@ -507,11 +561,6 @@
             "transitionLabel": "进入投稿追踪"
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -520,6 +569,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 2400,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-4fa703f2",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/submission.html",
         "interactions": [
@@ -584,11 +645,6 @@
             "transitionLabel": "进入数据导出"
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -597,6 +653,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 960,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-64192cda",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/submission-detail.html",
         "interactions": [
@@ -676,11 +744,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -689,6 +752,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 2880,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-5cb0d3a9",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/export.html",
         "interactions": [
@@ -743,11 +818,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -756,6 +826,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 1440,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-496ef387",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/archive.html",
         "interactions": [
@@ -775,11 +857,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -788,6 +865,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 1920,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-a44cd569",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/settings.html",
         "interactions": [
@@ -807,11 +896,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -820,6 +904,18 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 2400,
+        "y": 373,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-7287f9fa",
+          "measuredAt": 1796485680318
+        }
+      },
       "devMetadata": {
         "htmlSrc": "pages/about.html",
         "interactions": [
@@ -839,11 +935,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     },
     {
@@ -852,6 +943,11 @@
       "type": "page",
       "version": 1,
       "createdAt": 1796478572464,
+      "canvasData": {
+        "x": 2880,
+        "y": 373,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/not-found.html",
         "interactions": [
@@ -881,11 +977,6 @@
             "hideEdge": true
           }
         ]
-      },
-      "canvasData": {
-        "x": 0,
-        "y": 0,
-        "group": 0
       }
     }
   ],
