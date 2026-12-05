@@ -13,7 +13,7 @@ import { matchesPaperTitle, useSubmissionStore } from './store';
 // Poll interval — fetch new emails every 5 minutes while configured
 const EMAIL_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
-function SubmissionManagerPageComp(): React.ReactElement {
+function SubmissionManagerPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const theme = useTheme();

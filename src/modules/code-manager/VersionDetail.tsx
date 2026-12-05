@@ -21,7 +21,13 @@ function VersionDetailComp({ version }: VersionDetailProps): React.ReactElement 
 
   const isRegenerating = regeneratingId === version.id;
   const isDeleting = deletingId === version.id;
-  const canRegenerate = !!version.diff_text;
+  // Regeneration summarizes the diff, or falls back to the stored file content.
+  const canRegenerate = !!version.diff_text || !!version.file_content;
+  const summaryPlaceholder = isRegenerating
+    ? '正在生成 AI 摘要…'
+    : canRegenerate
+      ? '暂无 AI 摘要，点击右上角"重新生成"创建。'
+      : '暂无 AI 摘要，且未提供 diff 或代码内容，无法自动生成。';
 
   const handleRegenerate = (): void => {
     void regenerateSummary(version);
@@ -186,9 +192,7 @@ function VersionDetailComp({ version }: VersionDetailProps): React.ReactElement 
               fontStyle: 'italic',
             }}
           >
-            {canRegenerate
-              ? '暂无 AI 摘要，点击右上角"重新生成"创建。'
-              : '暂无 AI 摘要，且未提供 diff 内容，无法自动生成。'}
+            {summaryPlaceholder}
           </p>
         )}
       </Card>

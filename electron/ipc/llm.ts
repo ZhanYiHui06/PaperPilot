@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import { createHash } from 'crypto';
 import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage } from '@langchain/core/messages';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
@@ -21,7 +22,10 @@ const SYSTEM_PROMPTS: Record<string, string> = {
 let modelCache: { configKey: string; model: ChatOpenAI } | null = null;
 
 function configKey(c: LLMConfig): string {
-  return `${c.provider}|${c.api_key}|${c.model}|${c.base_url}`;
+  // Hash the API key so the raw secret never lives in the long-lived cache key
+  // (it would otherwise be exposed in heap / crash dumps).
+  const keyHash = createHash('sha256').update(c.api_key ?? '').digest('hex');
+  return `${c.provider}|${keyHash}|${c.model}|${c.base_url}`;
 }
 
 function getModel(config: LLMConfig): ChatOpenAI {

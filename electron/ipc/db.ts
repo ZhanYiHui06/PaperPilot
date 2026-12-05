@@ -20,12 +20,16 @@ import {
   listExperiments,
   createExperiment,
   updateExperiment,
+  deleteExperiment,
   listLatexVersions,
   createLatexVersion,
+  listLatexVersionFiles,
+  deleteLatexVersion,
   listEmails,
   insertEmail,
   getEmailById,
   updateEmail,
+  deleteEmail,
   getLLMConfig,
   updateLLMConfig,
   getEmailConfig,
@@ -84,17 +88,27 @@ export function registerDatabaseIpc(): void {
   ipcMain.handle(IPC_CHANNELS.DB_EXPERIMENTS_UPDATE, async (_e, id: string, input) =>
     updateExperiment(id, input),
   );
+  ipcMain.handle(IPC_CHANNELS.DB_EXPERIMENTS_DELETE, async (_e, id: string) =>
+    deleteExperiment(id),
+  );
 
   // LaTeX Versions
   ipcMain.handle(IPC_CHANNELS.DB_LATEX_VERSIONS_LIST, async (_e, projectId: string) =>
     listLatexVersions(projectId),
   );
   ipcMain.handle(IPC_CHANNELS.DB_LATEX_VERSIONS_CREATE, async (_e, input) => createLatexVersion(input));
+  ipcMain.handle(IPC_CHANNELS.DB_LATEX_VERSIONS_DELETE, async (_e, id: string) =>
+    deleteLatexVersion(id),
+  );
+  ipcMain.handle(IPC_CHANNELS.DB_LATEX_VERSION_FILES_LIST, async (_e, versionId: string) =>
+    listLatexVersionFiles(versionId),
+  );
 
   // Emails
   ipcMain.handle(IPC_CHANNELS.DB_EMAILS_LIST, async (_e, projectId: string) => listEmails(projectId));
   ipcMain.handle(IPC_CHANNELS.DB_EMAILS_CREATE, async (_e, input) => insertEmail(input));
   ipcMain.handle(IPC_CHANNELS.DB_EMAILS_UPDATE, async (_e, id: string, input) => updateEmail(id, input));
+  ipcMain.handle(IPC_CHANNELS.DB_EMAILS_DELETE, async (_e, id: string) => deleteEmail(id));
 
   // LLM Config
   ipcMain.handle(IPC_CHANNELS.DB_LLM_CONFIG_GET, async () => getLLMConfig());

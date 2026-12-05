@@ -10,17 +10,19 @@ import { registerLatexIpc } from './ipc/latex';
 import { registerLatexFileIpc } from './ipc/latex-files';
 import { registerWindowIpc, attachWindowEvents } from './ipc/window';
 import { initDatabase } from '../database/db';
+import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
-// In dev mode, redirect userData to a local .data directory.
-// The TRAE IDE sandbox blocks writes to %APPDATA%\paperpilot, which
-// prevents Electron from creating GPU cache, Network cache, Local Storage, etc.
+// Opt-in sandbox mode (PAPER_PILOT_SANDBOX=1): redirect userData to a local
+// .data directory. Sandboxed IDEs (e.g. TRAE) block writes to %APPDATA%\paperpilot,
+// which prevents Electron from creating GPU cache, Network cache, Local Storage, etc.
 // This must be called before app.whenReady() so all paths use the new location.
-if (process.env.ELECTRON_RENDERER_URL) {
-  const localDataDir = join(process.cwd(), '.data', 'electron');
+if (isSandboxMode()) {
+  const localDataDir = getSandboxUserDataDir();
   if (!existsSync(localDataDir)) {
     mkdirSync(localDataDir, { recursive: true });
   }
   app.setPath('userData', localDataDir);
+  console.log(`[devEnv] PAPER_PILOT_SANDBOX=1 — userData redirected to ${localDataDir}`);
 }
 
 // Single instance lock — ensure only one PaperPilot instance runs at a time.

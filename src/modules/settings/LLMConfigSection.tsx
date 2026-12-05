@@ -191,7 +191,7 @@ const DEFAULT_LLM_CONFIG: Partial<LLMConfig> = {
   base_url: 'https://api.deepseek.com/v1',
 };
 
-export function LLMConfigSection(): React.ReactElement {
+export function LLMConfigSection(): React.ReactElement | null {
   const [form] = Form.useForm<LLMConfig>();
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);

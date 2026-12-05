@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import { Button, Empty, Tag } from '@lobehub/ui';
-import { Mail, MailOpen, Sparkles } from 'lucide-react';
+import { Button, Empty, Tag, toast } from '@lobehub/ui';
+import { Modal } from 'antd';
+import { Mail, MailOpen, Sparkles, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { useTheme } from 'antd-style';
@@ -22,6 +23,8 @@ function EmailDetailContent({ email }: EmailDetailContentProps): React.ReactElem
   const togglingReadId = useSubmissionStore((s) => s.togglingReadId);
   const reclassifyEmail = useSubmissionStore((s) => s.reclassifyEmail);
   const toggleRead = useSubmissionStore((s) => s.toggleRead);
+  const deleteEmail = useSubmissionStore((s) => s.deleteEmail);
+  const deletingId = useSubmissionStore((s) => s.deletingId);
 
   if (!email) {
     return (
@@ -46,7 +49,30 @@ function EmailDetailContent({ email }: EmailDetailContentProps): React.ReactElem
   const isRead = email.is_read === 1;
   const isReclassifying = reclassifyingId === email.id;
   const isTogglingRead = togglingReadId === email.id;
+  const isDeleting = deletingId === email.id;
   const receivedDate = new Date(email.received_at);
+
+  const handleDelete = (): void => {
+    Modal.confirm({
+      title: '删除邮件',
+      content: `确定要删除「${email.subject || '(无主题)'}」吗？此操作不可撤销。`,
+      okText: '删除',
+      okType: 'danger',
+      cancelText: '取消',
+      centered: true,
+      onOk: async () => {
+        try {
+          await deleteEmail(email.id);
+          toast.success({ title: '邮件已删除' });
+        } catch (e: unknown) {
+          toast.error({
+            title: '删除失败',
+            description: e instanceof Error ? e.message : String(e),
+          });
+        }
+      },
+    });
+  };
 
   return (
     <div
@@ -77,7 +103,7 @@ function EmailDetailContent({ email }: EmailDetailContentProps): React.ReactElem
           </Tag>
         )}
         {email.email_type === 'other' && (
-          <Tag variant="outline" color="default" shape="round">
+          <Tag variant="outlined" color="default" shape="round">
             {EMAIL_TYPE_LABELS.other}
           </Tag>
         )}
@@ -118,6 +144,14 @@ function EmailDetailContent({ email }: EmailDetailContentProps): React.ReactElem
           onClick={() => toggleRead(email)}
         >
           {isRead ? '标为未读' : '标为已读'}
+        </Button>
+        <Button
+          danger
+          icon={<Trash2 size={16} />}
+          loading={isDeleting}
+          onClick={handleDelete}
+        >
+          删除
         </Button>
       </div>
 
@@ -204,7 +238,7 @@ interface EmailDetailProps {
 
 // Wrapper that resolves the selected email from the store and renders the detail.
 // Only paper-title-matched emails are previewable, matching the left list.
-function EmailDetailComp({ loading }: EmailDetailProps): React.ReactElement {
+function EmailDetailComp({ loading }: EmailDetailProps): React.ReactElement | null {
   const emails = useSubmissionStore((s) => s.emails);
   const selectedId = useSubmissionStore((s) => s.selectedId);
   const paperTitle = useSubmissionStore((s) => s.paperTitle);

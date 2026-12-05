@@ -352,15 +352,28 @@ function getBinaryVersion(binaryPath: string): Promise<string | null> {
   });
 }
 
-function getEngineStatusSync(): LatexEngineStatus {
+// Resolved tectonic version, keyed by binary path. Reading the version means
+// spawning the binary, so cache it — the settings page asks for status on every
+// mount and must not pay for a subprocess each time. Cleared when the binary
+// disappears or is replaced by a fresh install.
+let cachedVersion: { binaryPath: string; version: string } | null = null;
+
+async function getEngineStatus(): Promise<LatexEngineStatus> {
   const binaryPath = getBinaryPath();
   if (!existsSync(binaryPath)) {
+    cachedVersion = null;
     return { installed: false, version: null, binaryPath: null };
   }
-  // Version check is async — return installed=true with placeholder; caller
-  // can request version separately if needed. We avoid blocking the sync
-  // status call on a subprocess.
-  return { installed: true, version: 'unknown', binaryPath };
+  if (cachedVersion && cachedVersion.binaryPath === binaryPath) {
+    return { installed: true, version: cachedVersion.version, binaryPath };
+  }
+  const version = await getBinaryVersion(binaryPath);
+  // Only cache a successfully reported version — a failed probe (binary present
+  // but not executable yet) should be retried on the next status call.
+  if (version) {
+    cachedVersion = { binaryPath, version };
+  }
+  return { installed: true, version: version ?? 'unknown', binaryPath };
 }
 
 async function ensureTectonic(
@@ -372,10 +385,13 @@ async function ensureTectonic(
 
   const binaryPath = getBinaryPath();
   if (existsSync(binaryPath)) {
-    const version = await getBinaryVersion(binaryPath);
+    const status = await getEngineStatus();
     send({ stage: 'done', message: 'Tectonic 已就绪' });
-    return { installed: true, version: version ?? 'unknown', binaryPath };
+    return status;
   }
+
+  // Binary is missing — any cached version belongs to a previous install.
+  cachedVersion = null;
 
   const engineDir = getEngineDir();
   if (!existsSync(engineDir)) {
@@ -447,6 +463,7 @@ async function ensureTectonic(
   if (!version) {
     throw new Error('Tectonic binary installed but failed to report its version');
   }
+  cachedVersion = { binaryPath, version };
 
   send({ stage: 'done', message: `Tectonic ${version} 安装完成` });
   return { installed: true, version, binaryPath };
@@ -473,7 +490,7 @@ function extractErrors(log: string): string[] {
 
 // --- System TeX engine detection ------------------------------------------
 // Checks whether pdflatex / xelatex / lualatex are available on PATH.
-// Tectonic is bundled and tracked separately via getEngineStatusSync.
+// Tectonic is bundled and tracked separately via getEngineStatus.
 
 const SYSTEM_ENGINE_BINARIES: Record<Exclude<LatexEngineType, 'tectonic'>, string> = {
   pdflatex: 'pdflatex',
@@ -880,12 +897,7 @@ async function compileProject(
 
 export function registerLatexIpc(): void {
   ipcMain.handle(IPC_CHANNELS.LATEX_GET_ENGINE_STATUS, async (): Promise<LatexEngineStatus> => {
-    const status = getEngineStatusSync();
-    if (status.installed) {
-      const version = await getBinaryVersion(status.binaryPath);
-      return { installed: true, version: version ?? 'unknown', binaryPath: status.binaryPath };
-    }
-    return status;
+    return getEngineStatus();
   });
 
   ipcMain.handle(

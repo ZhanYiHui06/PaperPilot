@@ -56,15 +56,6 @@ export interface CreateProgressNodeInput {
   status?: ProgressNodeStatus;
 }
 
-export interface SubmissionBranch {
-  id: string;
-  project_id: string;
-  label: string;
-  target_venue: string | null;
-  status: string;
-  created_at: string;
-}
-
 export interface CodeVersion {
   id: string;
   project_id: string;
@@ -101,6 +92,20 @@ export interface LatexVersion {
   timestamp: string;
   git_commit_hash: string | null;
 }
+
+// A single file captured in a LaTeX version snapshot.
+export interface LatexVersionFile {
+  id: string;
+  version_id: string;
+  /** Path relative to the project root, e.g. "sections/intro.tex". */
+  path: string;
+  /** UTF-8 text content, or base64 when `is_binary` is true. */
+  content: string | null;
+  is_binary: boolean;
+}
+
+// Snapshot payload used when creating a version — ids are assigned by the DB.
+export type LatexVersionFileInput = Omit<LatexVersionFile, 'id' | 'version_id'>;
 
 export type EmailType = 'review' | 'decision' | 'revision' | 'other';
 
@@ -266,13 +271,17 @@ export const IPC_CHANNELS = {
   DB_EXPERIMENTS_LIST: 'db:experiments:list',
   DB_EXPERIMENTS_CREATE: 'db:experiments:create',
   DB_EXPERIMENTS_UPDATE: 'db:experiments:update',
+  DB_EXPERIMENTS_DELETE: 'db:experiments:delete',
 
   DB_LATEX_VERSIONS_LIST: 'db:latexVersions:list',
   DB_LATEX_VERSIONS_CREATE: 'db:latexVersions:create',
+  DB_LATEX_VERSIONS_DELETE: 'db:latexVersions:delete',
+  DB_LATEX_VERSION_FILES_LIST: 'db:latexVersions:listFiles',
 
   DB_EMAILS_LIST: 'db:emails:list',
   DB_EMAILS_CREATE: 'db:emails:create',
   DB_EMAILS_UPDATE: 'db:emails:update',
+  DB_EMAILS_DELETE: 'db:emails:delete',
 
   DB_LLM_CONFIG_GET: 'db:llmConfig:get',
   DB_LLM_CONFIG_UPDATE: 'db:llmConfig:update',
@@ -325,6 +334,8 @@ export const IPC_CHANNELS = {
   LATEX_GET_MAIN_FILE: 'latex:getMainFile',
   LATEX_SET_MAIN_FILE: 'latex:setMainFile',
   LATEX_GET_FILE_PATH: 'latex:getFilePath',
+  LATEX_SNAPSHOT_PROJECT: 'latex:snapshotProject',
+  LATEX_RESTORE_VERSION: 'latex:restoreVersion',
 
   WINDOW_MINIMIZE: 'window:minimize',
   WINDOW_MAXIMIZE: 'window:maximize',

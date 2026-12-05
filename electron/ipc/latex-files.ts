@@ -1,5 +1,5 @@
 import { ipcMain, app, type IpcMainInvokeEvent } from 'electron';
-import { join, dirname, extname, relative } from 'path';
+import { join, dirname, extname, relative, resolve, sep } from 'path';
 import {
   existsSync,
   mkdirSync,
@@ -11,7 +11,8 @@ import {
 } from 'fs';
 import { spawn, execFile } from 'child_process';
 import { IPC_CHANNELS } from '../../shared/types';
-import type { LatexFileNode, LatexEngineType } from '../../shared/types';
+import type { LatexFileNode, LatexEngineType, LatexVersionFileInput } from '../../shared/types';
+import { listLatexVersionFiles } from '../../database/db';
 
 // --- Config ---------------------------------------------------------------
 
@@ -162,6 +163,122 @@ function buildFileTree(dir: string, relativeTo: string, mainFile: string | null)
   });
 
   return nodes;
+}
+
+// --- Version snapshots ----------------------------------------------------
+
+// Extensions read as UTF-8 text. Everything else is stored as base64 so binary
+// assets (PDF / PNG / EPS) round-trip byte-for-byte when a version is restored.
+const SNAPSHOT_TEXT_EXTENSIONS = new Set([
+  'tex', 'bib', 'sty', 'cls', 'txt', 'md', 'csv', 'json', 'js', 'ts',
+  'jsx', 'tsx', 'py', 'sh', 'bat', 'yml', 'yaml', 'xml', 'html', 'css',
+  'scss', 'less', 'ini', 'cfg', 'conf', 'log', 'rtf', 'markdown', 'def', 'lco',
+]);
+
+function isTextSnapshotFile(filePath: string): boolean {
+  return SNAPSHOT_TEXT_EXTENSIONS.has(extname(filePath).slice(1).toLowerCase());
+}
+
+// Flatten a file tree into relative file paths (same skip rules as the tree).
+function flattenFileTree(nodes: LatexFileNode[]): string[] {
+  const paths: string[] = [];
+  for (const node of nodes) {
+    if (node.type === 'directory') {
+      if (node.children) paths.push(...flattenFileTree(node.children));
+    } else {
+      paths.push(node.path);
+    }
+  }
+  return paths;
+}
+
+// Resolve a snapshot path inside the project directory; rejects paths that
+// would escape it (e.g. "../" entries).
+function resolveInsideProject(projectDir: string, relativePath: string): string | null {
+  const fullPath = resolve(projectDir, relativePath);
+  if (fullPath !== projectDir && !fullPath.startsWith(projectDir + sep)) return null;
+  return fullPath;
+}
+
+// Read every project file in one pass so a version can be diffed and restored.
+export function snapshotProjectFiles(projectId: string): LatexVersionFileInput[] {
+  const projectDir = getProjectDir(projectId);
+  const paths = flattenFileTree(buildFileTree(projectDir, projectDir, null));
+  const snapshot: LatexVersionFileInput[] = [];
+  for (const relativePath of paths) {
+    const fullPath = join(projectDir, relativePath);
+    try {
+      if (isTextSnapshotFile(relativePath)) {
+        snapshot.push({
+          path: relativePath,
+          content: readFileSync(fullPath, 'utf-8'),
+          is_binary: false,
+        });
+      } else {
+        snapshot.push({
+          path: relativePath,
+          content: readFileSync(fullPath).toString('base64'),
+          is_binary: true,
+        });
+      }
+    } catch {
+      // Skip files that cannot be read (locked, removed mid-scan, …)
+    }
+  }
+  return snapshot;
+}
+
+// Write a version's snapshot back to disk: files missing from the snapshot are
+// removed, snapshot files overwrite whatever is there now.
+export function restoreVersionFiles(
+  projectId: string,
+  versionId: string,
+): { restored: number; removed: number } {
+  const snapshot = listLatexVersionFiles(versionId);
+  if (snapshot.length === 0) {
+    throw new Error('该版本没有文件快照，无法恢复');
+  }
+
+  const projectDir = getProjectDir(projectId);
+  const snapshotPaths = new Set(snapshot.map((f) => f.path));
+
+  let removed = 0;
+  for (const relativePath of flattenFileTree(buildFileTree(projectDir, projectDir, null))) {
+    if (snapshotPaths.has(relativePath)) continue;
+    const fullPath = resolveInsideProject(projectDir, relativePath);
+    if (!fullPath) continue;
+    try {
+      rmSync(fullPath, { force: true });
+      removed++;
+    } catch {
+      // Best-effort — a file that cannot be removed is left in place.
+    }
+  }
+
+  let restored = 0;
+  for (const file of snapshot) {
+    const fullPath = resolveInsideProject(projectDir, file.path);
+    if (!fullPath) continue;
+    const dir = dirname(fullPath);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+    if (file.is_binary) {
+      writeFileSync(fullPath, Buffer.from(file.content ?? '', 'base64'));
+    } else {
+      writeFileSync(fullPath, file.content ?? '', 'utf-8');
+    }
+    restored++;
+  }
+
+  // Keep the project config pointing at a main file that still exists.
+  const config = loadProjectConfig(projectId);
+  if (config.mainFile && !snapshotPaths.has(config.mainFile)) {
+    config.mainFile = findMainTexFile(projectDir);
+    saveProjectConfig(projectId, config);
+  }
+
+  return { restored, removed };
 }
 
 // --- Zip extraction -------------------------------------------------------
@@ -440,6 +557,26 @@ export function registerLatexFileIpc(): void {
       const config = loadProjectConfig(projectId);
       config.mainFile = filePath;
       saveProjectConfig(projectId, config);
+    },
+  );
+
+  // Read every project file in a single call — used to snapshot a version
+  ipcMain.handle(
+    IPC_CHANNELS.LATEX_SNAPSHOT_PROJECT,
+    async (_e: IpcMainInvokeEvent, projectId: string): Promise<LatexVersionFileInput[]> => {
+      return snapshotProjectFiles(projectId);
+    },
+  );
+
+  // Write a version's snapshot back to the project directory
+  ipcMain.handle(
+    IPC_CHANNELS.LATEX_RESTORE_VERSION,
+    async (
+      _e: IpcMainInvokeEvent,
+      projectId: string,
+      versionId: string,
+    ): Promise<{ restored: number; removed: number }> => {
+      return restoreVersionFiles(projectId, versionId);
     },
   );
 }

@@ -9,6 +9,8 @@ import type {
   CodeVersion,
   Experiment,
   LatexVersion,
+  LatexVersionFile,
+  LatexVersionFileInput,
   Email,
   EmailType,
   LLMConfig,
@@ -20,6 +22,7 @@ import type {
   EmailTestResult,
   LLMTestResult,
   LLMClassifyEmailResult,
+  ParsedExperimentData,
   LatexCompileResult,
   LatexEngineStatus,
   LatexEngineProgress,
@@ -56,15 +59,21 @@ interface PaperPilotAPI {
       list: (projectId: string) => Promise<Experiment[]>;
       create: (input: Partial<Experiment>) => Promise<Experiment>;
       update: (id: string, input: Partial<Experiment>) => Promise<Experiment>;
+      delete: (id: string) => Promise<void>;
     };
     latexVersions: {
       list: (projectId: string) => Promise<LatexVersion[]>;
-      create: (input: Partial<LatexVersion>) => Promise<LatexVersion>;
+      create: (
+        input: Partial<LatexVersion> & { files?: LatexVersionFileInput[] },
+      ) => Promise<LatexVersion>;
+      delete: (id: string) => Promise<void>;
+      listFiles: (versionId: string) => Promise<LatexVersionFile[]>;
     };
     emails: {
       list: (projectId: string) => Promise<Email[]>;
       create: (input: Partial<Email>) => Promise<Email>;
       update: (id: string, input: Partial<Email>) => Promise<Email>;
+      delete: (id: string) => Promise<void>;
     };
     llmConfig: {
       get: () => Promise<LLMConfig | null>;
@@ -102,6 +111,7 @@ interface PaperPilotAPI {
       content: string,
     ) => Promise<string>;
     classifyEmail: (content: string) => Promise<LLMClassifyEmailResult>;
+    parseExperiment: (logContent: string) => Promise<ParsedExperimentData>;
     testConnection: () => Promise<LLMTestResult>;
   };
   dialog: {
@@ -142,6 +152,11 @@ interface PaperPilotAPI {
     renameFile: (projectId: string, oldPath: string, newPath: string) => Promise<void>;
     getMainFile: (projectId: string) => Promise<string | null>;
     setMainFile: (projectId: string, filePath: string) => Promise<void>;
+    snapshotProject: (projectId: string) => Promise<LatexVersionFileInput[]>;
+    restoreVersion: (
+      projectId: string,
+      versionId: string,
+    ) => Promise<{ restored: number; removed: number }>;
     getFilePath: (file: File) => string;
   };
   window: {

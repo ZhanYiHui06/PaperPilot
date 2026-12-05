@@ -8,6 +8,8 @@ import type {
   CodeVersion,
   Experiment,
   LatexVersion,
+  LatexVersionFile,
+  LatexVersionFileInput,
   Email,
   EmailType,
   LLMConfig,
@@ -74,12 +76,20 @@ const api = {
         ipcRenderer.invoke(IPC_CHANNELS.DB_EXPERIMENTS_CREATE, input),
       update: (id: string, input: Partial<Experiment>): Promise<Experiment> =>
         ipcRenderer.invoke(IPC_CHANNELS.DB_EXPERIMENTS_UPDATE, id, input),
+      delete: (id: string): Promise<void> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_EXPERIMENTS_DELETE, id),
     },
     latexVersions: {
       list: (projectId: string): Promise<LatexVersion[]> =>
         ipcRenderer.invoke(IPC_CHANNELS.DB_LATEX_VERSIONS_LIST, projectId),
-      create: (input: Partial<LatexVersion>): Promise<LatexVersion> =>
+      create: (
+        input: Partial<LatexVersion> & { files?: LatexVersionFileInput[] },
+      ): Promise<LatexVersion> =>
         ipcRenderer.invoke(IPC_CHANNELS.DB_LATEX_VERSIONS_CREATE, input),
+      delete: (id: string): Promise<void> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_LATEX_VERSIONS_DELETE, id),
+      listFiles: (versionId: string): Promise<LatexVersionFile[]> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_LATEX_VERSION_FILES_LIST, versionId),
     },
     emails: {
       list: (projectId: string): Promise<Email[]> =>
@@ -88,6 +98,8 @@ const api = {
         ipcRenderer.invoke(IPC_CHANNELS.DB_EMAILS_CREATE, input),
       update: (id: string, input: Partial<Email>): Promise<Email> =>
         ipcRenderer.invoke(IPC_CHANNELS.DB_EMAILS_UPDATE, id, input),
+      delete: (id: string): Promise<void> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_EMAILS_DELETE, id),
     },
     llmConfig: {
       get: (): Promise<LLMConfig | null> => ipcRenderer.invoke(IPC_CHANNELS.DB_LLM_CONFIG_GET),
@@ -214,6 +226,15 @@ const api = {
       ipcRenderer.invoke(IPC_CHANNELS.LATEX_GET_MAIN_FILE, projectId),
     setMainFile: (projectId: string, filePath: string): Promise<void> =>
       ipcRenderer.invoke(IPC_CHANNELS.LATEX_SET_MAIN_FILE, projectId, filePath),
+    // Read every project file in one call (text as UTF-8, binary as base64).
+    snapshotProject: (projectId: string): Promise<LatexVersionFileInput[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.LATEX_SNAPSHOT_PROJECT, projectId),
+    // Write a version's snapshot back to disk.
+    restoreVersion: (
+      projectId: string,
+      versionId: string,
+    ): Promise<{ restored: number; removed: number }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.LATEX_RESTORE_VERSION, projectId, versionId),
     // Get the filesystem path of a dropped File object (Electron drag-and-drop).
     getFilePath: (file: File): string => webUtils.getPathForFile(file),
   },

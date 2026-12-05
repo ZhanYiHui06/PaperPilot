@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { LatexVersion } from '@shared/types';
+import type { LatexVersion, LatexVersionFileInput } from '@shared/types';
 
 interface LatexEditorState {
   versions: LatexVersion[];
@@ -7,6 +7,7 @@ interface LatexEditorState {
   editorContent: string;
   loading: boolean;
   saving: boolean;
+  restoring: boolean;
   error: string | null;
 
   loadVersions: (projectId: string) => Promise<void>;
@@ -17,6 +18,8 @@ interface LatexEditorState {
     versionLabel: string,
     editorContent: string,
   ) => Promise<LatexVersion>;
+  restoreVersion: (projectId: string, versionId: string) => Promise<void>;
+  deleteVersion: (id: string) => Promise<void>;
 }
 
 export const useLatexEditorStore = create<LatexEditorState>((set, get) => ({
@@ -25,6 +28,7 @@ export const useLatexEditorStore = create<LatexEditorState>((set, get) => ({
   editorContent: '',
   loading: false,
   saving: false,
+  restoring: false,
   error: null,
 
   loadVersions: async (projectId) => {
@@ -59,19 +63,32 @@ export const useLatexEditorStore = create<LatexEditorState>((set, get) => ({
   saveVersion: async (projectId, versionLabel, content) => {
     set({ saving: true, error: null });
     try {
+      // Snapshot every project file in one main-process call so the version
+      // can be diffed and restored later.
+      let files: LatexVersionFileInput[] = [];
+      try {
+        files = await window.api.latex.snapshotProject(projectId);
+      } catch {
+        // Non-fatal: still record the version (e.g. browser dev mock has no FS)
+        files = [];
+      }
+
       // Generate AI summary of the editor content first
       let aiSummary: string | null = null;
-      try {
-        aiSummary = await window.api.llm.summarize('latex', content);
-      } catch {
-        // Non-fatal: persist version without summary if LLM call fails
-        aiSummary = null;
+      if (content.trim()) {
+        try {
+          aiSummary = await window.api.llm.summarize('latex', content);
+        } catch {
+          // Non-fatal: persist version without summary if LLM call fails
+          aiSummary = null;
+        }
       }
 
       const created = await window.api.db.latexVersions.create({
         project_id: projectId,
         version_label: versionLabel,
         ai_summary: aiSummary,
+        files,
       });
       // Insert at head — newest first
       set({
@@ -83,6 +100,37 @@ export const useLatexEditorStore = create<LatexEditorState>((set, get) => ({
     } catch (e) {
       const error = e as Error;
       set({ error: error.message, saving: false });
+      throw error;
+    }
+  },
+
+  restoreVersion: async (projectId, versionId) => {
+    set({ restoring: true, error: null });
+    try {
+      await window.api.latex.restoreVersion(projectId, versionId);
+      set({ restoring: false });
+    } catch (e) {
+      const error = e as Error;
+      set({ error: error.message, restoring: false });
+      throw error;
+    }
+  },
+
+  deleteVersion: async (id) => {
+    set({ error: null });
+    try {
+      await window.api.db.latexVersions.delete(id);
+      const remaining = get().versions.filter((v) => v.id !== id);
+      set({
+        versions: remaining,
+        selectedVersionId:
+          get().selectedVersionId === id
+            ? (remaining[0]?.id ?? null)
+            : get().selectedVersionId,
+      });
+    } catch (e) {
+      const error = e as Error;
+      set({ error: error.message });
       throw error;
     }
   },
