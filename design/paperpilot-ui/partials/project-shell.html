@@ -1,0 +1,786 @@
+<!-- PaperPilot 应用框架片段（SharedFragmentOnly · 由 gen-project-shell 产出）· 插入到 <main> 内部使用，片段本身不含 html / head / body。
+     三个 SLOT 的填充规则：
+     ① SLOT: contextHeader —— 论文页原样保留本片段默认的论文上下文区（page-spec §4.2 canonical，含 back-projects 与 6 个模块标签）；全局页（项目库 / 归档库 / 设置 / 关于 / 未找到）删除它，改用紧随其后被注释掉的「全局页页头模板」，且不得出现模块标签与论文事实。
+     ② SLOT: pageBody —— 页面私有内容写在 state-overlay 锚点之前；必须保留末尾的空 <div data-region="state-overlay"></div>（派生状态页只填充该节点）。
+     ③ SLOT: activeNavItem —— 当前全局导航项删除 data-dom-id 并加 data-active="true"；模块标签用 data-tab-key + data-active="true" 同样处理；禁止重排、重写或复制导航 DOM。
+     共享类（.pp-btn / .pp-card / .pp-tag / .pp-input / .pp-select / .pp-textarea / .pp-table / .pp-empty / .pp-skeleton / .pp-kv / .pp-list-row / .pp-segmented / .pp-icon-16|20|24 / .pp-field / .pp-label / .pp-error）由本片段统一提供，页面只允许使用，不得重定义；颜色只用 var(--pp-*) 与 var(--state-*)。 -->
+<style id="critical-layout">
+  /* ── 关键布局：不依赖 Tailwind 运行时 ───────────────────────── */
+  body {
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .pp-app,
+  .pp-app *,
+  .pp-app *::before,
+  .pp-app *::after {
+    box-sizing: border-box;
+  }
+
+  .pp-app {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--pp-background);
+    color: var(--pp-foreground);
+  }
+
+  .pp-main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pp-scroll {
+    overflow-y: auto;
+    min-height: 0;
+    padding: var(--pp-space-5) var(--pp-space-6) var(--pp-space-6);
+  }
+
+  /* 上下文区与主滚动区共享同一内容栅格：32px 左右内边距 + 1120px 最大宽度 */
+  .pp-context > *,
+  .pp-scroll > * {
+    max-width: 1120px;
+  }
+
+  /* ── 片段内基础复位（避免无 Tailwind 时出现 UA 外边距与 UA 链接色） ── */
+  .pp-app :where(h1, h2, h3, p, dl, dt, dd, ul, ol) {
+    margin: 0;
+  }
+
+  .pp-app :where(ul, ol) {
+    padding: 0;
+    list-style: none;
+  }
+
+  .pp-app :where(a) {
+    color: inherit;
+  }
+
+  /* ── 图标尺寸：仅 16 / 20 / 24 ─────────────────────────────── */
+  .pp-icon-16,
+  .pp-icon-20,
+  .pp-icon-24,
+  .pp-brand-mark,
+  .pp-back svg {
+    flex: none;
+  }
+
+  .pp-icon-16,
+  .pp-back svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pp-icon-20,
+  .pp-brand-mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .pp-icon-24 {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* ── 左导航（全局，4 项） ─────────────────────────────────── */
+  .pp-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-5);
+    min-height: 0;
+    padding: var(--pp-space-5) var(--pp-space-4);
+    background-color: var(--pp-card);
+    border-right: 1px solid var(--pp-line);
+  }
+
+  .pp-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-brand-mark {
+    color: var(--pp-primary);
+  }
+
+  .pp-brand-name {
+    font-size: 14px;
+    line-height: 1.6;
+    font-weight: 600;
+    color: var(--pp-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pp-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-1);
+    min-width: 0;
+  }
+
+  .pp-nav-item {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-3);
+    min-height: 40px;
+    padding: 0 var(--pp-space-3);
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+    font-size: 14px;
+    line-height: 1.6;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .pp-nav-item:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-nav-item[data-active="true"] {
+    background-color: var(--pp-primary-50);
+    color: var(--pp-primary);
+    font-weight: 600;
+  }
+
+  .pp-side-foot {
+    margin-top: auto;
+  }
+
+  /* ── 论文上下文区 ─────────────────────────────────────────── */
+  .pp-context {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-3);
+    padding: var(--pp-space-5) var(--pp-space-6) 0;
+    background-color: var(--pp-background);
+    border-bottom: 1px solid var(--pp-line);
+  }
+
+  .pp-context-top {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-3);
+    min-width: 0;
+  }
+
+  .pp-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    color: var(--pp-ink-2);
+    font-size: 14px;
+    line-height: 1.6;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .pp-back:hover {
+    color: var(--pp-primary);
+  }
+
+  .pp-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pp-space-2) var(--pp-space-6);
+    min-width: 0;
+  }
+
+  .pp-fact {
+    display: flex;
+    align-items: baseline;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-fact dt {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--pp-ink-3);
+    white-space: nowrap;
+  }
+
+  .pp-fact dd {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--pp-foreground);
+  }
+
+  .pp-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pp-space-2) var(--pp-space-5);
+    margin-bottom: -1px;
+    min-width: 0;
+  }
+
+  .pp-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    border-bottom: 2px solid transparent;
+    color: var(--pp-ink-2);
+    font-size: 14px;
+    line-height: 1.6;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .pp-tab:hover {
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab[data-active="true"] {
+    border-bottom-color: var(--pp-primary);
+    color: var(--pp-primary);
+    font-weight: 600;
+  }
+
+  /* ── 共享组件：按钮 ───────────────────────────────────────── */
+  .pp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    min-height: 40px;
+    padding: 0 var(--pp-space-4);
+    border: 1px solid transparent;
+    border-radius: var(--pp-radius-md);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pp-btn-primary {
+    background-color: var(--pp-primary);
+    border-color: var(--pp-primary);
+    color: var(--pp-primary-foreground);
+  }
+
+  .pp-btn-primary:hover:not(:disabled) {
+    background-color: var(--pp-primary-700);
+    border-color: var(--pp-primary-700);
+    transform: translateY(-1px);
+  }
+
+  .pp-btn-primary:active:not(:disabled) {
+    background-color: var(--pp-primary-800);
+    border-color: var(--pp-primary-800);
+    transform: translateY(0);
+  }
+
+  .pp-btn-secondary {
+    background-color: var(--pp-card);
+    border-color: var(--pp-border);
+    color: var(--pp-foreground);
+  }
+
+  .pp-btn-secondary:hover:not(:disabled) {
+    background-color: var(--pp-surface-2);
+    border-color: var(--pp-ink-3);
+    transform: translateY(-1px);
+  }
+
+  .pp-btn-secondary:active:not(:disabled) {
+    background-color: var(--pp-muted);
+    transform: translateY(0);
+  }
+
+  .pp-btn-ghost {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--pp-ink-2);
+  }
+
+  .pp-btn-ghost:hover:not(:disabled) {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-btn-ghost:active:not(:disabled) {
+    background-color: var(--pp-muted);
+    transform: translateY(0);
+  }
+
+  .pp-btn-danger {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--state-error);
+  }
+
+  .pp-btn-danger:hover:not(:disabled) {
+    background-color: var(--pp-surface-2);
+    transform: translateY(-1px);
+  }
+
+  .pp-btn-danger:active:not(:disabled) {
+    background-color: var(--pp-muted);
+    transform: translateY(0);
+  }
+
+  .pp-btn:disabled,
+  .pp-btn[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ── 共享组件：卡片 / 标签 ────────────────────────────────── */
+  .pp-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-3);
+    padding: var(--pp-space-5);
+    background-color: var(--pp-card);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+  }
+
+  a.pp-card,
+  button.pp-card {
+    color: inherit;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  a.pp-card:hover,
+  button.pp-card:hover {
+    border-color: var(--pp-ink-3);
+    transform: translateY(-1px);
+  }
+
+  a.pp-card:active,
+  button.pp-card:active {
+    transform: translateY(0);
+  }
+
+  .pp-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-1);
+    height: 24px;
+    padding: 0 var(--pp-space-2);
+    background-color: var(--pp-surface-2);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-sm);
+    color: var(--pp-ink-2);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  /* ── 共享组件：表单（label 排布 + error 态） ───────────────── */
+  .pp-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-label {
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--pp-ink-2);
+  }
+
+  .pp-error {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--state-error);
+  }
+
+  .pp-input,
+  .pp-select,
+  .pp-textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--pp-space-3);
+    background-color: var(--pp-card);
+    border: 1px solid var(--pp-input);
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .pp-textarea {
+    min-height: 96px;
+    padding: var(--pp-space-3);
+    resize: vertical;
+  }
+
+  .pp-input::placeholder,
+  .pp-textarea::placeholder {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-input:hover:not(:disabled),
+  .pp-select:hover:not(:disabled),
+  .pp-textarea:hover:not(:disabled) {
+    border-color: var(--pp-ink-3);
+  }
+
+  .pp-input:focus-visible,
+  .pp-select:focus-visible,
+  .pp-textarea:focus-visible {
+    border-color: var(--pp-primary);
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 1px;
+  }
+
+  .pp-input:disabled,
+  .pp-select:disabled,
+  .pp-textarea:disabled {
+    background-color: var(--pp-muted);
+    color: var(--pp-ink-3);
+    cursor: not-allowed;
+  }
+
+  .pp-input[aria-invalid="true"],
+  .pp-select[aria-invalid="true"],
+  .pp-textarea[aria-invalid="true"] {
+    border-color: var(--state-error);
+  }
+
+  /* ── 共享组件：表格 / 列表行 / 字段名值 ───────────────────── */
+  .pp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .pp-table th,
+  .pp-table td {
+    height: 48px;
+    padding: 0 var(--pp-space-3);
+    border-bottom: 1px solid var(--pp-line);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .pp-table th {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-ink-2);
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .pp-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .pp-table tbody tr:hover {
+    background-color: var(--pp-surface-2);
+  }
+
+  .pp-list-row {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-4);
+    min-height: 48px;
+    padding: var(--pp-space-3) var(--pp-space-4);
+    border-bottom: 1px solid var(--pp-line);
+    color: var(--pp-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .pp-list-row:last-child {
+    border-bottom: 0;
+  }
+
+  a.pp-list-row:hover,
+  button.pp-list-row:hover {
+    background-color: var(--pp-surface-2);
+  }
+
+  .pp-kv {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--pp-space-2) var(--pp-space-4);
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .pp-kv dt {
+    color: var(--pp-ink-3);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .pp-kv dd {
+    color: var(--pp-foreground);
+    font-size: 14px;
+    line-height: 1.6;
+    min-width: 0;
+  }
+
+  /* ── 共享组件：分段控件（全圆角仅此处与头像使用） ─────────── */
+  .pp-segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-1);
+    padding: var(--pp-space-1);
+    background-color: var(--pp-surface-2);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-full);
+  }
+
+  .pp-segmented > button,
+  .pp-segmented > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--pp-space-4);
+    border: 0;
+    border-radius: var(--pp-radius-full);
+    background-color: transparent;
+    color: var(--pp-ink-2);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pp-segmented > button:hover,
+  .pp-segmented > a:hover {
+    color: var(--pp-foreground);
+  }
+
+  .pp-segmented > [data-active="true"] {
+    background-color: var(--pp-primary);
+    color: var(--pp-primary-foreground);
+  }
+
+  /* ── 共享组件：空状态 / 骨架 ──────────────────────────────── */
+  .pp-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    padding: var(--pp-space-6) var(--pp-space-5);
+    color: var(--pp-ink-2);
+    text-align: center;
+  }
+
+  .pp-empty :where(svg) {
+    width: 24px;
+    height: 24px;
+    color: var(--pp-ink-3);
+  }
+
+  .pp-skeleton {
+    display: block;
+    height: 16px;
+    background-color: var(--pp-muted);
+    border-radius: var(--pp-radius-sm);
+    animation: pp-skeleton-pulse 1200ms linear infinite;
+  }
+
+  @keyframes pp-skeleton-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* ── 交互态：仅 transform / opacity 参与过渡，hover 140ms ─── */
+  .pp-btn,
+  .pp-nav-item,
+  .pp-tab,
+  .pp-back,
+  .pp-list-row,
+  a.pp-card,
+  button.pp-card,
+  .pp-segmented > button,
+  .pp-segmented > a {
+    transition: transform 140ms cubic-bezier(.2, .8, .2, 1), opacity 140ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .pp-btn:focus-visible,
+  .pp-nav-item:focus-visible,
+  .pp-tab:focus-visible,
+  .pp-back:focus-visible,
+  .pp-list-row:focus-visible,
+  a.pp-card:focus-visible,
+  button.pp-card:focus-visible,
+  .pp-segmented > button:focus-visible,
+  .pp-segmented > a:focus-visible {
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 2px;
+  }
+
+  /* ── 断点：< 1200px 左导航收窄为 72px 图标栏 ─────────────── */
+  @media (max-width: 1199px) {
+    .pp-app {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+
+    .pp-side {
+      padding: var(--pp-space-5) var(--pp-space-3);
+    }
+
+    .pp-brand {
+      justify-content: center;
+    }
+
+    .pp-brand-name,
+    .pp-nav-item span,
+    .pp-side-foot {
+      display: none;
+    }
+
+    .pp-nav-item {
+      justify-content: center;
+      padding: 0;
+    }
+  }
+
+  /* ── 断点：< 768px 上下堆叠，左导航转为横向条，主滚动区仍是唯一滚动容器 ── */
+  @media (max-width: 767px) {
+    .pp-app {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100vh;
+    }
+
+    .pp-side {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--pp-space-3);
+      padding: var(--pp-space-2) var(--pp-space-4);
+      border-right: 0;
+      border-bottom: 1px solid var(--pp-line);
+      overflow: hidden;
+    }
+
+    .pp-nav {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--pp-space-2);
+      min-width: 0;
+    }
+
+    .pp-nav-item {
+      flex: none;
+      width: 40px;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .pp-brand-name,
+    .pp-nav-item span,
+    .pp-side-foot {
+      display: none;
+    }
+
+    .pp-context {
+      padding: var(--pp-space-4) var(--pp-space-4) 0;
+    }
+
+    .pp-scroll {
+      padding: var(--pp-space-4);
+    }
+  }
+
+  /* ── 动效降级 ─────────────────────────────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .pp-app *,
+    .pp-app *::before,
+    .pp-app *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+<div class="pp-app" data-viewport-mode="app-shell">
+  <aside class="pp-side" aria-label="全局导航">
+    <div class="pp-brand">
+      <i data-lucide="book-open" class="pp-brand-mark" aria-hidden="true"></i>
+      <span class="pp-brand-name">PaperPilot</span>
+    </div>
+    <!-- SLOT: activeNavItem —— 规则：把当前全局导航项的 data-dom-id 删除，并加上 data-active="true"（激活样式已由本片段提供）；其余三项保持不变。模块标签同理：data-tab-key + data-active="true"。禁止重排、重写或复制导航 DOM。 -->
+    <nav class="pp-nav" data-nav-group="global">
+      <a href="#" class="pp-nav-item" data-nav-key="projects" data-dom-id="nav-projects"><i data-lucide="folder" class="pp-icon-20" aria-hidden="true"></i><span>项目库</span></a>
+      <a href="#" class="pp-nav-item" data-nav-key="archive" data-dom-id="nav-archive"><i data-lucide="archive" class="pp-icon-20" aria-hidden="true"></i><span>归档库</span></a>
+      <a href="#" class="pp-nav-item" data-nav-key="settings" data-dom-id="nav-settings"><i data-lucide="settings" class="pp-icon-20" aria-hidden="true"></i><span>设置</span></a>
+      <a href="#" class="pp-nav-item" data-nav-key="about" data-dom-id="nav-about"><i data-lucide="info" class="pp-icon-20" aria-hidden="true"></i><span>关于</span></a>
+    </nav>
+    <p class="pp-caption pp-side-foot">本地工作区 · 3 篇论文</p>
+  </aside>
+  <div class="pp-main">
+    <!-- BEGIN SLOT: contextHeader -->
+    <header class="pp-context" data-region="context-header">
+      <div class="pp-context-top">
+        <a href="#" class="pp-back" data-dom-id="back-projects"><i data-lucide="arrow-left"></i><span>返回项目库</span></a>
+        <p class="pp-caption">论文上下文</p>
+      </div>
+      <h1 class="pp-title">面向长文档检索的层次化稠密检索方法</h1>
+      <dl class="pp-facts">
+        <div class="pp-fact"><dt>目标会议</dt><dd>ACL 2027</dd></div>
+        <div class="pp-fact"><dt>当前阶段</dt><dd>实验</dd></div>
+        <div class="pp-fact"><dt>最近更新</dt><dd class="pp-num">2026-12-04 21:18</dd></div>
+      </dl>
+      <nav class="pp-tabs" data-nav-group="module" aria-label="论文模块">
+        <a href="#" class="pp-tab" data-tab-key="overview" data-dom-id="tab-overview">总览</a>
+        <a href="#" class="pp-tab" data-tab-key="code" data-dom-id="tab-code">代码版本</a>
+        <a href="#" class="pp-tab" data-tab-key="experiments" data-dom-id="tab-experiments">实验记录</a>
+        <a href="#" class="pp-tab" data-tab-key="writing" data-dom-id="tab-writing">论文撰写</a>
+        <a href="#" class="pp-tab" data-tab-key="submission" data-dom-id="tab-submission">投稿追踪</a>
+        <a href="#" class="pp-tab" data-tab-key="export" data-dom-id="tab-export">数据导出</a>
+      </nav>
+    </header>
+    <!-- 全局页页头模板（默认注释保留）：全局页删除上方论文上下文区后启用本模板，并在标题行追加该页唯一主行动；不得出现模块标签与论文事实。
+    <header class="pp-context" data-region="context-header">
+      <div class="pp-context-top">
+        <p class="pp-caption">全局</p>
+      </div>
+      <h1 class="pp-title">项目库</h1>
+      <p class="pp-body">全部论文按推进阶段排列，可直接进入当前论文。</p>
+    </header>
+    -->
+    <!-- END SLOT: contextHeader -->
+    <div class="pp-scroll overflow-y-auto" data-scroll-region="primary">
+      <!-- BEGIN SLOT: pageBody -->
+      <!-- 页面私有内容写在下面这段之前 -->
+      <div data-region="state-overlay"></div>
+      <!-- END SLOT: pageBody -->
+    </div>
+  </div>
+</div>

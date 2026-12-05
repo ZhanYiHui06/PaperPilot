@@ -1,0 +1,898 @@
+{
+  "data": [
+    {
+      "id": "page-projects",
+      "title": "项目库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/projects.html",
+        "interactions": [
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-project-new",
+            "targetPageId": "page-project-new",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-open-project",
+            "targetPageId": "page-overview",
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-1",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "card-project-2",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "card-project-3",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-project-new",
+      "title": "新建项目",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/project-new.html",
+        "interactions": [
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-project-new",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-open-project",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "card-project-1",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "card-project-2",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "card-project-3",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "modal-close",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "modal-cancel",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-overview",
+      "title": "项目总览",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/overview.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-code",
+            "targetPageId": "page-code-versions",
+            "transitionLabel": "进入代码版本"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-code-versions",
+      "title": "代码版本",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/code-versions.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-code-compare",
+            "targetPageId": "page-code-compare",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-experiments",
+            "targetPageId": "page-experiments",
+            "transitionLabel": "进入实验记录"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-code-compare",
+      "title": "版本对比",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/code-compare.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-code-compare",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "panel-close",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-experiments",
+      "title": "实验记录",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/experiments.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-writing",
+            "targetPageId": "page-writing",
+            "transitionLabel": "进入论文撰写"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-writing",
+      "title": "论文撰写",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/writing.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-submission",
+            "targetPageId": "page-submission",
+            "transitionLabel": "进入投稿追踪"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-submission",
+      "title": "投稿追踪",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/submission.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-submission-detail",
+            "targetPageId": "page-submission-detail",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-export",
+            "targetPageId": "page-export",
+            "transitionLabel": "进入数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-submission-detail",
+      "title": "审稿邮件详情",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/submission-detail.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "open-submission-detail",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-next-export",
+            "targetPageId": "page-export",
+            "hideEdge": true
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "modal-close",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-export",
+      "title": "数据导出",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/export.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-archive",
+      "title": "归档库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/archive.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-settings",
+      "title": "设置",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/settings.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-about",
+      "title": "关于",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/about.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-not-found",
+      "title": "页面未找到",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796478572464,
+      "devMetadata": {
+        "htmlSrc": "pages/not-found.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true
+          },
+          {
+            "domId": "cta-back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "projectName": "PaperPilot 界面重构",
+    "designLibrary": null
+  }
+}
