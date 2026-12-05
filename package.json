@@ -14,6 +14,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:sandbox": "PAPER_PILOT_SANDBOX=1 electron-vite dev",
     "dev:web": "node scripts/dev-web.mjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
@@ -23,6 +24,7 @@
     "test:llm": "tsx scripts/test-llm.ts",
     "generate-icon": "node scripts/generate-icon.mjs",
     "seed:demo": "npx electron scripts/seed-electron-runner.cjs",
+    "seed:demo:sandbox": "PAPER_PILOT_SANDBOX=1 npx electron scripts/seed-electron-runner.cjs",
     "dist:win:x64": "electron-builder --win --x64 && powershell -Command \"Rename-Item 'dist/PaperPilot Setup 1.0.0-alpha.exe' 'PaperPilot-Setup-1.0.0-alpha-x64.exe' -Force\"",
     "dist:win:arm64": "electron-builder --win --arm64 && powershell -Command \"Rename-Item 'dist/PaperPilot Setup 1.0.0-alpha.exe' 'PaperPilot-Setup-1.0.0-alpha-arm64.exe' -Force\"",
     "dist:win": "electron-vite build && npm run dist:win:x64 && npm run dist:win:arm64",

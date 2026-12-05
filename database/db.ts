@@ -929,18 +929,23 @@ function encryptSecret(plain: string): string {
   }
 }
 
-function decryptSecret(stored: unknown): string {
+function decryptSecret(stored: unknown, label: string): string {
   const value = typeof stored === 'string' ? stored : '';
   if (!value || !isEncryptedValue(value)) return value;
+  // Never fall back to an empty string: that would look like "not configured" and
+  // let the user overwrite the only copy of the secret. The ciphertext is left
+  // untouched in the DB so it stays recoverable on the machine that wrote it.
   if (!isEncryptionAvailable()) {
-    warnSafeStorageOnce('[db] safeStorage 不可用，已加密的凭据无法解密，请重新填写');
-    return '';
+    throw new Error(
+      `无法解密已保存的${label}：当前系统的安全存储（safeStorage）不可用。请在「设置」中重新填写。`,
+    );
   }
   try {
     return safeStorage.decryptString(Buffer.from(value.slice(ENCRYPTED_MARKER.length), 'base64'));
   } catch {
-    warnSafeStorageOnce('[db] safeStorage 解密失败，请重新填写凭据');
-    return '';
+    throw new Error(
+      `无法解密已保存的${label}：该数据库可能来自其他设备或系统账户。请在「设置」中重新填写。`,
+    );
   }
 }
 
@@ -970,7 +975,7 @@ export function getLLMConfig(): LLMConfig | null {
     | Record<string, unknown>
     | undefined;
   if (!row) return null;
-  const apiKey = decryptSecret(row.api_key);
+  const apiKey = decryptSecret(row.api_key, 'LLM API Key');
   upgradeLegacySecret('llm_config', 'api_key', row.api_key, apiKey);
   return {
     id: row.id as string,
@@ -1010,7 +1015,7 @@ export function getEmailConfig(): EmailConfig | null {
     | Record<string, unknown>
     | undefined;
   if (!row) return null;
-  const password = decryptSecret(row.password);
+  const password = decryptSecret(row.password, '邮箱密码');
   upgradeLegacySecret('email_config', 'password', row.password, password);
   return {
     id: row.id as string,
