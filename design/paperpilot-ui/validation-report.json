@@ -1,0 +1,110 @@
+{
+  "success": true,
+  "outcome": "passed",
+  "repairable": true,
+  "terminalViolations": [],
+  "terminalBlockingSummary": null,
+  "skillProvenance": {
+    "name": "solo-design",
+    "version": "2026.10.13.09.48.16",
+    "version_source": "skill-release-manifest.json",
+    "runtime_skill_dir": null,
+    "recorded_at": null,
+    "expected_version": "2026.10.13.09.48.16",
+    "status": "matched",
+    "read_status": "ok"
+  },
+  "operatingMode": "free-explore",
+  "renderBlockingErrorCount": 0,
+  "softWarningCount": 2,
+  "renderBlockingErrors": [],
+  "errorSignatures": [],
+  "softWarnings": [
+    "[repair-ledger] validationRepairLedger[0].repairActions[0].preEditFileHashes[] is missing (legacy optional evidence)",
+    "[repair-ledger] validationRepairLedger[0].repairActions[0].postEditFileHashes[] is missing (legacy optional evidence)"
+  ],
+  "repairPlanHints": [],
+  "repairActionTable": [],
+  "errorCount": 0,
+  "warningCount": 2,
+  "errors": [],
+  "warnings": [
+    "[repair-ledger] validationRepairLedger[0].repairActions[0].preEditFileHashes[] is missing (legacy optional evidence)",
+    "[repair-ledger] validationRepairLedger[0].repairActions[0].postEditFileHashes[] is missing (legacy optional evidence)"
+  ],
+  "validationRunDisciplineStatus": {
+    "declared": true,
+    "restoreMode": false,
+    "maxFullValidationRuns": 3,
+    "validationHistoryCount": 2,
+    "repairLedgerCount": 1,
+    "softWarningsTriggerRepair": false,
+    "terminalState": null,
+    "nextAction": null,
+    "violations": [],
+    "success": true
+  },
+  "terminalState": null,
+  "nextCheck": {
+    "type": "finish-readiness",
+    "command": "node '/data/user/plugins/trae-remote-official/trae-design/0.1.3/skills/solo-design/shared-runtime/deterministic-tooling/validate-finish-readiness.mjs' '/workspace/design/paperpilot-ui' --check=all",
+    "fullValidationAllowed": false,
+    "reason": "workspace validation passed; run complete finish readiness before final delivery"
+  },
+  "repairBatch": [],
+  "repairContextPacket": {
+    "schema_version": "1.0",
+    "purpose": "small-context repair packet; read this before full validation-report.json",
+    "success": true,
+    "terminalState": null,
+    "skillProvenance": {
+      "name": "solo-design",
+      "version": "2026.10.13.09.48.16",
+      "version_source": "skill-release-manifest.json",
+      "runtime_skill_dir": null,
+      "recorded_at": null,
+      "expected_version": "2026.10.13.09.48.16",
+      "status": "matched",
+      "read_status": "ok"
+    },
+    "renderBlockingErrorCount": 0,
+    "softWarningCount": 2,
+    "renderBlockingErrors": [],
+    "repairActionTable": [],
+    "nextCheck": {
+      "type": "finish-readiness",
+      "command": "node '/data/user/plugins/trae-remote-official/trae-design/0.1.3/skills/solo-design/shared-runtime/deterministic-tooling/validate-finish-readiness.mjs' '/workspace/design/paperpilot-ui' --check=all",
+      "fullValidationAllowed": false,
+      "reason": "workspace validation passed; run complete finish readiness before final delivery"
+    },
+    "forbidden": [
+      "do not read validator source",
+      "do not rerun full validation when nextCheck.fullValidationAllowed=false",
+      "do not start preview/browser unless user explicitly asks",
+      "do not hand-edit repair ledger fields"
+    ]
+  },
+  "projectFileHashes": {
+    "paperpilot-ui.design": "9a23061d3f84b9effb6c637393eee093eed458cb5f7cd21c609dec275eaf5dbc",
+    "colors_and_type.css": "619e26790067ac2e912ab233b93a858f761e2e8a348e1ecc1f5ba49a22a6b807",
+    "runtime-orchestration-summary.json": "966d59525927e6bad85436d2e3a3cc7260c98fe002b47dc7e5a55e21a671bf2f",
+    "pages/about.html": "71f6dded659ba3126cdf6a2f2b5b5f76f9eb071ed902ddb574d3e2c8a4217627",
+    "pages/archive.html": "2d08d714c86cf0a111d137ee8d947817f3bf5a0901e57630c7ef788dab0e271e",
+    "pages/code-compare.html": "6b789e86ed187e238d2a16b531c4c83e94a8a34aebeddd68a97a506d8f021ed7",
+    "pages/code-versions.html": "2b6bd4f16fa0614a71f7ee6f9d86122b15535d86b0bfc8ce1ddd5154a8b571e6",
+    "pages/experiments.html": "92f12669b904f9dfc86e38633267253617fcb3feb2da3d648fb12f5e66b7bf87",
+    "pages/export.html": "0135de8f2ac18b5250c749ac0ec18a656c4c8609c64febbdcc7826c865e6f18d",
+    "pages/not-found.html": "cb8235f8af5910eead64d7f4b61029e8477481785f1f67223d618e4970baf585",
+    "pages/overview.html": "f9e4667eee6309853dda444bf05982658c6ade8c2d7e5c35094803f1b28e1a88",
+    "pages/project-new.html": "570147ae51b1fc90c7ddea4a49ff47fc530717b8494994426af827749dd19560",
+    "pages/projects.html": "bca0707b1bb60174a8a951dfc5d8fec78e3a457e2c3971ae54deeacaa99c7ebd",
+    "pages/settings.html": "ce6bb1f9d324568e76363e53b80f8828dc12e5542e24a160282bc9f52024d606",
+    "pages/submission-detail.html": "5fe4c85a4a1cfb99d40e327da2282e48bc08df2993ce1c96cc7e4fd97cd1aac5",
+    "pages/submission.html": "6cde3f04620d681b16f98a9c8f504fb689cb7d4ccf22ce97bc22c43b290c7d63",
+    "pages/writing.html": "3293e1d012cd74334a7bf9a0b05767f7b84bc5a534e9a0cd58688764403a32f8"
+  },
+  "designDir": "/workspace/design/paperpilot-ui",
+  "expectedPages": 14,
+  "requireInteractions": "cta-open-project:pages/projects.html,nav-archive:pages/projects.html,nav-settings:pages/projects.html,nav-about:pages/projects.html,open-project-new:pages/projects.html,card-project-1:pages/projects.html,card-project-2:pages/projects.html,card-project-3:pages/projects.html,nav-archive:pages/project-new.html,nav-settings:pages/project-new.html,nav-about:pages/project-new.html,cta-open-project:pages/project-new.html,card-project-1:pages/project-new.html,card-project-2:pages/project-new.html,card-project-3:pages/project-new.html,backdrop-close:pages/project-new.html,modal-close:pages/project-new.html,modal-cancel:pages/project-new.html,cta-next-code:pages/overview.html,nav-projects:pages/overview.html,nav-archive:pages/overview.html,nav-settings:pages/overview.html,nav-about:pages/overview.html,back-projects:pages/overview.html,tab-code:pages/overview.html,tab-experiments:pages/overview.html,tab-writing:pages/overview.html,tab-submission:pages/overview.html,tab-export:pages/overview.html,cta-next-experiments:pages/code-versions.html,open-code-compare:pages/code-versions.html,nav-projects:pages/code-versions.html,nav-archive:pages/code-versions.html,nav-settings:pages/code-versions.html,nav-about:pages/code-versions.html,back-projects:pages/code-versions.html,tab-overview:pages/code-versions.html,tab-experiments:pages/code-versions.html,tab-writing:pages/code-versions.html,tab-submission:pages/code-versions.html,tab-export:pages/code-versions.html,nav-projects:pages/code-compare.html,nav-archive:pages/code-compare.html,nav-settings:pages/code-compare.html,nav-about:pages/code-compare.html,back-projects:pages/code-compare.html,tab-overview:pages/code-compare.html,tab-experiments:pages/code-compare.html,tab-writing:pages/code-compare.html,tab-submission:pages/code-compare.html,tab-export:pages/code-compare.html,cta-next-experiments:pages/code-compare.html,backdrop-close:pages/code-compare.html,panel-close:pages/code-compare.html,back-code:pages/code-compare.html,cta-next-writing:pages/experiments.html,nav-projects:pages/experiments.html,nav-archive:pages/experiments.html,nav-settings:pages/experiments.html,nav-about:pages/experiments.html,back-projects:pages/experiments.html,tab-overview:pages/experiments.html,tab-code:pages/experiments.html,tab-writing:pages/experiments.html,tab-submission:pages/experiments.html,tab-export:pages/experiments.html,cta-next-submission:pages/writing.html,nav-projects:pages/writing.html,nav-archive:pages/writing.html,nav-settings:pages/writing.html,nav-about:pages/writing.html,back-projects:pages/writing.html,tab-overview:pages/writing.html,tab-code:pages/writing.html,tab-experiments:pages/writing.html,tab-submission:pages/writing.html,tab-export:pages/writing.html,cta-next-export:pages/submission.html,open-submission-detail:pages/submission.html,nav-projects:pages/submission.html,nav-archive:pages/submission.html,nav-settings:pages/submission.html,nav-about:pages/submission.html,back-projects:pages/submission.html,tab-overview:pages/submission.html,tab-code:pages/submission.html,tab-experiments:pages/submission.html,tab-writing:pages/submission.html,tab-export:pages/submission.html,nav-projects:pages/submission-detail.html,nav-archive:pages/submission-detail.html,nav-settings:pages/submission-detail.html,nav-about:pages/submission-detail.html,back-projects:pages/submission-detail.html,tab-overview:pages/submission-detail.html,tab-code:pages/submission-detail.html,tab-experiments:pages/submission-detail.html,tab-writing:pages/submission-detail.html,tab-export:pages/submission-detail.html,cta-next-export:pages/submission-detail.html,backdrop-close:pages/submission-detail.html,panel-close:pages/submission-detail.html,back-submission:pages/submission-detail.html,nav-projects:pages/export.html,nav-archive:pages/export.html,nav-settings:pages/export.html,nav-about:pages/export.html,back-projects:pages/export.html,tab-overview:pages/export.html,tab-code:pages/export.html,tab-experiments:pages/export.html,tab-writing:pages/export.html,tab-submission:pages/export.html,nav-projects:pages/archive.html,nav-settings:pages/archive.html,nav-about:pages/archive.html,nav-projects:pages/settings.html,nav-archive:pages/settings.html,nav-about:pages/settings.html,nav-projects:pages/about.html,nav-archive:pages/about.html,nav-settings:pages/about.html,cta-back-projects:pages/not-found.html,nav-projects:pages/not-found.html,nav-archive:pages/not-found.html,nav-settings:pages/not-found.html,nav-about:pages/not-found.html",
+  "checkedAt": "2026-12-05T12:05:58.113Z"
+}

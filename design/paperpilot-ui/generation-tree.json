@@ -1,0 +1,483 @@
+{
+  "schemaVersion": "1.0",
+  "projectName": "paperpilot-ui",
+  "lane": "complex_html_page",
+  "root": {
+    "nodeId": "gen-project-shell",
+    "kind": "project-shell",
+    "pageIds": [
+      "page-projects",
+      "page-project-new",
+      "page-overview",
+      "page-code-versions",
+      "page-code-compare",
+      "page-experiments",
+      "page-writing",
+      "page-submission",
+      "page-submission-detail",
+      "page-export",
+      "page-archive",
+      "page-settings",
+      "page-about",
+      "page-not-found"
+    ],
+    "output": "partials/project-shell.html",
+    "sharedRegions": [
+      "app-frame",
+      "titlebar",
+      "global-rail",
+      "content-column",
+      "primary-scroll-region",
+      "state-overlay-container"
+    ],
+    "privateRegions": [],
+    "mutableSlots": [
+      "contextHeader",
+      "pageBody",
+      "activeNavItem"
+    ],
+    "status": "generated",
+    "children": [
+      {
+        "nodeId": "gen-page-projects",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-projects"
+        ],
+        "output": "pages/projects.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-projects"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": [
+          {
+            "nodeId": "gen-page-project-new",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-project-new"
+            ],
+            "output": "pages/project-new.html",
+            "generationPath": [
+              "gen-project-shell",
+              "gen-page-projects",
+              "gen-page-project-new"
+            ],
+            "stateGroupId": "sg-project-create",
+            "stateRole": "derived",
+            "derivedFromHtmlSrc": "pages/projects.html",
+            "sharedRegions": [
+              "app-frame",
+              "titlebar",
+              "global-rail",
+              "content-column",
+              "primary-scroll-region",
+              "projects-body"
+            ],
+            "privateRegions": [
+              "state-overlay"
+            ],
+            "mutableSlots": [
+              "state-overlay"
+            ],
+            "status": "generated",
+            "children": []
+          }
+        ]
+      },
+      {
+        "nodeId": "gen-page-overview",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-overview"
+        ],
+        "output": "pages/overview.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-overview"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-code-versions",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-code-versions"
+        ],
+        "output": "pages/code-versions.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-code-versions"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": [
+          {
+            "nodeId": "gen-page-code-compare",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-code-compare"
+            ],
+            "output": "pages/code-compare.html",
+            "generationPath": [
+              "gen-project-shell",
+              "gen-page-code-versions",
+              "gen-page-code-compare"
+            ],
+            "stateGroupId": "sg-code-compare",
+            "stateRole": "derived",
+            "derivedFromHtmlSrc": "pages/code-versions.html",
+            "sharedRegions": [
+              "app-frame",
+              "titlebar",
+              "global-rail",
+              "content-column",
+              "primary-scroll-region",
+              "code-body"
+            ],
+            "privateRegions": [
+              "state-overlay"
+            ],
+            "mutableSlots": [
+              "state-overlay"
+            ],
+            "status": "generated",
+            "children": []
+          }
+        ]
+      },
+      {
+        "nodeId": "gen-page-experiments",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-experiments"
+        ],
+        "output": "pages/experiments.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-experiments"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-writing",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-writing"
+        ],
+        "output": "pages/writing.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-writing"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-submission",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-submission"
+        ],
+        "output": "pages/submission.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-submission"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": [
+          {
+            "nodeId": "gen-page-submission-detail",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-submission-detail"
+            ],
+            "output": "pages/submission-detail.html",
+            "generationPath": [
+              "gen-project-shell",
+              "gen-page-submission",
+              "gen-page-submission-detail"
+            ],
+            "stateGroupId": "sg-submission-detail",
+            "stateRole": "derived",
+            "derivedFromHtmlSrc": "pages/submission.html",
+            "sharedRegions": [
+              "app-frame",
+              "titlebar",
+              "global-rail",
+              "content-column",
+              "primary-scroll-region",
+              "submission-body"
+            ],
+            "privateRegions": [
+              "state-overlay"
+            ],
+            "mutableSlots": [
+              "state-overlay"
+            ],
+            "status": "generated",
+            "children": []
+          }
+        ]
+      },
+      {
+        "nodeId": "gen-page-export",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-export"
+        ],
+        "output": "pages/export.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-export"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-archive",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-archive"
+        ],
+        "output": "pages/archive.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-archive"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-settings",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-settings"
+        ],
+        "output": "pages/settings.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-settings"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-about",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-about"
+        ],
+        "output": "pages/about.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-about"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-page-not-found",
+        "kind": "page-leaf",
+        "pageIds": [
+          "page-not-found"
+        ],
+        "output": "pages/not-found.html",
+        "generationPath": [
+          "gen-project-shell",
+          "gen-page-not-found"
+        ],
+        "sharedRegions": [
+          "app-frame",
+          "titlebar",
+          "global-rail",
+          "content-column",
+          "primary-scroll-region",
+          "state-overlay-container"
+        ],
+        "privateRegions": [
+          "contextHeader",
+          "pageBody"
+        ],
+        "mutableSlots": [
+          "contextHeader",
+          "pageBody",
+          "activeNavItem"
+        ],
+        "status": "generated",
+        "children": []
+      }
+    ]
+  }
+}

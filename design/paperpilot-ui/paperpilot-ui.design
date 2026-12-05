@@ -1,0 +1,1004 @@
+{
+  "data": [
+    {
+      "id": "page-projects",
+      "title": "项目库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/projects.html",
+        "interactions": [
+          {
+            "domId": "cta-open-project",
+            "targetPageId": "page-overview",
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "open-project-new",
+            "targetPageId": "page-project-new",
+            "hideEdge": true,
+            "transitionLabel": "新建项目"
+          },
+          {
+            "domId": "card-project-1",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-2",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-3",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-project-new",
+      "title": "新建项目",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/project-new.html",
+        "interactions": [
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "cta-open-project",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-1",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-2",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "card-project-3",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "打开论文"
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "关闭弹窗"
+          },
+          {
+            "domId": "modal-close",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "关闭弹窗"
+          },
+          {
+            "domId": "modal-cancel",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "取消"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-overview",
+      "title": "项目总览",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/overview.html",
+        "interactions": [
+          {
+            "domId": "cta-next-code",
+            "targetPageId": "page-code-versions",
+            "transitionLabel": "进入编码阶段"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-code-versions",
+      "title": "代码版本",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/code-versions.html",
+        "interactions": [
+          {
+            "domId": "cta-next-experiments",
+            "targetPageId": "page-experiments",
+            "transitionLabel": "进入实验阶段"
+          },
+          {
+            "domId": "open-code-compare",
+            "targetPageId": "page-code-compare",
+            "hideEdge": true,
+            "transitionLabel": "对比版本"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-code-compare",
+      "title": "版本对比",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/code-compare.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          },
+          {
+            "domId": "cta-next-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "进入实验阶段"
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "关闭对比"
+          },
+          {
+            "domId": "panel-close",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "关闭对比"
+          },
+          {
+            "domId": "back-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "关闭对比"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-experiments",
+      "title": "实验记录",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/experiments.html",
+        "interactions": [
+          {
+            "domId": "cta-next-writing",
+            "targetPageId": "page-writing",
+            "transitionLabel": "进入撰写阶段"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-writing",
+      "title": "论文撰写",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/writing.html",
+        "interactions": [
+          {
+            "domId": "cta-next-submission",
+            "targetPageId": "page-submission",
+            "transitionLabel": "进入投稿阶段"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-submission",
+      "title": "投稿追踪",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/submission.html",
+        "interactions": [
+          {
+            "domId": "cta-next-export",
+            "targetPageId": "page-export",
+            "transitionLabel": "归档与导出"
+          },
+          {
+            "domId": "open-submission-detail",
+            "targetPageId": "page-submission-detail",
+            "hideEdge": true,
+            "transitionLabel": "查看邮件详情"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-submission-detail",
+      "title": "审稿邮件详情",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/submission-detail.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "数据导出"
+          },
+          {
+            "domId": "cta-next-export",
+            "targetPageId": "page-export",
+            "hideEdge": true,
+            "transitionLabel": "归档与导出"
+          },
+          {
+            "domId": "backdrop-close",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "关闭详情"
+          },
+          {
+            "domId": "panel-close",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "关闭详情"
+          },
+          {
+            "domId": "back-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "返回"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-export",
+      "title": "数据导出",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/export.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          },
+          {
+            "domId": "back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "tab-overview",
+            "targetPageId": "page-overview",
+            "hideEdge": true,
+            "transitionLabel": "总览"
+          },
+          {
+            "domId": "tab-code",
+            "targetPageId": "page-code-versions",
+            "hideEdge": true,
+            "transitionLabel": "代码版本"
+          },
+          {
+            "domId": "tab-experiments",
+            "targetPageId": "page-experiments",
+            "hideEdge": true,
+            "transitionLabel": "实验记录"
+          },
+          {
+            "domId": "tab-writing",
+            "targetPageId": "page-writing",
+            "hideEdge": true,
+            "transitionLabel": "论文撰写"
+          },
+          {
+            "domId": "tab-submission",
+            "targetPageId": "page-submission",
+            "hideEdge": true,
+            "transitionLabel": "投稿追踪"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-archive",
+      "title": "归档库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/archive.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-settings",
+      "title": "设置",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/settings.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-about",
+      "title": "关于",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/about.html",
+        "interactions": [
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-not-found",
+      "title": "页面未找到",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1796469145000,
+      "devMetadata": {
+        "htmlSrc": "pages/not-found.html",
+        "interactions": [
+          {
+            "domId": "cta-back-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "返回项目库"
+          },
+          {
+            "domId": "nav-projects",
+            "targetPageId": "page-projects",
+            "hideEdge": true,
+            "transitionLabel": "项目库"
+          },
+          {
+            "domId": "nav-archive",
+            "targetPageId": "page-archive",
+            "hideEdge": true,
+            "transitionLabel": "归档库"
+          },
+          {
+            "domId": "nav-settings",
+            "targetPageId": "page-settings",
+            "hideEdge": true,
+            "transitionLabel": "设置"
+          },
+          {
+            "domId": "nav-about",
+            "targetPageId": "page-about",
+            "hideEdge": true,
+            "transitionLabel": "关于"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "projectName": "PaperPilot 界面重构",
+    "designLibrary": null
+  }
+}

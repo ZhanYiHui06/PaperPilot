@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代码版本</title>
+    <style id="theme-vars">
+/* PaperPilot UI 重构 · 项目本地设计规范
+   说明：本轮 TraeWork 设计库不可用（准备超时），故由 Main Agent 自建规范。
+   单一品牌色相（墨蓝）+ 暖纸灰中性色；状态色仅用于状态。 */
+
+:root {
+  /* ── 品牌主色：单一色相（墨蓝） ───────────────────────── */
+  --pp-primary-50: #EEF2FA;
+  --pp-primary-100: #DDE6F5;
+  --pp-primary-200: #BBCDEB;
+  --pp-primary-300: #93AEDD;
+  --pp-primary-400: #6489C9;
+  --pp-primary-500: #3A64B0;
+  --pp-primary-600: #1F4E9C;
+  --pp-primary-700: #183D7C;
+  --pp-primary-800: #122C5C;
+  --pp-primary-900: #0C1D3F;
+
+  /* ── 语义色（Tailwind 语义映射所需） ─────────────────── */
+  --pp-background: #F6F5F1;
+  --pp-foreground: #1A1917;
+  --pp-card: #FFFFFF;
+  --pp-card-foreground: #1A1917;
+  --pp-popover: #FFFFFF;
+  --pp-popover-foreground: #1A1917;
+  --pp-primary: #1F4E9C;
+  --pp-primary-foreground: #FFFFFF;
+  --pp-muted: #EFEDE7;
+  --pp-muted-foreground: #57544D;
+  --pp-border: #E2DFD7;
+  --pp-input: #E2DFD7;
+  --pp-ring: #93AEDD;
+
+  /* ── 扩展中性层 ─────────────────────────────────────── */
+  --pp-surface-2: #F2F0EA;
+  --pp-ink-2: #57544D;
+  --pp-ink-3: #8C887E;
+  --pp-line: #E2DFD7;
+
+  /* ── 状态色：仅用于成功/警告/错误/信息状态 ───────────── */
+  --state-success: #2F7A54;
+  --state-warning: #A8710F;
+  --state-error: #B3261E;
+  --state-info: #2E6E9E;
+
+  /* ── 圆角：2 / 4 / 8 / 12，最大 16 ─────────────────── */
+  --pp-radius-sm: 4px;
+  --pp-radius-md: 8px;
+  --pp-radius-lg: 12px;
+  --pp-radius-full: 9999px;
+
+  /* ── 阴影：静态层 alpha ≤ 0.05；仅浮层可用深阴影 ─────── */
+  --pp-shadow-static: 0 1px 2px rgba(26, 25, 23, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(26, 25, 23, 0.18);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(26, 25, 23, 0.30);
+
+  /* ── 间距：8pt 栅格 ─────────────────────────────────── */
+  --pp-space-1: 4px;
+  --pp-space-2: 8px;
+  --pp-space-3: 12px;
+  --pp-space-4: 16px;
+  --pp-space-5: 24px;
+  --pp-space-6: 32px;
+
+  /* ── 字体 ───────────────────────────────────────────── */
+  --pp-font-sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --pp-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+}
+
+/* ── 深色模式（仅在 <html class="dark"> 时生效） ───────── */
+.dark {
+  --pp-primary-50: #121C2E;
+  --pp-primary-100: #172538;
+  --pp-primary-200: #1E3150;
+  --pp-primary-300: #2B4A78;
+  --pp-primary-400: #4C74B4;
+  --pp-primary-500: #6E95CE;
+  --pp-primary-600: #93AEDD;
+  --pp-primary-700: #B3C7E8;
+  --pp-primary-800: #CFDDF2;
+  --pp-primary-900: #E7EEF9;
+
+  --pp-background: #121210;
+  --pp-foreground: #EDEBE4;
+  --pp-card: #1B1B18;
+  --pp-card-foreground: #EDEBE4;
+  --pp-popover: #1F1F1C;
+  --pp-popover-foreground: #EDEBE4;
+  --pp-primary: #93AEDD;
+  --pp-primary-foreground: #121210;
+  --pp-muted: #1F1E1B;
+  --pp-muted-foreground: #A39F94;
+  --pp-border: #2C2B27;
+  --pp-input: #2C2B27;
+  --pp-ring: #4C74B4;
+
+  --pp-surface-2: #23221F;
+  --pp-ink-2: #A39F94;
+  --pp-ink-3: #7C786F;
+  --pp-line: #2C2B27;
+
+  --state-success: #5FA783;
+  --state-warning: #C99A45;
+  --state-error: #D4685F;
+  --state-info: #6E9CC0;
+
+  --pp-shadow-static: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(0, 0, 0, 0.42);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(0, 0, 0, 0.56);
+}
+
+/* ── 全局基础 ───────────────────────────────────────── */
+body {
+  background-color: var(--pp-background);
+  color: var(--pp-foreground);
+  font-family: var(--pp-font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 字号体系：全项目仅 4 个字号（24 / 18 / 14 / 12） ── */
+.pp-title {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.pp-section {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.pp-body {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+.pp-strong {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.pp-caption {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--pp-ink-3);
+}
+
+.pp-mono {
+  font-family: var(--pp-font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.pp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 通用原子（仅供 shell 与页面复用，不引入新色值） ─── */
+.pp-hairline {
+  border-color: var(--pp-line);
+}
+
+.pp-surface {
+  background-color: var(--pp-card);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-surface-flat {
+  background-color: var(--pp-card);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-focus:focus-visible {
+  outline: 2px solid var(--pp-ring);
+  outline-offset: 2px;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--pp-background);
+    --color-foreground: var(--pp-foreground);
+    --color-card: var(--pp-card);
+    --color-card-foreground: var(--pp-card-foreground);
+    --color-popover: var(--pp-popover);
+    --color-popover-foreground: var(--pp-popover-foreground);
+    --color-primary: var(--pp-primary);
+    --color-primary-foreground: var(--pp-primary-foreground);
+    --color-muted: var(--pp-muted);
+    --color-muted-foreground: var(--pp-muted-foreground);
+    --color-border: var(--pp-border);
+    --color-input: var(--pp-input);
+    --color-ring: var(--pp-ring);
+    --radius-sm: var(--pp-radius-sm);
+    --radius-md: var(--pp-radius-md);
+    --radius-lg: var(--pp-radius-lg);
+  }
+  @layer base {
+    body { background: var(--pp-background); color: var(--pp-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--pp-background); }
+      .text-background { color: var(--pp-background); }
+      .border-background { border-color: var(--pp-background); }
+      .ring-background { --tw-ring-color: var(--pp-background); }
+      .bg-foreground { background-color: var(--pp-foreground); }
+      .text-foreground { color: var(--pp-foreground); }
+      .border-foreground { border-color: var(--pp-foreground); }
+      .ring-foreground { --tw-ring-color: var(--pp-foreground); }
+      .bg-card { background-color: var(--pp-card); }
+      .text-card { color: var(--pp-card); }
+      .border-card { border-color: var(--pp-card); }
+      .ring-card { --tw-ring-color: var(--pp-card); }
+      .bg-card-foreground { background-color: var(--pp-card-foreground); }
+      .text-card-foreground { color: var(--pp-card-foreground); }
+      .border-card-foreground { border-color: var(--pp-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--pp-card-foreground); }
+      .bg-popover { background-color: var(--pp-popover); }
+      .text-popover { color: var(--pp-popover); }
+      .border-popover { border-color: var(--pp-popover); }
+      .ring-popover { --tw-ring-color: var(--pp-popover); }
+      .bg-popover-foreground { background-color: var(--pp-popover-foreground); }
+      .text-popover-foreground { color: var(--pp-popover-foreground); }
+      .border-popover-foreground { border-color: var(--pp-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--pp-popover-foreground); }
+      .bg-primary { background-color: var(--pp-primary); }
+      .text-primary { color: var(--pp-primary); }
+      .border-primary { border-color: var(--pp-primary); }
+      .ring-primary { --tw-ring-color: var(--pp-primary); }
+      .bg-primary-foreground { background-color: var(--pp-primary-foreground); }
+      .text-primary-foreground { color: var(--pp-primary-foreground); }
+      .border-primary-foreground { border-color: var(--pp-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--pp-primary-foreground); }
+      .bg-muted { background-color: var(--pp-muted); }
+      .text-muted { color: var(--pp-muted); }
+      .border-muted { border-color: var(--pp-muted); }
+      .ring-muted { --tw-ring-color: var(--pp-muted); }
+      .bg-muted-foreground { background-color: var(--pp-muted-foreground); }
+      .text-muted-foreground { color: var(--pp-muted-foreground); }
+      .border-muted-foreground { border-color: var(--pp-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--pp-muted-foreground); }
+      .bg-border { background-color: var(--pp-border); }
+      .text-border { color: var(--pp-border); }
+      .border-border { border-color: var(--pp-border); }
+      .ring-border { --tw-ring-color: var(--pp-border); }
+      .bg-input { background-color: var(--pp-input); }
+      .text-input { color: var(--pp-input); }
+      .border-input { border-color: var(--pp-input); }
+      .ring-input { --tw-ring-color: var(--pp-input); }
+      .bg-ring { background-color: var(--pp-ring); }
+      .text-ring { color: var(--pp-ring); }
+      .border-ring { border-color: var(--pp-ring); }
+      .ring-ring { --tw-ring-color: var(--pp-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+<style id="critical-layout">
+  /* ── 应用框架：app-shell（标题栏 40px + 主体两列） ───────────── */
+  .pp-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px minmax(0, 1fr);
+    height: 100vh;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background-color: var(--pp-background);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 标题栏 ─────────────────────────────────────────────── */
+  .pp-titlebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: var(--pp-space-4);
+    height: 40px;
+    padding: 0 var(--pp-space-4);
+    background-color: var(--pp-card);
+    border-bottom: 1px solid var(--pp-line);
+  }
+
+  .pp-brand {
+    display: flex;
+    align-items: baseline;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-brand-name,
+  .pp-brand-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 按钮基线重置：统一字体继承与指针，禁用浏览器默认边框 */
+  .pp-search-trigger,
+  .pp-icon-btn,
+  .pp-window-controls button {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-search-trigger {
+    display: flex;
+    align-items: center;
+    justify-self: center;
+    gap: var(--pp-space-2);
+    width: 100%;
+    max-width: 420px;
+    height: 28px;
+    padding: 0 var(--pp-space-3);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-background);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-search-trigger:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-search-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-search-kbd {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 var(--pp-space-1);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-sm);
+    background-color: var(--pp-card);
+    color: var(--pp-ink-3);
+    white-space: nowrap;
+  }
+
+  .pp-topbar-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .pp-topbar-status {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-icon-btn:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-icon-btn:active {
+    background-color: var(--pp-muted);
+  }
+
+  .pp-window-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+  }
+
+  .pp-window-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-window-controls button:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 图标尺寸（Lucide 1.5px 线宽，仅 16 / 20） ─────────────── */
+  .pp-icon-16,
+  .pp-icon-20 {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    stroke-width: 1.5;
+  }
+
+  .pp-icon-16 {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pp-icon-20 {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ── 主体：左导航 200px + 内容列 ─────────────────────────── */
+  .pp-body {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pp-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-height: 0;
+    padding: var(--pp-space-4) var(--pp-space-3);
+    background-color: var(--pp-background);
+    border-right: 1px solid var(--pp-line);
+  }
+
+  .pp-rail-item {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    height: 44px;
+    padding: 0 var(--pp-space-3);
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-rail-item:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-rail-item[data-active="true"] {
+    background-color: var(--pp-primary-50);
+    color: var(--pp-primary);
+  }
+
+  .pp-rail-item[data-active="true"] .pp-rail-label {
+    font-weight: 600;
+  }
+
+  .pp-rail-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 内容列：上下文区（auto）+ 主滚动区（1fr） ─────────────── */
+  .pp-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .pp-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--pp-space-5) var(--pp-space-6);
+    background-color: var(--pp-background);
+  }
+
+  .pp-content > [data-region="state-overlay"][data-state="absent"] {
+    display: none;
+  }
+
+  /* ── 模块标签（由 contextHeader slot 使用） ───────────────── */
+  .pp-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    height: 40px;
+    padding: 0 var(--pp-space-3);
+    border-bottom: 2px solid transparent;
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-tab:hover {
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab[data-active="true"] {
+    border-bottom-color: var(--pp-primary);
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab:focus-visible {
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 2px;
+  }
+
+  /* ── 窄窗口：导航收为图标列，内容内边距收紧 ───────────────── */
+  @media (max-width: 1100px) {
+    .pp-body {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    .pp-rail {
+      padding: var(--pp-space-4) var(--pp-space-2);
+    }
+
+    .pp-rail-item {
+      justify-content: center;
+      padding: 0 var(--pp-space-2);
+    }
+
+    .pp-rail-label {
+      display: none;
+    }
+
+    .pp-scroll {
+      padding: var(--pp-space-4) var(--pp-space-5);
+    }
+
+    .pp-search-trigger {
+      max-width: 320px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .pp-titlebar {
+      column-gap: var(--pp-space-2);
+      padding: 0 var(--pp-space-3);
+    }
+
+    .pp-brand-sub,
+    .pp-topbar-status {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-search-trigger,
+    .pp-icon-btn,
+    .pp-window-controls button,
+    .pp-rail-item,
+    .pp-tab {
+      transition-duration: 0.01ms;
+    }
+  }
+</style>
+
+<div class="pp-app h-screen overflow-hidden min-h-0" data-viewport-mode="app-shell">
+  <header class="pp-titlebar">
+    <div class="pp-brand">
+      <span class="pp-strong pp-brand-name">PaperPilot</span>
+      <span class="pp-caption pp-brand-sub">论文工作台</span>
+    </div>
+    <button type="button" class="pp-search-trigger pp-focus">
+      <i data-lucide="search" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-body pp-search-text">搜索论文、版本、邮件</span>
+      <span class="pp-caption pp-search-kbd">⌘K</span>
+    </button>
+    <div class="pp-topbar-slot pp-topbar-status">
+      <i data-lucide="refresh-cw" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-caption">邮件上次同步 21:04</span>
+    </div>
+    <button type="button" class="pp-icon-btn pp-focus" aria-label="切换主题">
+      <i data-lucide="sun-moon" class="pp-icon-16" aria-hidden="true"></i>
+    </button>
+    <div class="pp-window-controls">
+      <button type="button" class="pp-focus" aria-label="最小化">
+        <i data-lucide="minus" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="最大化">
+        <i data-lucide="square" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="关闭">
+        <i data-lucide="x" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="pp-body">
+    <nav class="pp-rail" aria-label="主导航">
+      <!-- SLOT: activeNavItem  页面把当前导航项的 data-dom-id="nav-xxx" 替换为 data-active="true" -->
+      <a class="pp-rail-item pp-focus" data-nav-key="projects" data-dom-id="nav-projects" href="#projects" aria-label="项目库">
+        <i data-lucide="folder-open" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">项目库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="archive" data-dom-id="nav-archive" href="#archive" aria-label="归档库">
+        <i data-lucide="archive" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">归档库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="settings" data-dom-id="nav-settings" href="#settings" aria-label="设置">
+        <i data-lucide="settings" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">设置</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="about" data-dom-id="nav-about" href="#about" aria-label="关于">
+        <i data-lucide="info" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">关于</span>
+      </a>
+    </nav>
+
+    <div class="pp-content">
+      <section class="pp-context" data-region="context-header">
+        <div class="pp-context-row">
+          <a class="pp-back pp-focus" data-dom-id="back-projects" href="#projects">
+            <i data-lucide="arrow-left" class="pp-icon-16"></i><span>项目库</span>
+          </a>
+          <div class="pp-context-identity">
+            <h1 class="pp-title">面向长文档检索的层次化稠密检索方法</h1>
+            <p class="pp-caption">目标会议 ACL 2027 · 当前阶段 实验 · 更新于 2026-12-04 21:18</p>
+          </div>
+          <div class="pp-context-meta">
+            <span class="pp-tag">实验</span>
+            <span class="pp-caption pp-num">第 2 条投稿分支</span>
+          </div>
+        </div>
+        <nav class="pp-tabs" aria-label="论文模块">
+          <a class="pp-tab" data-dom-id="tab-overview" href="#overview">总览</a>
+          <a class="pp-tab" data-active="true" href="#code">代码版本</a>
+          <a class="pp-tab" data-dom-id="tab-experiments" href="#experiments">实验记录</a>
+          <a class="pp-tab" data-dom-id="tab-writing" href="#writing">论文撰写</a>
+          <a class="pp-tab" data-dom-id="tab-submission" href="#submission">投稿追踪</a>
+          <a class="pp-tab" data-dom-id="tab-export" href="#export">数据导出</a>
+        </nav>
+      </section>
+      <div class="pp-scroll overflow-y-auto min-h-0" data-scroll-region="primary">
+        <style id="page-critical-layout">
+          /* ── 页面容器：与 .pp-scroll 内边距同栅格 ───────────────── */
+          .cv-page {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-6);
+            max-width: 1180px;
+          }
+
+          .cv-section {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-4);
+            min-width: 0;
+          }
+
+          /* ── 论文上下文区（contextHeader slot） ─────────────────── */
+          .pp-context {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-3);
+            padding: var(--pp-space-4) var(--pp-space-6) 0;
+            background-color: var(--pp-card);
+            border-bottom: 1px solid var(--pp-line);
+          }
+
+          .pp-context-row {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            column-gap: var(--pp-space-4);
+            min-width: 0;
+          }
+
+          .pp-back {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--pp-space-2);
+            height: 32px;
+            color: var(--pp-ink-2);
+            text-decoration: none;
+            white-space: nowrap;
+            transition: color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .pp-back:hover {
+            color: var(--pp-foreground);
+          }
+
+          .pp-context-identity {
+            display: grid;
+            row-gap: var(--pp-space-1);
+            min-width: 0;
+          }
+
+          .pp-context-identity .pp-title {
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .pp-context-identity .pp-caption {
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .pp-context-meta {
+            display: flex;
+            align-items: center;
+            gap: var(--pp-space-3);
+            white-space: nowrap;
+          }
+
+          .pp-tabs {
+            display: flex;
+            align-items: center;
+            column-gap: var(--pp-space-2);
+            min-width: 0;
+          }
+
+          .pp-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--pp-space-1);
+            height: 24px;
+            padding: 0 var(--pp-space-2);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-sm);
+            background-color: var(--pp-surface-2);
+            color: var(--pp-ink-2);
+            font-size: 12px;
+            line-height: 1.5;
+            white-space: nowrap;
+          }
+
+          /* ── L1 最新快照 ─────────────────────────────────────── */
+          .cv-snapshot {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+            column-gap: var(--pp-space-5);
+            row-gap: var(--pp-space-3);
+            padding: var(--pp-space-5);
+            background-color: var(--pp-card);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-md);
+          }
+
+          .cv-snapshot-main {
+            display: grid;
+            row-gap: var(--pp-space-3);
+            min-width: 0;
+          }
+
+          .cv-snapshot-head {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            column-gap: var(--pp-space-3);
+            row-gap: var(--pp-space-2);
+            min-width: 0;
+          }
+
+          .cv-version {
+            color: var(--pp-foreground);
+            white-space: nowrap;
+          }
+
+          .cv-time {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--pp-space-1);
+            white-space: nowrap;
+          }
+
+          .cv-hash {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--pp-space-1);
+            padding: 0 var(--pp-space-2);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-sm);
+            background-color: var(--pp-surface-2);
+            color: var(--pp-ink-2);
+            white-space: nowrap;
+          }
+
+          .cv-ai {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            column-gap: var(--pp-space-2);
+            align-items: start;
+          }
+
+          .cv-ai-text {
+            margin: 0;
+            color: var(--pp-ink-2);
+          }
+
+          .cv-ai-label {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--pp-space-1);
+            color: var(--pp-ink-3);
+            white-space: nowrap;
+          }
+
+          .cv-snapshot-side {
+            display: grid;
+            justify-items: end;
+            row-gap: var(--pp-space-3);
+          }
+
+          .cv-stat-strip {
+            display: flex;
+            align-items: flex-start;
+            gap: var(--pp-space-5);
+          }
+
+          .cv-stat {
+            display: grid;
+            justify-items: end;
+            row-gap: var(--pp-space-1);
+            white-space: nowrap;
+          }
+
+          /* ── 按钮 ───────────────────────────────────────────── */
+          .cv-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--pp-space-2);
+            height: 36px;
+            padding: 0 var(--pp-space-4);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-md);
+            background-color: var(--pp-card);
+            color: var(--pp-foreground);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.5;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cv-btn:hover {
+            background-color: var(--pp-surface-2);
+          }
+
+          .cv-btn:active {
+            background-color: var(--pp-muted);
+          }
+
+          .cv-btn-primary {
+            border-color: var(--pp-primary);
+            background-color: var(--pp-primary);
+            color: var(--pp-primary-foreground);
+          }
+
+          .cv-btn-primary:hover {
+            background-color: var(--pp-primary-700);
+            color: var(--pp-primary-foreground);
+          }
+
+          .cv-btn-primary:active {
+            background-color: var(--pp-primary-800);
+            color: var(--pp-primary-foreground);
+          }
+
+          .cv-btn:focus-visible {
+            outline: 2px solid var(--pp-ring);
+            outline-offset: 2px;
+          }
+
+          /* ── L2 版本时间线 + L3 变更明细 ─────────────────────── */
+          .cv-work {
+            display: grid;
+            grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+            align-items: start;
+            column-gap: var(--pp-space-5);
+            min-width: 0;
+          }
+
+          .cv-panel {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-4);
+            min-width: 0;
+          }
+
+          .cv-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: var(--pp-space-4);
+            min-width: 0;
+          }
+
+          .cv-panel-title {
+            margin: 0;
+            color: var(--pp-foreground);
+            white-space: nowrap;
+          }
+
+          .cv-list {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            background-color: var(--pp-card);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-md);
+          }
+
+          .cv-row {
+            display: grid;
+            grid-template-columns: 148px 92px minmax(0, 1fr) 88px 44px;
+            align-items: center;
+            column-gap: var(--pp-space-4);
+            min-height: 44px;
+            padding: 0 var(--pp-space-4);
+            border-top: 1px solid var(--pp-line);
+            transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cv-row:first-child {
+            border-top: 0;
+          }
+
+          .cv-row:hover {
+            background-color: var(--pp-surface-2);
+          }
+
+          .cv-row[data-selected="true"] {
+            background-color: var(--pp-primary-50);
+          }
+
+          .cv-row-version {
+            display: flex;
+            align-items: center;
+            gap: var(--pp-space-2);
+            min-width: 0;
+          }
+
+          .cv-row-version .cv-version {
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+
+          .cv-row-hash {
+            color: var(--pp-ink-2);
+            white-space: nowrap;
+          }
+
+          .cv-row-summary {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .cv-row-files {
+            text-align: right;
+            white-space: nowrap;
+          }
+
+          .cv-row-time {
+            text-align: right;
+            white-space: nowrap;
+          }
+
+          .cv-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--pp-space-1);
+            height: 24px;
+            padding: 0 var(--pp-space-2);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-sm);
+            background-color: var(--pp-card);
+            color: var(--pp-ink-2);
+            font-size: 12px;
+            line-height: 1.5;
+            white-space: nowrap;
+          }
+
+          .cv-row[data-selected="true"] .cv-tag {
+            background-color: var(--pp-surface-2);
+          }
+
+          .cv-detail {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-4);
+            padding: var(--pp-space-5);
+            background-color: var(--pp-card);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-md);
+          }
+
+          .cv-detail-head {
+            display: grid;
+            row-gap: var(--pp-space-1);
+            min-width: 0;
+          }
+
+          .cv-detail-head .cv-version {
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+
+          .cv-diffstat {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            border-top: 1px solid var(--pp-line);
+            border-bottom: 1px solid var(--pp-line);
+          }
+
+          .cv-diffstat-item {
+            display: grid;
+            row-gap: var(--pp-space-1);
+            padding: var(--pp-space-3) 0;
+          }
+
+          .cv-diffstat-item + .cv-diffstat-item {
+            padding-left: var(--pp-space-4);
+            border-left: 1px solid var(--pp-line);
+          }
+
+          .cv-diffstat-value {
+            color: var(--pp-foreground);
+            white-space: nowrap;
+          }
+
+          .cv-files {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: var(--pp-space-2);
+            margin: 0;
+            padding: 0;
+            list-style: none;
+          }
+
+          .cv-file {
+            display: grid;
+            grid-template-columns: 20px minmax(0, 1fr) 64px;
+            align-items: center;
+            column-gap: var(--pp-space-2);
+            min-width: 0;
+          }
+
+          .cv-file-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .cv-file-stat {
+            text-align: right;
+            white-space: nowrap;
+          }
+
+          .cv-detail-foot {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            column-gap: var(--pp-space-3);
+            min-width: 0;
+          }
+
+          /* ── 窄窗口：单栏堆叠，时间线列宽自适应 ───────────────── */
+          @media (max-width: 1320px) {
+            .cv-work {
+              grid-template-columns: minmax(0, 1fr);
+              row-gap: var(--pp-space-5);
+            }
+          }
+
+          @media (max-width: 1100px) {
+            .pp-context {
+              padding: var(--pp-space-4) var(--pp-space-5) 0;
+            }
+
+            .cv-snapshot {
+              grid-template-columns: minmax(0, 1fr);
+            }
+
+            .cv-snapshot-side {
+              justify-items: start;
+            }
+
+            .cv-stat {
+              justify-items: start;
+            }
+
+            .cv-row {
+              grid-template-columns: 132px 84px minmax(0, 1fr) 76px 44px;
+              column-gap: var(--pp-space-3);
+            }
+          }
+
+          @media (max-width: 760px) {
+            .pp-context-row {
+              grid-template-columns: minmax(0, 1fr);
+              row-gap: var(--pp-space-2);
+            }
+
+            .pp-tabs {
+              overflow-x: auto;
+            }
+
+            .cv-row {
+              grid-template-columns: minmax(0, 1fr) 76px;
+              row-gap: var(--pp-space-1);
+              padding: var(--pp-space-3) var(--pp-space-4);
+            }
+
+            .cv-row-summary {
+              grid-column: 1 / -1;
+            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .pp-back,
+            .cv-btn,
+            .cv-row {
+              transition-duration: 0.01ms;
+            }
+          }
+        </style>
+
+        <div class="cv-page">
+          <!-- L1 最新快照 -->
+          <section class="cv-section" aria-labelledby="cv-snapshot-title">
+            <h2 class="pp-section cv-panel-title" id="cv-snapshot-title">最新快照</h2>
+            <div class="cv-snapshot">
+              <div class="cv-snapshot-main">
+                <div class="cv-snapshot-head">
+                  <span class="pp-mono cv-version">v14</span>
+                  <span class="pp-caption cv-time pp-num">
+                    <i data-lucide="clock" class="pp-icon-16" aria-hidden="true"></i>2026-12-04 21:18
+                  </span>
+                  <span class="pp-mono cv-hash">
+                    <i data-lucide="git-commit" class="pp-icon-16" aria-hidden="true"></i>7f3c9a2
+                  </span>
+                  <span class="pp-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>分层编码器
+                  </span>
+                </div>
+                <div class="cv-ai">
+                  <span class="pp-caption cv-ai-label">
+                    <i data-lucide="sparkle" class="pp-icon-16" aria-hidden="true"></i>AI 生成
+                  </span>
+                  <p class="pp-body cv-ai-text">把段落编码器换成两级层次结构，长文档分块检索的召回率由 78.4% 提升到 82.1%；同时修复批量推理在 4 张显卡上的显存占用峰值。</p>
+                </div>
+              </div>
+              <div class="cv-snapshot-side">
+                <div class="cv-stat-strip">
+                  <div class="cv-stat">
+                    <span class="pp-caption">变更文件</span>
+                    <span class="pp-strong pp-num">12</span>
+                  </div>
+                  <div class="cv-stat">
+                    <span class="pp-caption">累计版本</span>
+                    <span class="pp-strong pp-num">14</span>
+                  </div>
+                </div>
+                <a class="cv-btn cv-btn-primary" data-dom-id="cta-next-experiments" href="#experiments">
+                  <span>进入实验</span>
+                  <i data-lucide="arrow-right" class="pp-icon-16" aria-hidden="true"></i>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <!-- L2 版本时间线 + L3 变更明细 -->
+          <section class="cv-work" aria-label="版本时间线与变更明细">
+            <div class="cv-panel">
+              <div class="cv-panel-head">
+                <h2 class="pp-section cv-panel-title">版本时间线</h2>
+                <span class="pp-caption pp-num">共 14 个版本 · 按时间倒序</span>
+              </div>
+              <div class="cv-list">
+                <div class="cv-row" data-selected="true">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v14</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>分层编码器
+                  </span>
+                  <span class="pp-mono cv-row-hash">7f3c9a2</span>
+                  <span class="pp-caption cv-row-summary">两级层次编码器替换段落编码器</span>
+                  <span class="pp-caption pp-num cv-row-files">12 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">12-04</span>
+                </div>
+                <div class="cv-row">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v13</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>负采样
+                  </span>
+                  <span class="pp-mono cv-row-hash">c41d8e6</span>
+                  <span class="pp-caption cv-row-summary">批内负采样改为困难负例挖掘</span>
+                  <span class="pp-caption pp-num cv-row-files">7 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">12-02</span>
+                </div>
+                <div class="cv-row">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v12</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>数据处理
+                  </span>
+                  <span class="pp-mono cv-row-hash">9ab27f1</span>
+                  <span class="pp-caption cv-row-summary">长文档切块脚本支持重叠窗口</span>
+                  <span class="pp-caption pp-num cv-row-files">5 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">11-29</span>
+                </div>
+                <div class="cv-row">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v11</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>评测
+                  </span>
+                  <span class="pp-mono cv-row-hash">e05b4c8</span>
+                  <span class="pp-caption cv-row-summary">新增检索召回率评测入口</span>
+                  <span class="pp-caption pp-num cv-row-files">9 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">11-26</span>
+                </div>
+                <div class="cv-row">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v10</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>训练配置
+                  </span>
+                  <span class="pp-mono cv-row-hash">2d76fa3</span>
+                  <span class="pp-caption cv-row-summary">学习率预热步数调整为 2000</span>
+                  <span class="pp-caption pp-num cv-row-files">3 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">11-21</span>
+                </div>
+                <div class="cv-row">
+                  <div class="cv-row-version">
+                    <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-version">v9</span>
+                  </div>
+                  <span class="cv-tag">
+                    <i data-lucide="tag" class="pp-icon-16" aria-hidden="true"></i>推理加速
+                  </span>
+                  <span class="pp-mono cv-row-hash">58ac1d0</span>
+                  <span class="pp-caption cv-row-summary">向量索引改为批量写入</span>
+                  <span class="pp-caption pp-num cv-row-files">6 个文件</span>
+                  <span class="pp-caption pp-num cv-row-time">11-18</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- L3 变更明细 -->
+            <div class="cv-panel">
+              <div class="cv-panel-head">
+                <h2 class="pp-section cv-panel-title">变更明细</h2>
+                <span class="pp-caption">当前选中 v14</span>
+              </div>
+              <div class="cv-detail">
+                <div class="cv-detail-head">
+                  <span class="pp-mono cv-version">v14</span>
+                  <span class="pp-caption pp-num">提交 7f3c9a2 · 2026-12-04 21:18</span>
+                </div>
+                <div class="cv-diffstat">
+                  <div class="cv-diffstat-item">
+                    <span class="pp-caption">新增</span>
+                    <span class="pp-strong pp-num cv-diffstat-value">3</span>
+                  </div>
+                  <div class="cv-diffstat-item">
+                    <span class="pp-caption">修改</span>
+                    <span class="pp-strong pp-num cv-diffstat-value">7</span>
+                  </div>
+                  <div class="cv-diffstat-item">
+                    <span class="pp-caption">删除</span>
+                    <span class="pp-strong pp-num cv-diffstat-value">2</span>
+                  </div>
+                </div>
+                <ul class="cv-files">
+                  <li class="cv-file">
+                    <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-file-name">src/retriever/hier_encoder.py</span>
+                    <span class="pp-caption pp-num cv-file-stat">修改</span>
+                  </li>
+                  <li class="cv-file">
+                    <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-file-name">src/retriever/chunk_sampler.py</span>
+                    <span class="pp-caption pp-num cv-file-stat">新增</span>
+                  </li>
+                  <li class="cv-file">
+                    <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-file-name">configs/train_hier.yaml</span>
+                    <span class="pp-caption pp-num cv-file-stat">修改</span>
+                  </li>
+                  <li class="cv-file">
+                    <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-file-name">src/retriever/paragraph_encoder.py</span>
+                    <span class="pp-caption pp-num cv-file-stat">删除</span>
+                  </li>
+                  <li class="cv-file">
+                    <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                    <span class="pp-mono cv-file-name">scripts/eval_recall.py</span>
+                    <span class="pp-caption pp-num cv-file-stat">修改</span>
+                  </li>
+                </ul>
+                <div class="cv-detail-foot">
+                  <span class="pp-caption pp-num">另有 7 个文件未展开</span>
+                  <button type="button" class="cv-btn" data-dom-id="open-code-compare">
+                    <i data-lucide="history" class="pp-icon-16" aria-hidden="true"></i>
+                    <span>对比版本</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div data-region="state-overlay" data-state="present">
+        <style id="state-overlay-layout">
+          /* ── 版本对比浮层：全屏中性遮罩 + 居中大弹窗（max-width 1040px） ── */
+          .pp-content > [data-region="state-overlay"][data-state="present"] {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: grid;
+            grid-template-rows: minmax(0, 1fr);
+            justify-items: center;
+            align-items: center;
+            padding: var(--pp-space-6);
+          }
+
+          .cc-backdrop {
+            position: absolute;
+            inset: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background-color: color-mix(in srgb, var(--pp-foreground) 40%, transparent);
+            cursor: pointer;
+            transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cc-backdrop:hover {
+            background-color: color-mix(in srgb, var(--pp-foreground) 46%, transparent);
+          }
+
+          @media (prefers-reduced-motion: no-preference) {
+            .cc-backdrop {
+              animation: cc-overlay-fade 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+            }
+
+            .cc-modal {
+              animation: cc-modal-rise 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+            }
+          }
+
+          @keyframes cc-overlay-fade {
+            from {
+              opacity: 0;
+            }
+
+            to {
+              opacity: 1;
+            }
+          }
+
+          @keyframes cc-modal-rise {
+            from {
+              opacity: 0;
+              transform: translateY(8px);
+            }
+
+            to {
+              opacity: 1;
+              transform: translateY(0);
+            }
+          }
+
+          .cc-backdrop:focus-visible {
+            outline: 2px solid var(--pp-ring);
+            outline-offset: -2px;
+          }
+
+          .cc-modal {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            width: 100%;
+            max-width: 1040px;
+            max-height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+            background-color: var(--pp-card);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-lg);
+            box-shadow: var(--pp-shadow-modal);
+          }
+
+          /* ── 头部：标题 + 右上角关闭 ─────────────────────────── */
+          .cc-modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: var(--pp-space-4);
+            padding: var(--pp-space-4) var(--pp-space-5);
+            border-bottom: 1px solid var(--pp-line);
+          }
+
+          .cc-head-title {
+            display: flex;
+            align-items: center;
+            gap: var(--pp-space-2);
+            min-width: 0;
+            color: var(--pp-foreground);
+          }
+
+          .cc-title {
+            margin: 0;
+            white-space: nowrap;
+          }
+
+          .cc-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            width: 32px;
+            height: 32px;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: var(--pp-radius-lg);
+            background-color: transparent;
+            color: var(--pp-ink-2);
+            cursor: pointer;
+            transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cc-close:hover {
+            background-color: var(--pp-surface-2);
+            color: var(--pp-foreground);
+          }
+
+          .cc-close:active {
+            background-color: var(--pp-muted);
+          }
+
+          .cc-close:focus-visible {
+            outline: 2px solid var(--pp-ring);
+            outline-offset: 2px;
+          }
+
+          /* ── 版本选择器 ─────────────────────────────────────── */
+          .cc-modal-bar {
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: var(--pp-space-4);
+            padding: var(--pp-space-4) var(--pp-space-5);
+          }
+
+          .cc-field {
+            display: grid;
+            row-gap: var(--pp-space-1);
+            flex: 0 1 264px;
+            min-width: 0;
+          }
+
+          .cc-field-label {
+            white-space: nowrap;
+          }
+
+          .cc-select {
+            width: 100%;
+            height: 36px;
+            margin: 0;
+            padding: 0 var(--pp-space-3);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-lg);
+            background-color: var(--pp-card);
+            color: var(--pp-foreground);
+            font-family: inherit;
+            cursor: pointer;
+            transition: border-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cc-select:hover {
+            border-color: var(--pp-ink-3);
+          }
+
+          .cc-select:focus-visible {
+            outline: 2px solid var(--pp-ring);
+            outline-offset: 2px;
+          }
+
+          .cc-bar-arrow {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            height: 36px;
+            color: var(--pp-ink-3);
+          }
+
+          /* ── 左右并排 diff ──────────────────────────────────── */
+          .cc-modal-body {
+            display: grid;
+            min-width: 0;
+            min-height: 0;
+            padding: 0 var(--pp-space-5);
+          }
+
+          .cc-diff {
+            min-width: 0;
+            min-height: 0;
+            overflow: auto;
+            background-color: var(--pp-card);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-lg);
+          }
+
+          .cc-diff-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .cc-file-bar {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            column-gap: var(--pp-space-2);
+            min-width: 0;
+            padding: var(--pp-space-2) var(--pp-space-3);
+            border-bottom: 1px solid var(--pp-line);
+            background-color: var(--pp-surface-2);
+            color: var(--pp-ink-2);
+          }
+
+          .cc-file-name {
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--pp-foreground);
+          }
+
+          .cc-file-stat {
+            display: inline-flex;
+            align-items: center;
+            flex: 0 0 auto;
+            gap: var(--pp-space-2);
+            white-space: nowrap;
+          }
+
+          .cc-mark-add {
+            color: var(--state-success);
+          }
+
+          .cc-mark-del {
+            color: var(--state-error);
+          }
+
+          .cc-col-head {
+            display: flex;
+            align-items: baseline;
+            column-gap: var(--pp-space-2);
+            min-width: 0;
+            padding: var(--pp-space-2) var(--pp-space-3);
+            border-bottom: 1px solid var(--pp-line);
+          }
+
+          .cc-col-head.is-right {
+            border-left: 1px solid var(--pp-line);
+          }
+
+          .cc-col-version {
+            color: var(--pp-foreground);
+            white-space: nowrap;
+          }
+
+          .cc-cell {
+            display: grid;
+            grid-template-columns: 32px 16px minmax(0, 1fr);
+            align-items: center;
+            column-gap: var(--pp-space-2);
+            min-width: 0;
+            padding: 0 var(--pp-space-3);
+          }
+
+          .cc-cell.is-right {
+            border-left: 1px solid var(--pp-line);
+          }
+
+          .cc-ln {
+            text-align: right;
+            white-space: nowrap;
+          }
+
+          .cc-mark {
+            white-space: pre;
+            color: var(--pp-ink-3);
+          }
+
+          .cc-code {
+            min-width: 0;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+          }
+
+          /* 增删标记：状态色仅用于行文字，且始终带 + / - 前缀字符 */
+          .cc-cell.is-add .cc-mark,
+          .cc-cell.is-add .cc-code {
+            color: var(--state-success);
+          }
+
+          .cc-cell.is-del .cc-mark,
+          .cc-cell.is-del .cc-code {
+            color: var(--state-error);
+          }
+
+          /* ── 底部：变更统计 + 关闭 ───────────────────────────── */
+          .cc-modal-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: var(--pp-space-4);
+            padding: var(--pp-space-4) var(--pp-space-5);
+            border-top: 1px solid var(--pp-line);
+          }
+
+          .cc-foot-stats {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: var(--pp-space-5);
+            min-width: 0;
+          }
+
+          .cc-stat {
+            display: grid;
+            justify-items: start;
+            row-gap: var(--pp-space-1);
+            white-space: nowrap;
+          }
+
+          .cc-foot-note {
+            white-space: nowrap;
+          }
+
+          .cc-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            gap: var(--pp-space-2);
+            height: 36px;
+            margin: 0;
+            padding: 0 var(--pp-space-4);
+            border: 1px solid var(--pp-line);
+            border-radius: var(--pp-radius-lg);
+            background-color: var(--pp-card);
+            color: var(--pp-foreground);
+            font-family: inherit;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          }
+
+          .cc-btn:hover {
+            background-color: var(--pp-surface-2);
+          }
+
+          .cc-btn:active {
+            background-color: var(--pp-muted);
+          }
+
+          .cc-btn:focus-visible {
+            outline: 2px solid var(--pp-ring);
+            outline-offset: 2px;
+          }
+
+          /* ── 窄窗口：内边距收紧，diff 面板内部横向滚动 ─────────── */
+          @media (max-width: 1100px) {
+            .pp-content > [data-region="state-overlay"][data-state="present"] {
+              padding: var(--pp-space-5);
+            }
+          }
+
+          @media (max-width: 760px) {
+            .pp-content > [data-region="state-overlay"][data-state="present"] {
+              padding: var(--pp-space-4);
+            }
+
+            .cc-modal-head,
+            .cc-modal-bar,
+            .cc-modal-foot {
+              padding-left: var(--pp-space-4);
+              padding-right: var(--pp-space-4);
+            }
+
+            .cc-modal-body {
+              padding: 0 var(--pp-space-4);
+            }
+
+            .cc-foot-stats {
+              gap: var(--pp-space-4);
+            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .cc-backdrop,
+            .cc-close,
+            .cc-select,
+            .cc-btn {
+              transition-duration: 0.01ms;
+            }
+          }
+        </style>
+
+        <button type="button" class="cc-backdrop" data-dom-id="backdrop-close" aria-label="关闭对比"></button>
+
+        <div class="cc-modal" role="dialog" aria-modal="true" aria-labelledby="cc-dialog-title">
+          <div class="cc-modal-head">
+            <div class="cc-head-title">
+              <i data-lucide="file-diff" class="pp-icon-20" aria-hidden="true"></i>
+              <h2 class="pp-section cc-title" id="cc-dialog-title">版本对比</h2>
+            </div>
+            <button type="button" class="cc-close" data-dom-id="panel-close" aria-label="关闭对比">
+              <i data-lucide="x" class="pp-icon-16" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="cc-modal-bar">
+            <div class="cc-field">
+              <label class="pp-caption cc-field-label" for="cc-version-base">基准版本</label>
+              <select class="cc-select pp-body" id="cc-version-base" name="version-base">
+                <option value="v14">v14 · 7f3c9a2 · 12-04</option>
+                <option value="v13">v13 · c41d8e6 · 12-02</option>
+                <option value="v12" selected>v12 · 9ab27f1 · 11-29</option>
+                <option value="v11">v11 · e05b4c8 · 11-26</option>
+                <option value="v10">v10 · 2d76fa3 · 11-21</option>
+              </select>
+            </div>
+            <span class="cc-bar-arrow" aria-hidden="true"><i data-lucide="arrow-up-down" class="pp-icon-16"></i></span>
+            <div class="cc-field">
+              <label class="pp-caption cc-field-label" for="cc-version-target">对比版本</label>
+              <select class="cc-select pp-body" id="cc-version-target" name="version-target">
+                <option value="v14" selected>v14 · 7f3c9a2 · 12-04</option>
+                <option value="v13">v13 · c41d8e6 · 12-02</option>
+                <option value="v12">v12 · 9ab27f1 · 11-29</option>
+                <option value="v11">v11 · e05b4c8 · 11-26</option>
+                <option value="v10">v10 · 2d76fa3 · 11-21</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="cc-modal-body">
+            <div class="cc-diff">
+              <div class="cc-diff-grid">
+                <div class="cc-file-bar">
+                  <i data-lucide="file-diff" class="pp-icon-16" aria-hidden="true"></i>
+                  <span class="pp-mono cc-file-name">src/retriever/hier_encoder.py</span>
+                  <span class="cc-file-stat">
+                    <span class="pp-caption">修改</span>
+                    <span class="pp-mono cc-mark-add">+5</span>
+                    <span class="pp-mono cc-mark-del">-4</span>
+                  </span>
+                </div>
+
+                <div class="cc-col-head">
+                  <span class="pp-mono cc-col-version">v12</span>
+                  <span class="pp-caption pp-num">9ab27f1 · 2026-11-29</span>
+                </div>
+                <div class="cc-col-head is-right">
+                  <span class="pp-mono cc-col-version">v14</span>
+                  <span class="pp-caption pp-num">7f3c9a2 · 2026-12-04 21:18</span>
+                </div>
+
+                <div class="cc-cell">
+                  <span class="pp-caption pp-num cc-ln">2</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">from torch import Tensor</span>
+                </div>
+                <div class="cc-cell is-right">
+                  <span class="pp-caption pp-num cc-ln">2</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">from torch import Tensor</span>
+                </div>
+
+                <div class="cc-cell" aria-hidden="true"></div>
+                <div class="cc-cell is-right is-add">
+                  <span class="pp-caption pp-num cc-ln">3</span>
+                  <span class="pp-mono cc-mark">+</span>
+                  <span class="pp-mono cc-code">from .chunk_sampler import ChunkSampler</span>
+                </div>
+
+                <div class="cc-cell is-del">
+                  <span class="pp-caption pp-num cc-ln">4</span>
+                  <span class="pp-mono cc-mark">-</span>
+                  <span class="pp-mono cc-code">class ParagraphEncoder(nn.Module):</span>
+                </div>
+                <div class="cc-cell is-right is-add">
+                  <span class="pp-caption pp-num cc-ln">5</span>
+                  <span class="pp-mono cc-mark">+</span>
+                  <span class="pp-mono cc-code">class HierarchicalEncoder(nn.Module):</span>
+                </div>
+
+                <div class="cc-cell">
+                  <span class="pp-caption pp-num cc-ln">5</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def __init__(self, dim=768, layers=12):</span>
+                </div>
+                <div class="cc-cell is-right">
+                  <span class="pp-caption pp-num cc-ln">6</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def __init__(self, dim=768, layers=12):</span>
+                </div>
+
+                <div class="cc-cell is-del">
+                  <span class="pp-caption pp-num cc-ln">6</span>
+                  <span class="pp-mono cc-mark">-</span>
+                  <span class="pp-mono cc-code">        self.proj = nn.Linear(dim, dim)</span>
+                </div>
+                <div class="cc-cell is-right is-add">
+                  <span class="pp-caption pp-num cc-ln">7</span>
+                  <span class="pp-mono cc-mark">+</span>
+                  <span class="pp-mono cc-code">        self.chunk = ChunkSampler(512, 256)</span>
+                </div>
+
+                <div class="cc-cell is-del">
+                  <span class="pp-caption pp-num cc-ln">7</span>
+                  <span class="pp-mono cc-mark">-</span>
+                  <span class="pp-mono cc-code">        self.dropout = nn.Dropout(0.1)</span>
+                </div>
+                <div class="cc-cell is-right is-add">
+                  <span class="pp-caption pp-num cc-ln">8</span>
+                  <span class="pp-mono cc-mark">+</span>
+                  <span class="pp-mono cc-code">        self.doc_proj = nn.Linear(dim * 2, dim)</span>
+                </div>
+
+                <div class="cc-cell">
+                  <span class="pp-caption pp-num cc-ln">8</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">        self.layers = nn.ModuleList()</span>
+                </div>
+                <div class="cc-cell is-right">
+                  <span class="pp-caption pp-num cc-ln">9</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">        self.layers = nn.ModuleList()</span>
+                </div>
+
+                <div class="cc-cell">
+                  <span class="pp-caption pp-num cc-ln">9</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def forward(self, docs):</span>
+                </div>
+                <div class="cc-cell is-right">
+                  <span class="pp-caption pp-num cc-ln">10</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def forward(self, docs):</span>
+                </div>
+
+                <div class="cc-cell is-del">
+                  <span class="pp-caption pp-num cc-ln">10</span>
+                  <span class="pp-mono cc-mark">-</span>
+                  <span class="pp-mono cc-code">        return self.proj(docs)</span>
+                </div>
+                <div class="cc-cell is-right is-add">
+                  <span class="pp-caption pp-num cc-ln">11</span>
+                  <span class="pp-mono cc-mark">+</span>
+                  <span class="pp-mono cc-code">        return self.doc_proj(self.chunk(docs))</span>
+                </div>
+
+                <div class="cc-cell">
+                  <span class="pp-caption pp-num cc-ln">11</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def encode(self, docs):</span>
+                </div>
+                <div class="cc-cell is-right">
+                  <span class="pp-caption pp-num cc-ln">12</span>
+                  <span class="pp-mono cc-mark"></span>
+                  <span class="pp-mono cc-code">    def encode(self, docs):</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cc-modal-foot">
+            <div class="cc-foot-stats">
+              <div class="cc-stat">
+                <span class="pp-caption">新增</span>
+                <span class="pp-strong pp-num">5</span>
+              </div>
+              <div class="cc-stat">
+                <span class="pp-caption">修改</span>
+                <span class="pp-strong pp-num">11</span>
+              </div>
+              <div class="cc-stat">
+                <span class="pp-caption">删除</span>
+                <span class="pp-strong pp-num">3</span>
+              </div>
+              <span class="pp-caption pp-num cc-foot-note">共 19 个文件 · v12 → v14</span>
+            </div>
+            <button type="button" class="cc-btn pp-strong" data-dom-id="back-code">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

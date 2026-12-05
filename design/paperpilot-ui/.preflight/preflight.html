@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preflight</title>
+    <style id="theme-vars">
+/* PaperPilot UI 重构 · 项目本地设计规范
+   说明：本轮 TraeWork 设计库不可用（准备超时），故由 Main Agent 自建规范。
+   单一品牌色相（墨蓝）+ 暖纸灰中性色；状态色仅用于状态。 */
+
+:root {
+  /* ── 品牌主色：单一色相（墨蓝） ───────────────────────── */
+  --pp-primary-50: #EEF2FA;
+  --pp-primary-100: #DDE6F5;
+  --pp-primary-200: #BBCDEB;
+  --pp-primary-300: #93AEDD;
+  --pp-primary-400: #6489C9;
+  --pp-primary-500: #3A64B0;
+  --pp-primary-600: #1F4E9C;
+  --pp-primary-700: #183D7C;
+  --pp-primary-800: #122C5C;
+  --pp-primary-900: #0C1D3F;
+
+  /* ── 语义色（Tailwind 语义映射所需） ─────────────────── */
+  --pp-background: #F6F5F1;
+  --pp-foreground: #1A1917;
+  --pp-card: #FFFFFF;
+  --pp-card-foreground: #1A1917;
+  --pp-popover: #FFFFFF;
+  --pp-popover-foreground: #1A1917;
+  --pp-primary: #1F4E9C;
+  --pp-primary-foreground: #FFFFFF;
+  --pp-muted: #EFEDE7;
+  --pp-muted-foreground: #57544D;
+  --pp-border: #E2DFD7;
+  --pp-input: #E2DFD7;
+  --pp-ring: #93AEDD;
+
+  /* ── 扩展中性层 ─────────────────────────────────────── */
+  --pp-surface-2: #F2F0EA;
+  --pp-ink-2: #57544D;
+  --pp-ink-3: #8C887E;
+  --pp-line: #E2DFD7;
+
+  /* ── 状态色：仅用于成功/警告/错误/信息状态 ───────────── */
+  --state-success: #2F7A54;
+  --state-warning: #A8710F;
+  --state-error: #B3261E;
+  --state-info: #2E6E9E;
+
+  /* ── 圆角：2 / 4 / 8 / 12，最大 16 ─────────────────── */
+  --pp-radius-sm: 4px;
+  --pp-radius-md: 8px;
+  --pp-radius-lg: 12px;
+  --pp-radius-full: 9999px;
+
+  /* ── 阴影：静态层 alpha ≤ 0.05；仅浮层可用深阴影 ─────── */
+  --pp-shadow-static: 0 1px 2px rgba(26, 25, 23, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(26, 25, 23, 0.18);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(26, 25, 23, 0.30);
+
+  /* ── 间距：8pt 栅格 ─────────────────────────────────── */
+  --pp-space-1: 4px;
+  --pp-space-2: 8px;
+  --pp-space-3: 12px;
+  --pp-space-4: 16px;
+  --pp-space-5: 24px;
+  --pp-space-6: 32px;
+
+  /* ── 字体 ───────────────────────────────────────────── */
+  --pp-font-sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --pp-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+}
+
+/* ── 深色模式（仅在 <html class="dark"> 时生效） ───────── */
+.dark {
+  --pp-primary-50: #121C2E;
+  --pp-primary-100: #172538;
+  --pp-primary-200: #1E3150;
+  --pp-primary-300: #2B4A78;
+  --pp-primary-400: #4C74B4;
+  --pp-primary-500: #6E95CE;
+  --pp-primary-600: #93AEDD;
+  --pp-primary-700: #B3C7E8;
+  --pp-primary-800: #CFDDF2;
+  --pp-primary-900: #E7EEF9;
+
+  --pp-background: #121210;
+  --pp-foreground: #EDEBE4;
+  --pp-card: #1B1B18;
+  --pp-card-foreground: #EDEBE4;
+  --pp-popover: #1F1F1C;
+  --pp-popover-foreground: #EDEBE4;
+  --pp-primary: #93AEDD;
+  --pp-primary-foreground: #121210;
+  --pp-muted: #1F1E1B;
+  --pp-muted-foreground: #A39F94;
+  --pp-border: #2C2B27;
+  --pp-input: #2C2B27;
+  --pp-ring: #4C74B4;
+
+  --pp-surface-2: #23221F;
+  --pp-ink-2: #A39F94;
+  --pp-ink-3: #7C786F;
+  --pp-line: #2C2B27;
+
+  --state-success: #5FA783;
+  --state-warning: #C99A45;
+  --state-error: #D4685F;
+  --state-info: #6E9CC0;
+
+  --pp-shadow-static: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(0, 0, 0, 0.42);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(0, 0, 0, 0.56);
+}
+
+/* ── 全局基础 ───────────────────────────────────────── */
+body {
+  background-color: var(--pp-background);
+  color: var(--pp-foreground);
+  font-family: var(--pp-font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 字号体系：全项目仅 4 个字号（24 / 18 / 14 / 12） ── */
+.pp-title {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.pp-section {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.pp-body {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+.pp-strong {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.pp-caption {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--pp-ink-3);
+}
+
+.pp-mono {
+  font-family: var(--pp-font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.pp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 通用原子（仅供 shell 与页面复用，不引入新色值） ─── */
+.pp-hairline {
+  border-color: var(--pp-line);
+}
+
+.pp-surface {
+  background-color: var(--pp-card);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-surface-flat {
+  background-color: var(--pp-card);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-focus:focus-visible {
+  outline: 2px solid var(--pp-ring);
+  outline-offset: 2px;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--pp-background);
+    --color-foreground: var(--pp-foreground);
+    --color-card: var(--pp-card);
+    --color-card-foreground: var(--pp-card-foreground);
+    --color-popover: var(--pp-popover);
+    --color-popover-foreground: var(--pp-popover-foreground);
+    --color-primary: var(--pp-primary);
+    --color-primary-foreground: var(--pp-primary-foreground);
+    --color-muted: var(--pp-muted);
+    --color-muted-foreground: var(--pp-muted-foreground);
+    --color-border: var(--pp-border);
+    --color-input: var(--pp-input);
+    --color-ring: var(--pp-ring);
+    --radius-sm: var(--pp-radius-sm);
+    --radius-md: var(--pp-radius-md);
+    --radius-lg: var(--pp-radius-lg);
+  }
+  @layer base {
+    body { background: var(--pp-background); color: var(--pp-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--pp-background); }
+      .text-background { color: var(--pp-background); }
+      .border-background { border-color: var(--pp-background); }
+      .ring-background { --tw-ring-color: var(--pp-background); }
+      .bg-foreground { background-color: var(--pp-foreground); }
+      .text-foreground { color: var(--pp-foreground); }
+      .border-foreground { border-color: var(--pp-foreground); }
+      .ring-foreground { --tw-ring-color: var(--pp-foreground); }
+      .bg-card { background-color: var(--pp-card); }
+      .text-card { color: var(--pp-card); }
+      .border-card { border-color: var(--pp-card); }
+      .ring-card { --tw-ring-color: var(--pp-card); }
+      .bg-card-foreground { background-color: var(--pp-card-foreground); }
+      .text-card-foreground { color: var(--pp-card-foreground); }
+      .border-card-foreground { border-color: var(--pp-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--pp-card-foreground); }
+      .bg-popover { background-color: var(--pp-popover); }
+      .text-popover { color: var(--pp-popover); }
+      .border-popover { border-color: var(--pp-popover); }
+      .ring-popover { --tw-ring-color: var(--pp-popover); }
+      .bg-popover-foreground { background-color: var(--pp-popover-foreground); }
+      .text-popover-foreground { color: var(--pp-popover-foreground); }
+      .border-popover-foreground { border-color: var(--pp-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--pp-popover-foreground); }
+      .bg-primary { background-color: var(--pp-primary); }
+      .text-primary { color: var(--pp-primary); }
+      .border-primary { border-color: var(--pp-primary); }
+      .ring-primary { --tw-ring-color: var(--pp-primary); }
+      .bg-primary-foreground { background-color: var(--pp-primary-foreground); }
+      .text-primary-foreground { color: var(--pp-primary-foreground); }
+      .border-primary-foreground { border-color: var(--pp-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--pp-primary-foreground); }
+      .bg-muted { background-color: var(--pp-muted); }
+      .text-muted { color: var(--pp-muted); }
+      .border-muted { border-color: var(--pp-muted); }
+      .ring-muted { --tw-ring-color: var(--pp-muted); }
+      .bg-muted-foreground { background-color: var(--pp-muted-foreground); }
+      .text-muted-foreground { color: var(--pp-muted-foreground); }
+      .border-muted-foreground { border-color: var(--pp-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--pp-muted-foreground); }
+      .bg-border { background-color: var(--pp-border); }
+      .text-border { color: var(--pp-border); }
+      .border-border { border-color: var(--pp-border); }
+      .ring-border { --tw-ring-color: var(--pp-border); }
+      .bg-input { background-color: var(--pp-input); }
+      .text-input { color: var(--pp-input); }
+      .border-input { border-color: var(--pp-input); }
+      .ring-input { --tw-ring-color: var(--pp-input); }
+      .bg-ring { background-color: var(--pp-ring); }
+      .text-ring { color: var(--pp-ring); }
+      .border-ring { border-color: var(--pp-ring); }
+      .ring-ring { --tw-ring-color: var(--pp-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

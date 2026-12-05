@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置</title>
+    <style id="theme-vars">
+/* PaperPilot UI 重构 · 项目本地设计规范
+   说明：本轮 TraeWork 设计库不可用（准备超时），故由 Main Agent 自建规范。
+   单一品牌色相（墨蓝）+ 暖纸灰中性色；状态色仅用于状态。 */
+
+:root {
+  /* ── 品牌主色：单一色相（墨蓝） ───────────────────────── */
+  --pp-primary-50: #EEF2FA;
+  --pp-primary-100: #DDE6F5;
+  --pp-primary-200: #BBCDEB;
+  --pp-primary-300: #93AEDD;
+  --pp-primary-400: #6489C9;
+  --pp-primary-500: #3A64B0;
+  --pp-primary-600: #1F4E9C;
+  --pp-primary-700: #183D7C;
+  --pp-primary-800: #122C5C;
+  --pp-primary-900: #0C1D3F;
+
+  /* ── 语义色（Tailwind 语义映射所需） ─────────────────── */
+  --pp-background: #F6F5F1;
+  --pp-foreground: #1A1917;
+  --pp-card: #FFFFFF;
+  --pp-card-foreground: #1A1917;
+  --pp-popover: #FFFFFF;
+  --pp-popover-foreground: #1A1917;
+  --pp-primary: #1F4E9C;
+  --pp-primary-foreground: #FFFFFF;
+  --pp-muted: #EFEDE7;
+  --pp-muted-foreground: #57544D;
+  --pp-border: #E2DFD7;
+  --pp-input: #E2DFD7;
+  --pp-ring: #93AEDD;
+
+  /* ── 扩展中性层 ─────────────────────────────────────── */
+  --pp-surface-2: #F2F0EA;
+  --pp-ink-2: #57544D;
+  --pp-ink-3: #8C887E;
+  --pp-line: #E2DFD7;
+
+  /* ── 状态色：仅用于成功/警告/错误/信息状态 ───────────── */
+  --state-success: #2F7A54;
+  --state-warning: #A8710F;
+  --state-error: #B3261E;
+  --state-info: #2E6E9E;
+
+  /* ── 圆角：2 / 4 / 8 / 12，最大 16 ─────────────────── */
+  --pp-radius-sm: 4px;
+  --pp-radius-md: 8px;
+  --pp-radius-lg: 12px;
+  --pp-radius-full: 9999px;
+
+  /* ── 阴影：静态层 alpha ≤ 0.05；仅浮层可用深阴影 ─────── */
+  --pp-shadow-static: 0 1px 2px rgba(26, 25, 23, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(26, 25, 23, 0.18);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(26, 25, 23, 0.30);
+
+  /* ── 间距：8pt 栅格 ─────────────────────────────────── */
+  --pp-space-1: 4px;
+  --pp-space-2: 8px;
+  --pp-space-3: 12px;
+  --pp-space-4: 16px;
+  --pp-space-5: 24px;
+  --pp-space-6: 32px;
+
+  /* ── 字体 ───────────────────────────────────────────── */
+  --pp-font-sans: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --pp-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono", monospace;
+}
+
+/* ── 深色模式（仅在 <html class="dark"> 时生效） ───────── */
+.dark {
+  --pp-primary-50: #121C2E;
+  --pp-primary-100: #172538;
+  --pp-primary-200: #1E3150;
+  --pp-primary-300: #2B4A78;
+  --pp-primary-400: #4C74B4;
+  --pp-primary-500: #6E95CE;
+  --pp-primary-600: #93AEDD;
+  --pp-primary-700: #B3C7E8;
+  --pp-primary-800: #CFDDF2;
+  --pp-primary-900: #E7EEF9;
+
+  --pp-background: #121210;
+  --pp-foreground: #EDEBE4;
+  --pp-card: #1B1B18;
+  --pp-card-foreground: #EDEBE4;
+  --pp-popover: #1F1F1C;
+  --pp-popover-foreground: #EDEBE4;
+  --pp-primary: #93AEDD;
+  --pp-primary-foreground: #121210;
+  --pp-muted: #1F1E1B;
+  --pp-muted-foreground: #A39F94;
+  --pp-border: #2C2B27;
+  --pp-input: #2C2B27;
+  --pp-ring: #4C74B4;
+
+  --pp-surface-2: #23221F;
+  --pp-ink-2: #A39F94;
+  --pp-ink-3: #7C786F;
+  --pp-line: #2C2B27;
+
+  --state-success: #5FA783;
+  --state-warning: #C99A45;
+  --state-error: #D4685F;
+  --state-info: #6E9CC0;
+
+  --pp-shadow-static: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pp-shadow-popover: 0 8px 24px -8px rgba(0, 0, 0, 0.42);
+  --pp-shadow-modal: 0 24px 60px -20px rgba(0, 0, 0, 0.56);
+}
+
+/* ── 全局基础 ───────────────────────────────────────── */
+body {
+  background-color: var(--pp-background);
+  color: var(--pp-foreground);
+  font-family: var(--pp-font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 字号体系：全项目仅 4 个字号（24 / 18 / 14 / 12） ── */
+.pp-title {
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.pp-section {
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.pp-body {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+
+.pp-strong {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.pp-caption {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--pp-ink-3);
+}
+
+.pp-mono {
+  font-family: var(--pp-font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+.pp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 通用原子（仅供 shell 与页面复用，不引入新色值） ─── */
+.pp-hairline {
+  border-color: var(--pp-line);
+}
+
+.pp-surface {
+  background-color: var(--pp-card);
+  border: 1px solid var(--pp-line);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-surface-flat {
+  background-color: var(--pp-card);
+  border-radius: var(--pp-radius-md);
+}
+
+.pp-focus:focus-visible {
+  outline: 2px solid var(--pp-ring);
+  outline-offset: 2px;
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--pp-background);
+    --color-foreground: var(--pp-foreground);
+    --color-card: var(--pp-card);
+    --color-card-foreground: var(--pp-card-foreground);
+    --color-popover: var(--pp-popover);
+    --color-popover-foreground: var(--pp-popover-foreground);
+    --color-primary: var(--pp-primary);
+    --color-primary-foreground: var(--pp-primary-foreground);
+    --color-muted: var(--pp-muted);
+    --color-muted-foreground: var(--pp-muted-foreground);
+    --color-border: var(--pp-border);
+    --color-input: var(--pp-input);
+    --color-ring: var(--pp-ring);
+    --radius-sm: var(--pp-radius-sm);
+    --radius-md: var(--pp-radius-md);
+    --radius-lg: var(--pp-radius-lg);
+  }
+  @layer base {
+    body { background: var(--pp-background); color: var(--pp-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--pp-background); }
+      .text-background { color: var(--pp-background); }
+      .border-background { border-color: var(--pp-background); }
+      .ring-background { --tw-ring-color: var(--pp-background); }
+      .bg-foreground { background-color: var(--pp-foreground); }
+      .text-foreground { color: var(--pp-foreground); }
+      .border-foreground { border-color: var(--pp-foreground); }
+      .ring-foreground { --tw-ring-color: var(--pp-foreground); }
+      .bg-card { background-color: var(--pp-card); }
+      .text-card { color: var(--pp-card); }
+      .border-card { border-color: var(--pp-card); }
+      .ring-card { --tw-ring-color: var(--pp-card); }
+      .bg-card-foreground { background-color: var(--pp-card-foreground); }
+      .text-card-foreground { color: var(--pp-card-foreground); }
+      .border-card-foreground { border-color: var(--pp-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--pp-card-foreground); }
+      .bg-popover { background-color: var(--pp-popover); }
+      .text-popover { color: var(--pp-popover); }
+      .border-popover { border-color: var(--pp-popover); }
+      .ring-popover { --tw-ring-color: var(--pp-popover); }
+      .bg-popover-foreground { background-color: var(--pp-popover-foreground); }
+      .text-popover-foreground { color: var(--pp-popover-foreground); }
+      .border-popover-foreground { border-color: var(--pp-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--pp-popover-foreground); }
+      .bg-primary { background-color: var(--pp-primary); }
+      .text-primary { color: var(--pp-primary); }
+      .border-primary { border-color: var(--pp-primary); }
+      .ring-primary { --tw-ring-color: var(--pp-primary); }
+      .bg-primary-foreground { background-color: var(--pp-primary-foreground); }
+      .text-primary-foreground { color: var(--pp-primary-foreground); }
+      .border-primary-foreground { border-color: var(--pp-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--pp-primary-foreground); }
+      .bg-muted { background-color: var(--pp-muted); }
+      .text-muted { color: var(--pp-muted); }
+      .border-muted { border-color: var(--pp-muted); }
+      .ring-muted { --tw-ring-color: var(--pp-muted); }
+      .bg-muted-foreground { background-color: var(--pp-muted-foreground); }
+      .text-muted-foreground { color: var(--pp-muted-foreground); }
+      .border-muted-foreground { border-color: var(--pp-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--pp-muted-foreground); }
+      .bg-border { background-color: var(--pp-border); }
+      .text-border { color: var(--pp-border); }
+      .border-border { border-color: var(--pp-border); }
+      .ring-border { --tw-ring-color: var(--pp-border); }
+      .bg-input { background-color: var(--pp-input); }
+      .text-input { color: var(--pp-input); }
+      .border-input { border-color: var(--pp-input); }
+      .ring-input { --tw-ring-color: var(--pp-input); }
+      .bg-ring { background-color: var(--pp-ring); }
+      .text-ring { color: var(--pp-ring); }
+      .border-ring { border-color: var(--pp-ring); }
+      .ring-ring { --tw-ring-color: var(--pp-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+<style id="critical-layout">
+  /* ── 应用框架：app-shell（标题栏 40px + 主体两列） ───────────── */
+  .pp-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px minmax(0, 1fr);
+    height: 100vh;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background-color: var(--pp-background);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 标题栏 ─────────────────────────────────────────────── */
+  .pp-titlebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: var(--pp-space-4);
+    height: 40px;
+    padding: 0 var(--pp-space-4);
+    background-color: var(--pp-card);
+    border-bottom: 1px solid var(--pp-line);
+  }
+
+  .pp-brand {
+    display: flex;
+    align-items: baseline;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-brand-name,
+  .pp-brand-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 按钮基线重置：统一字体继承与指针，禁用浏览器默认边框 */
+  .pp-search-trigger,
+  .pp-icon-btn,
+  .pp-window-controls button {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-search-trigger {
+    display: flex;
+    align-items: center;
+    justify-self: center;
+    gap: var(--pp-space-2);
+    width: 100%;
+    max-width: 420px;
+    height: 28px;
+    padding: 0 var(--pp-space-3);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-background);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-search-trigger:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-search-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-search-kbd {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 var(--pp-space-1);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-sm);
+    background-color: var(--pp-card);
+    color: var(--pp-ink-3);
+    white-space: nowrap;
+  }
+
+  .pp-topbar-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .pp-topbar-status {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-icon-btn:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-icon-btn:active {
+    background-color: var(--pp-muted);
+  }
+
+  .pp-window-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+  }
+
+  .pp-window-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-window-controls button:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 图标尺寸（Lucide 1.5px 线宽，仅 16 / 20） ─────────────── */
+  .pp-icon-16,
+  .pp-icon-20 {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    stroke-width: 1.5;
+  }
+
+  .pp-icon-16 {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pp-icon-20 {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ── 主体：左导航 200px + 内容列 ─────────────────────────── */
+  .pp-body {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pp-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-height: 0;
+    padding: var(--pp-space-4) var(--pp-space-3);
+    background-color: var(--pp-background);
+    border-right: 1px solid var(--pp-line);
+  }
+
+  .pp-rail-item {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    height: 44px;
+    padding: 0 var(--pp-space-3);
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-rail-item:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-rail-item[data-active="true"] {
+    background-color: var(--pp-primary-50);
+    color: var(--pp-primary);
+  }
+
+  .pp-rail-item[data-active="true"] .pp-rail-label {
+    font-weight: 600;
+  }
+
+  .pp-rail-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 内容列：上下文区（auto）+ 主滚动区（1fr） ─────────────── */
+  .pp-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .pp-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--pp-space-5) var(--pp-space-6);
+    background-color: var(--pp-background);
+  }
+
+  .pp-content > [data-region="state-overlay"][data-state="absent"] {
+    display: none;
+  }
+
+  /* ── 模块标签（由 contextHeader slot 使用） ───────────────── */
+  .pp-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    height: 40px;
+    padding: 0 var(--pp-space-3);
+    border-bottom: 2px solid transparent;
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-tab:hover {
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab[data-active="true"] {
+    border-bottom-color: var(--pp-primary);
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab:focus-visible {
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 2px;
+  }
+
+  /* ── 窄窗口：导航收为图标列，内容内边距收紧 ───────────────── */
+  @media (max-width: 1100px) {
+    .pp-body {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    .pp-rail {
+      padding: var(--pp-space-4) var(--pp-space-2);
+    }
+
+    .pp-rail-item {
+      justify-content: center;
+      padding: 0 var(--pp-space-2);
+    }
+
+    .pp-rail-label {
+      display: none;
+    }
+
+    .pp-scroll {
+      padding: var(--pp-space-4) var(--pp-space-5);
+    }
+
+    .pp-search-trigger {
+      max-width: 320px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .pp-titlebar {
+      column-gap: var(--pp-space-2);
+      padding: 0 var(--pp-space-3);
+    }
+
+    .pp-brand-sub,
+    .pp-topbar-status {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-search-trigger,
+    .pp-icon-btn,
+    .pp-window-controls button,
+    .pp-rail-item,
+    .pp-tab {
+      transition-duration: 0.01ms;
+    }
+  }
+</style>
+
+<div class="pp-app h-screen overflow-hidden min-h-0" data-viewport-mode="app-shell">
+  <header class="pp-titlebar">
+    <div class="pp-brand">
+      <span class="pp-strong pp-brand-name">PaperPilot</span>
+      <span class="pp-caption pp-brand-sub">论文工作台</span>
+    </div>
+    <button type="button" class="pp-search-trigger pp-focus">
+      <i data-lucide="search" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-body pp-search-text">搜索论文、版本、邮件</span>
+      <span class="pp-caption pp-search-kbd">⌘K</span>
+    </button>
+    <div class="pp-topbar-slot pp-topbar-status">
+      <i data-lucide="refresh-cw" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-caption">邮件上次同步 21:04</span>
+    </div>
+    <button type="button" class="pp-icon-btn pp-focus" aria-label="切换主题">
+      <i data-lucide="sun-moon" class="pp-icon-16" aria-hidden="true"></i>
+    </button>
+    <div class="pp-window-controls">
+      <button type="button" class="pp-focus" aria-label="最小化">
+        <i data-lucide="minus" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="最大化">
+        <i data-lucide="square" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="关闭">
+        <i data-lucide="x" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="pp-body">
+    <nav class="pp-rail" aria-label="主导航">
+      <!-- SLOT: activeNavItem  页面把当前导航项的 data-dom-id="nav-xxx" 替换为 data-active="true" -->
+      <a class="pp-rail-item pp-focus" data-nav-key="projects" data-dom-id="nav-projects" href="#projects" aria-label="项目库">
+        <i data-lucide="folder-open" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">项目库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="archive" data-dom-id="nav-archive" href="#archive" aria-label="归档库">
+        <i data-lucide="archive" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">归档库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="settings" data-active="true" href="#settings" aria-label="设置">
+        <i data-lucide="settings" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">设置</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="about" data-dom-id="nav-about" href="#about" aria-label="关于">
+        <i data-lucide="info" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">关于</span>
+      </a>
+    </nav>
+
+    <div class="pp-content">
+      <section class="pp-page-head" data-region="context-header">
+        <div class="pp-page-head-main">
+          <h1 class="pp-title">设置</h1>
+          <p class="pp-caption">4 项连接 · 1 项待配置</p>
+        </div>
+        <p class="pp-caption pp-page-head-note">连接状态与分组配置保存在本机 SQLite，密钥仅用于本机发起请求。</p>
+      </section>
+      <div class="pp-scroll overflow-y-auto min-h-0" data-scroll-region="primary">
+        <style id="page-critical-layout">
+  /* ── 全局页标题区（contextHeader） ───────────────────────── */
+  .pp-page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--pp-space-4);
+    padding: var(--pp-space-5) var(--pp-space-6) var(--pp-space-4);
+    border-bottom: 1px solid var(--pp-line);
+    background-color: var(--pp-background);
+  }
+
+  .pp-page-head-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-1);
+    min-width: 0;
+  }
+
+  .pp-page-head-main .pp-caption {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-page-head-note {
+    margin: 0;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 页面主体容器 ─────────────────────────────────────── */
+  .pp-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-5);
+    width: 100%;
+    max-width: 1180px;
+  }
+
+  .pp-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-3);
+    min-width: 0;
+  }
+
+  .pp-block-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--pp-space-4);
+  }
+
+  .pp-block-title {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    margin: 0;
+    min-width: 0;
+    color: var(--pp-foreground);
+  }
+
+  .pp-block-head .pp-caption {
+    margin: 0;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── L1 连接状态卡 ────────────────────────────────────── */
+  .pp-conn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--pp-space-4);
+  }
+
+  .pp-conn-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-3);
+    min-width: 0;
+    padding: var(--pp-space-4);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+  }
+
+  .pp-conn-head {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-conn-head .pp-icon-16 {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-conn-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-1);
+    height: 24px;
+    padding: 0 var(--pp-space-2);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-sm);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+
+  .pp-status[data-status="connected"] {
+    color: var(--state-success);
+  }
+
+  .pp-status[data-status="unconfigured"] {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-status[data-status="error"] {
+    color: var(--state-error);
+  }
+
+  .pp-conn-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-1);
+    min-width: 0;
+  }
+
+  .pp-conn-detail .pp-mono {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-conn-detail .pp-caption {
+    margin: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .pp-conn-foot {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: auto;
+  }
+
+  /* ── 次按钮（描边） ───────────────────────────────────── */
+  .pp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    height: 32px;
+    padding: 0 var(--pp-space-3);
+    margin: 0;
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+    color: var(--pp-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.6;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-btn:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+    transform: translateY(-1px);
+  }
+
+  .pp-btn:active {
+    transform: translateY(0);
+  }
+
+  /* ── L2 分组配置 ──────────────────────────────────────── */
+  .pp-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pp-space-4);
+    align-items: stretch;
+  }
+
+  .pp-group {
+    display: grid;
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+    gap: var(--pp-space-5);
+    padding: var(--pp-space-5);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+  }
+
+  .pp-group-info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-group-title {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    margin: 0;
+    min-width: 0;
+    color: var(--pp-foreground);
+  }
+
+  .pp-group-title .pp-icon-20 {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-group-desc {
+    margin: 0;
+  }
+
+  .pp-group-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pp-space-2);
+    margin: 0;
+    color: var(--pp-ink-2);
+  }
+
+  .pp-group-hint .pp-icon-16 {
+    margin-top: 2px;
+    color: var(--pp-ink-3);
+  }
+
+  .pp-group-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pp-space-4);
+    align-content: start;
+    min-width: 0;
+  }
+
+  .pp-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-1);
+    min-width: 0;
+  }
+
+  .pp-field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .pp-field > label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-input,
+  .pp-select {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 var(--pp-space-3);
+    margin: 0;
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+    color: var(--pp-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-input.pp-mono,
+  .pp-select.pp-mono {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .pp-input::placeholder {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-input:hover,
+  .pp-select:hover {
+    background-color: var(--pp-surface-2);
+  }
+
+  .pp-input:focus-visible,
+  .pp-select:focus-visible,
+  .pp-btn:focus-visible {
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 2px;
+  }
+
+  .pp-field-note {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    height: 36px;
+    min-width: 0;
+    cursor: pointer;
+  }
+
+  .pp-switch input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pp-primary);
+    cursor: pointer;
+  }
+
+  .pp-switch span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    height: 36px;
+    padding: 0 var(--pp-space-3);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-radio:hover {
+    background-color: var(--pp-surface-2);
+  }
+
+  .pp-radio input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pp-primary);
+    cursor: pointer;
+  }
+
+  .pp-radio span {
+    white-space: nowrap;
+  }
+
+  .pp-radios-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pp-space-2);
+  }
+
+  .pp-radios-wrap .pp-radio {
+    flex: 1 1 148px;
+    justify-content: flex-start;
+  }
+
+  .pp-group-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--pp-space-4);
+    grid-column: 1 / -1;
+    padding-top: var(--pp-space-4);
+    border-top: 1px solid var(--pp-line);
+  }
+
+  .pp-group-foot .pp-caption {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+    color: var(--pp-ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-group-foot .pp-icon-16 {
+    color: var(--state-success);
+  }
+
+  .pp-group-foot .pp-icon-muted {
+    color: var(--pp-ink-3);
+  }
+
+  /* ── L3 保存反馈与说明 ────────────────────────────────── */
+  .pp-notes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pp-space-4);
+  }
+
+  .pp-note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-width: 0;
+    padding: var(--pp-space-4);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-card);
+  }
+
+  .pp-note-title {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    margin: 0;
+    color: var(--pp-foreground);
+  }
+
+  .pp-note-title .pp-icon-16 {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-note-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pp-note-list li {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: var(--pp-space-3);
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .pp-note-list .pp-strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-note-list .pp-body {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* ── 断点：1440 / 1280 / 1100 ─────────────────────────── */
+  @media (max-width: 1280px) {
+    .pp-group {
+      grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
+      gap: var(--pp-space-4);
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .pp-page-head {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--pp-space-1);
+      padding: var(--pp-space-4) var(--pp-space-5);
+    }
+
+    .pp-page-head-note {
+      text-align: left;
+    }
+
+    .pp-conn-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pp-group {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-group-fields,
+    .pp-notes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .pp-conn-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pp-block-head {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--pp-space-1);
+    }
+
+    .pp-block-head .pp-caption {
+      text-align: left;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-btn,
+    .pp-input,
+    .pp-select,
+    .pp-radio {
+      transition-duration: 0.01ms;
+    }
+
+    .pp-btn:hover {
+      transform: none;
+    }
+  }
+        </style>
+
+        <div class="pp-settings">
+          <section class="pp-block" aria-labelledby="settings-conn-title">
+            <div class="pp-block-head">
+              <h2 class="pp-section pp-block-title" id="settings-conn-title">
+                <i data-lucide="server" class="pp-icon-20" aria-hidden="true"></i><span>连接状态</span>
+              </h2>
+              <p class="pp-caption">4 项连接 · 3 项已连接</p>
+            </div>
+            <div class="pp-conn-grid">
+              <article class="pp-conn-card">
+                <div class="pp-conn-head">
+                  <i data-lucide="cpu" class="pp-icon-16" aria-hidden="true"></i>
+                  <span class="pp-strong pp-conn-name">LLM 服务</span>
+                </div>
+                <div>
+                  <span class="pp-status" data-status="connected">
+                    <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>已连接</span>
+                  </span>
+                </div>
+                <div class="pp-conn-detail">
+                  <span class="pp-mono">deepseek-chat</span>
+                  <p class="pp-caption">最近测试 2026-12-05 09:12 · 响应 1.2 秒</p>
+                </div>
+                <div class="pp-conn-foot">
+                  <button type="button" class="pp-btn pp-focus">测试连接</button>
+                </div>
+              </article>
+              <article class="pp-conn-card">
+                <div class="pp-conn-head">
+                  <i data-lucide="mail" class="pp-icon-16" aria-hidden="true"></i>
+                  <span class="pp-strong pp-conn-name">邮箱 IMAP</span>
+                </div>
+                <div>
+                  <span class="pp-status" data-status="connected">
+                    <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>已连接</span>
+                  </span>
+                </div>
+                <div class="pp-conn-detail">
+                  <span class="pp-mono">imap.qq.com:993</span>
+                  <p class="pp-caption">上次同步 2026-12-04 21:04 · 近 30 天 46 封</p>
+                </div>
+                <div class="pp-conn-foot">
+                  <button type="button" class="pp-btn pp-focus">测试连接</button>
+                </div>
+              </article>
+              <article class="pp-conn-card">
+                <div class="pp-conn-head">
+                  <i data-lucide="git-branch" class="pp-icon-16" aria-hidden="true"></i>
+                  <span class="pp-strong pp-conn-name">Git 仓库</span>
+                </div>
+                <div>
+                  <span class="pp-status" data-status="connected">
+                    <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>已连接</span>
+                  </span>
+                </div>
+                <div class="pp-conn-detail">
+                  <span class="pp-mono">~/papers/acl2027-retrieval</span>
+                  <p class="pp-caption">分支 main · 工作区干净 · 3 个提交待推送</p>
+                </div>
+                <div class="pp-conn-foot">
+                  <button type="button" class="pp-btn pp-focus">测试连接</button>
+                </div>
+              </article>
+              <article class="pp-conn-card">
+                <div class="pp-conn-head">
+                  <i data-lucide="file-text" class="pp-icon-16" aria-hidden="true"></i>
+                  <span class="pp-strong pp-conn-name">LaTeX 引擎</span>
+                </div>
+                <div>
+                  <span class="pp-status" data-status="unconfigured">
+                    <i data-lucide="circle-dot" class="pp-icon-16" aria-hidden="true"></i><span>未配置</span>
+                  </span>
+                </div>
+                <div class="pp-conn-detail">
+                  <span class="pp-mono">tectonic</span>
+                  <p class="pp-caption">存储路径尚未设置，保存后即可编译</p>
+                </div>
+                <div class="pp-conn-foot">
+                  <button type="button" class="pp-btn pp-focus">测试连接</button>
+                </div>
+              </article>
+            </div>
+          </section>
+          <section class="pp-block" aria-labelledby="settings-config-title">
+            <div class="pp-block-head">
+              <h2 class="pp-section pp-block-title" id="settings-config-title">
+                <i data-lucide="list-checks" class="pp-icon-20" aria-hidden="true"></i><span>分组配置</span>
+              </h2>
+              <p class="pp-caption">5 组 · 每组单独保存</p>
+            </div>
+            <div class="pp-groups">
+              <form class="pp-group">
+                <div class="pp-group-info">
+                  <h3 class="pp-strong pp-group-title">
+                    <i data-lucide="cpu" class="pp-icon-20" aria-hidden="true"></i><span>LLM 服务</span>
+                  </h3>
+                  <p class="pp-body pp-group-desc">用于代码、实验、LaTeX 与邮件的摘要生成，以及邮件归类。</p>
+                </div>
+                <div class="pp-group-fields">
+                  <div class="pp-field">
+                    <label class="pp-caption" for="llm-provider">服务商标识</label>
+                    <input class="pp-input" id="llm-provider" name="provider" type="text" value="deepseek" autocomplete="off">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="llm-model">模型名称</label>
+                    <input class="pp-input" id="llm-model" name="model" type="text" value="deepseek-chat" autocomplete="off">
+                  </div>
+                  <div class="pp-field pp-field-wide">
+                    <label class="pp-caption" for="llm-base-url">接口地址</label>
+                    <input class="pp-input pp-mono" id="llm-base-url" name="base_url" type="url" value="https://api.deepseek.com/v1" autocomplete="off">
+                  </div>
+                  <div class="pp-field pp-field-wide">
+                    <label class="pp-caption" for="llm-api-key">密钥</label>
+                    <input class="pp-input pp-mono" id="llm-api-key" name="api_key" type="password" value="sk-9f4c2e7a1b8d6035" autocomplete="off">
+                    <p class="pp-caption pp-field-note">已保存的密钥以掩码显示，重新输入即可覆盖</p>
+                  </div>
+                  <div class="pp-group-foot">
+                    <p class="pp-caption">
+                      <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>上次保存 2026-12-05 09:12 · 已写入本机配置</span>
+                    </p>
+                    <button type="button" class="pp-btn pp-focus">保存</button>
+                  </div>
+                </div>
+              </form>
+
+              <form class="pp-group">
+                <div class="pp-group-info">
+                  <h3 class="pp-strong pp-group-title">
+                    <i data-lucide="mail" class="pp-icon-20" aria-hidden="true"></i><span>邮箱 IMAP</span>
+                  </h3>
+                  <p class="pp-body pp-group-desc">用于同步审稿往来邮件，并交给 LLM 归类与摘要。</p>
+                  <p class="pp-caption pp-group-hint">
+                    <i data-lucide="shield" class="pp-icon-16" aria-hidden="true"></i><span>授权码仅保存在本机，不会外发</span>
+                  </p>
+                </div>
+                <div class="pp-group-fields">
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-host">主机</label>
+                    <input class="pp-input pp-mono" id="mail-host" name="host" type="text" value="imap.qq.com" autocomplete="off">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-port">端口</label>
+                    <input class="pp-input pp-num" id="mail-port" name="port" type="number" min="1" max="65535" value="993" autocomplete="off">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-username">账号</label>
+                    <input class="pp-input" id="mail-username" name="username" type="email" value="lin.wei@qq.com" autocomplete="off">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-password">授权码</label>
+                    <input class="pp-input pp-mono" id="mail-password" name="password" type="password" value="zqxw-7k2m-9p4d" autocomplete="off">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-ssl">SSL 加密</label>
+                    <label class="pp-switch" for="mail-ssl">
+                      <input id="mail-ssl" name="ssl" type="checkbox" checked>
+                      <span class="pp-body">启用 SSL 加密连接</span>
+                    </label>
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-caption" for="mail-sync-days">同步天数</label>
+                    <select class="pp-select pp-num" id="mail-sync-days" name="sync_days">
+                      <option value="7">近 7 天</option>
+                      <option value="30" selected>近 30 天</option>
+                      <option value="90">近 90 天</option>
+                      <option value="180">近 180 天</option>
+                      <option value="365">近 365 天</option>
+                    </select>
+                  </div>
+                  <div class="pp-group-foot">
+                    <p class="pp-caption">
+                      <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>上次保存 2026-12-04 20:47 · 已写入本机配置</span>
+                    </p>
+                    <button type="button" class="pp-btn pp-focus">保存</button>
+                  </div>
+                </div>
+              </form>
+              <form class="pp-group">
+                <div class="pp-group-info">
+                  <h3 class="pp-strong pp-group-title">
+                    <i data-lucide="git-branch" class="pp-icon-20" aria-hidden="true"></i><span>Git 仓库</span>
+                  </h3>
+                  <p class="pp-body pp-group-desc">用于读取代码版本的状态、差异与提交记录。</p>
+                </div>
+                <div class="pp-group-fields">
+                  <div class="pp-field pp-field-wide">
+                    <label class="pp-caption" for="git-repo-path">默认仓库路径</label>
+                    <input class="pp-input pp-mono" id="git-repo-path" name="default_repo_path" type="text" value="~/papers/acl2027-retrieval" autocomplete="off">
+                    <p class="pp-caption pp-field-note">新建项目默认绑定该仓库，可在项目内另行指定</p>
+                  </div>
+                  <div class="pp-group-foot">
+                    <p class="pp-caption">
+                      <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>上次保存 2026-12-03 16:20 · 已写入本机配置</span>
+                    </p>
+                    <button type="button" class="pp-btn pp-focus">保存</button>
+                  </div>
+                </div>
+              </form>
+
+              <form class="pp-group">
+                <div class="pp-group-info">
+                  <h3 class="pp-strong pp-group-title">
+                    <i data-lucide="file-text" class="pp-icon-20" aria-hidden="true"></i><span>LaTeX 引擎</span>
+                  </h3>
+                  <p class="pp-body pp-group-desc">用于论文撰写页的编译与 PDF 预览。</p>
+                  <p class="pp-caption pp-group-hint">
+                    <i data-lucide="circle-alert" class="pp-icon-16" aria-hidden="true"></i><span>存储路径未配置，保存后即可编译</span>
+                  </p>
+                </div>
+                <div class="pp-group-fields">
+                  <fieldset class="pp-field pp-field-wide">
+                    <legend class="pp-caption">编译引擎</legend>
+                    <div class="pp-radios-wrap">
+                      <label class="pp-radio" for="latex-engine-tectonic">
+                        <input id="latex-engine-tectonic" name="latex_engine" type="radio" value="tectonic" checked>
+                        <span class="pp-body">tectonic</span>
+                      </label>
+                      <label class="pp-radio" for="latex-engine-pdflatex">
+                        <input id="latex-engine-pdflatex" name="latex_engine" type="radio" value="pdflatex">
+                        <span class="pp-body">pdflatex</span>
+                      </label>
+                      <label class="pp-radio" for="latex-engine-xelatex">
+                        <input id="latex-engine-xelatex" name="latex_engine" type="radio" value="xelatex">
+                        <span class="pp-body">xelatex</span>
+                      </label>
+                      <label class="pp-radio" for="latex-engine-lualatex">
+                        <input id="latex-engine-lualatex" name="latex_engine" type="radio" value="lualatex">
+                        <span class="pp-body">lualatex</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  <div class="pp-field pp-field-wide">
+                    <label class="pp-caption" for="latex-storage-path">存储路径</label>
+                    <input class="pp-input pp-mono" id="latex-storage-path" name="latex_storage_path" type="text" value="" placeholder="例如 ~/papers/acl2027-retrieval/latex" autocomplete="off">
+                  </div>
+                  <div class="pp-group-foot">
+                    <p class="pp-caption">
+                      <i data-lucide="circle-dot" class="pp-icon-16 pp-icon-muted" aria-hidden="true"></i><span>尚未保存 · 填写存储路径后保存</span>
+                    </p>
+                    <button type="button" class="pp-btn pp-focus">保存</button>
+                  </div>
+                </div>
+              </form>
+
+              <form class="pp-group">
+                <div class="pp-group-info">
+                  <h3 class="pp-strong pp-group-title">
+                    <i data-lucide="palette" class="pp-icon-20" aria-hidden="true"></i><span>外观</span>
+                  </h3>
+                  <p class="pp-body pp-group-desc">用于切换界面主题，选择后立即生效并保存在本机。</p>
+                </div>
+                <div class="pp-group-fields">
+                  <fieldset class="pp-field pp-field-wide">
+                    <legend class="pp-caption">主题</legend>
+                    <div class="pp-radios">
+                      <label class="pp-radio" for="theme-light">
+                        <input id="theme-light" name="theme" type="radio" value="light" checked>
+                        <span class="pp-body">浅色</span>
+                      </label>
+                      <label class="pp-radio" for="theme-dark">
+                        <input id="theme-dark" name="theme" type="radio" value="dark">
+                        <span class="pp-body">深色</span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  <div class="pp-group-foot">
+                    <p class="pp-caption">
+                      <i data-lucide="circle-check" class="pp-icon-16" aria-hidden="true"></i><span>上次保存 2026-11-28 10:05 · 已写入本机配置</span>
+                    </p>
+                    <button type="button" class="pp-btn pp-focus">保存</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </section>
+          <section class="pp-block" aria-labelledby="settings-notes-title">
+            <div class="pp-block-head">
+              <h2 class="pp-section pp-block-title" id="settings-notes-title">
+                <i data-lucide="info" class="pp-icon-20" aria-hidden="true"></i><span>保存反馈</span>
+              </h2>
+              <p class="pp-caption">每组配置单独保存并即时生效</p>
+            </div>
+            <div class="pp-notes">
+              <article class="pp-note">
+                <h3 class="pp-strong pp-note-title">
+                  <i data-lucide="database" class="pp-icon-16" aria-hidden="true"></i><span>保存反馈</span>
+                </h3>
+                <ul class="pp-note-list">
+                  <li><span class="pp-strong">保存成功</span><span class="pp-body">按钮下方出现「已保存」与写入时间</span></li>
+                  <li><span class="pp-strong">校验失败</span><span class="pp-body">字段下方标出缺失项，配置不写入</span></li>
+                  <li><span class="pp-strong">测试失败</span><span class="pp-body">状态卡转为异常并给出失败原因</span></li>
+                  <li><span class="pp-strong">掩码字段</span><span class="pp-body">密钥与授权码不回显原文</span></li>
+                </ul>
+              </article>
+              <article class="pp-note">
+                <h3 class="pp-strong pp-note-title">
+                  <i data-lucide="shield" class="pp-icon-16" aria-hidden="true"></i><span>数据流向</span>
+                </h3>
+                <ul class="pp-note-list">
+                  <li><span class="pp-strong">LLM 服务</span><span class="pp-body">摘要与邮件归类请求发往所填接口</span></li>
+                  <li><span class="pp-strong">邮箱 IMAP</span><span class="pp-body">只读同步邮件原文，不发送邮件</span></li>
+                  <li><span class="pp-strong">Git 仓库</span><span class="pp-body">仅读取本机仓库，不推送提交</span></li>
+                  <li><span class="pp-strong">LaTeX 引擎</span><span class="pp-body">仅在本机编译，不上传工程文件</span></li>
+                </ul>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div data-region="state-overlay" data-state="absent"></div>
+    </div>
+  </div>
+</div>
+
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

@@ -1,0 +1,382 @@
+<style id="critical-layout">
+  /* ── 应用框架：app-shell（标题栏 40px + 主体两列） ───────────── */
+  .pp-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px minmax(0, 1fr);
+    height: 100vh;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    background-color: var(--pp-background);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 标题栏 ─────────────────────────────────────────────── */
+  .pp-titlebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: var(--pp-space-4);
+    height: 40px;
+    padding: 0 var(--pp-space-4);
+    background-color: var(--pp-card);
+    border-bottom: 1px solid var(--pp-line);
+  }
+
+  .pp-brand {
+    display: flex;
+    align-items: baseline;
+    gap: var(--pp-space-2);
+    min-width: 0;
+  }
+
+  .pp-brand-name,
+  .pp-brand-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 按钮基线重置：统一字体继承与指针，禁用浏览器默认边框 */
+  .pp-search-trigger,
+  .pp-icon-btn,
+  .pp-window-controls button {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-search-trigger {
+    display: flex;
+    align-items: center;
+    justify-self: center;
+    gap: var(--pp-space-2);
+    width: 100%;
+    max-width: 420px;
+    height: 28px;
+    padding: 0 var(--pp-space-3);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-md);
+    background-color: var(--pp-background);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-search-trigger:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-search-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pp-search-kbd {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 var(--pp-space-1);
+    border: 1px solid var(--pp-line);
+    border-radius: var(--pp-radius-sm);
+    background-color: var(--pp-card);
+    color: var(--pp-ink-3);
+    white-space: nowrap;
+  }
+
+  .pp-topbar-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .pp-topbar-status {
+    color: var(--pp-ink-3);
+  }
+
+  .pp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+  }
+
+  .pp-icon-btn:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-icon-btn:active {
+    background-color: var(--pp-muted);
+  }
+
+  .pp-window-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+  }
+
+  .pp-window-controls button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-3);
+  }
+
+  .pp-window-controls button:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  /* ── 图标尺寸（Lucide 1.5px 线宽，仅 16 / 20） ─────────────── */
+  .pp-icon-16,
+  .pp-icon-20 {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    stroke-width: 1.5;
+  }
+
+  .pp-icon-16 {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pp-icon-20 {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ── 主体：左导航 200px + 内容列 ─────────────────────────── */
+  .pp-body {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .pp-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pp-space-2);
+    min-height: 0;
+    padding: var(--pp-space-4) var(--pp-space-3);
+    background-color: var(--pp-background);
+    border-right: 1px solid var(--pp-line);
+  }
+
+  .pp-rail-item {
+    display: flex;
+    align-items: center;
+    gap: var(--pp-space-2);
+    height: 44px;
+    padding: 0 var(--pp-space-3);
+    border-radius: var(--pp-radius-md);
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-rail-item:hover {
+    background-color: var(--pp-surface-2);
+    color: var(--pp-foreground);
+  }
+
+  .pp-rail-item[data-active="true"] {
+    background-color: var(--pp-primary-50);
+    color: var(--pp-primary);
+  }
+
+  .pp-rail-item[data-active="true"] .pp-rail-label {
+    font-weight: 600;
+  }
+
+  .pp-rail-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── 内容列：上下文区（auto）+ 主滚动区（1fr） ─────────────── */
+  .pp-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .pp-scroll {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--pp-space-5) var(--pp-space-6);
+    background-color: var(--pp-background);
+  }
+
+  .pp-content > [data-region="state-overlay"][data-state="absent"] {
+    display: none;
+  }
+
+  /* ── 模块标签（由 contextHeader slot 使用） ───────────────── */
+  .pp-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pp-space-2);
+    height: 40px;
+    padding: 0 var(--pp-space-3);
+    border-bottom: 2px solid transparent;
+    color: var(--pp-ink-2);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pp-tab:hover {
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab[data-active="true"] {
+    border-bottom-color: var(--pp-primary);
+    color: var(--pp-foreground);
+  }
+
+  .pp-tab:focus-visible {
+    outline: 2px solid var(--pp-ring);
+    outline-offset: 2px;
+  }
+
+  /* ── 窄窗口：导航收为图标列，内容内边距收紧 ───────────────── */
+  @media (max-width: 1100px) {
+    .pp-body {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+
+    .pp-rail {
+      padding: var(--pp-space-4) var(--pp-space-2);
+    }
+
+    .pp-rail-item {
+      justify-content: center;
+      padding: 0 var(--pp-space-2);
+    }
+
+    .pp-rail-label {
+      display: none;
+    }
+
+    .pp-scroll {
+      padding: var(--pp-space-4) var(--pp-space-5);
+    }
+
+    .pp-search-trigger {
+      max-width: 320px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .pp-titlebar {
+      column-gap: var(--pp-space-2);
+      padding: 0 var(--pp-space-3);
+    }
+
+    .pp-brand-sub,
+    .pp-topbar-status {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pp-search-trigger,
+    .pp-icon-btn,
+    .pp-window-controls button,
+    .pp-rail-item,
+    .pp-tab {
+      transition-duration: 0.01ms;
+    }
+  }
+</style>
+
+<div class="pp-app h-screen overflow-hidden min-h-0" data-viewport-mode="app-shell">
+  <header class="pp-titlebar">
+    <div class="pp-brand">
+      <span class="pp-strong pp-brand-name">PaperPilot</span>
+      <span class="pp-caption pp-brand-sub">论文工作台</span>
+    </div>
+    <button type="button" class="pp-search-trigger pp-focus">
+      <i data-lucide="search" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-body pp-search-text">搜索论文、版本、邮件</span>
+      <span class="pp-caption pp-search-kbd">⌘K</span>
+    </button>
+    <div class="pp-topbar-slot pp-topbar-status">
+      <i data-lucide="refresh-cw" class="pp-icon-16" aria-hidden="true"></i>
+      <span class="pp-caption">邮件上次同步 21:04</span>
+    </div>
+    <button type="button" class="pp-icon-btn pp-focus" aria-label="切换主题">
+      <i data-lucide="sun-moon" class="pp-icon-16" aria-hidden="true"></i>
+    </button>
+    <div class="pp-window-controls">
+      <button type="button" class="pp-focus" aria-label="最小化">
+        <i data-lucide="minus" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="最大化">
+        <i data-lucide="square" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="pp-focus" aria-label="关闭">
+        <i data-lucide="x" class="pp-icon-16" aria-hidden="true"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="pp-body">
+    <nav class="pp-rail" aria-label="主导航">
+      <!-- SLOT: activeNavItem  页面把当前导航项的 data-dom-id="nav-xxx" 替换为 data-active="true" -->
+      <a class="pp-rail-item pp-focus" data-nav-key="projects" data-dom-id="nav-projects" href="#projects" aria-label="项目库">
+        <i data-lucide="folder-open" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">项目库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="archive" data-dom-id="nav-archive" href="#archive" aria-label="归档库">
+        <i data-lucide="archive" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">归档库</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="settings" data-dom-id="nav-settings" href="#settings" aria-label="设置">
+        <i data-lucide="settings" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">设置</span>
+      </a>
+      <a class="pp-rail-item pp-focus" data-nav-key="about" data-dom-id="nav-about" href="#about" aria-label="关于">
+        <i data-lucide="info" class="pp-icon-20" aria-hidden="true"></i>
+        <span class="pp-body pp-rail-label">关于</span>
+      </a>
+    </nav>
+
+    <div class="pp-content">
+      <!-- SLOT: contextHeader -->
+      <div class="pp-scroll overflow-y-auto min-h-0" data-scroll-region="primary">
+        <!-- SLOT: pageBody -->
+      </div>
+      <div data-region="state-overlay" data-state="absent"></div>
+    </div>
+  </div>
+</div>
