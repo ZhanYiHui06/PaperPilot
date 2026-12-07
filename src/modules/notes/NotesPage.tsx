@@ -260,8 +260,6 @@ function NotesPageComp(): React.ReactElement | null {
           size="sm"
           variant="ghost"
           aria-label={treeOpen ? '隐藏文件' : '显示文件'}
-          // Leading button: same 8px from the border as trailing ones.
-          className="-ml-2"
           icon={treeOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
           onClick={() => setTreeOpen((v) => !v)}
         />

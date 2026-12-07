@@ -53,7 +53,14 @@ export function Panel({
         // centred between the top border and the body.
         // Plain-text extras (counts, status) add their own `pr-2` to line up
         // with the title's 16px inset on the left.
-        <header className="flex min-h-[39px] items-center gap-2 pt-1 pr-1 pb-[9px] pl-3">
+        // A title that starts with a button (e.g. a sidebar toggle) gets the
+        // same 8px on the left.
+        <header
+          className={cn(
+            'flex min-h-[39px] items-center gap-2 pt-1 pr-1 pb-[9px] pl-3',
+            '[&:has(>h2>button:first-child)]:pl-1 [&:has(>h2>span:first-child>button:first-child)]:pl-1',
+          )}
+        >
           {icon && <span className="flex text-fg-subtle [&_svg]:size-4">{icon}</span>}
           {title && <h2 className="m-0 min-w-0 truncate text-body font-medium text-fg-muted">{title}</h2>}
           {extra && <div className="ml-auto flex items-center gap-2">{extra}</div>}
