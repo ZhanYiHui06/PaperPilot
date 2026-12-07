@@ -1,5 +1,5 @@
 import { ipcMain, app, type IpcMainInvokeEvent } from 'electron';
-import { join, dirname, basename, extname, relative, resolve, sep } from 'path';
+import { join, dirname, basename, extname, relative } from 'path';
 import {
   existsSync,
   mkdirSync,
@@ -13,6 +13,7 @@ import { spawn, execFile } from 'child_process';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LatexFileNode, LatexEngineType, LatexVersionFileInput } from '../../shared/types';
 import { createLatexVersion, listLatexVersionFiles } from '../../database/db';
+import { assertSafeId, resolveInside } from './safePath';
 
 // --- Config ---------------------------------------------------------------
 
@@ -63,6 +64,7 @@ function getStoragePath(): string {
 
 // Exported so latex.ts can resolve project directories for compileProject.
 export function getProjectDir(projectId: string): string {
+  assertSafeId(projectId);
   const dir = join(getStoragePath(), projectId);
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
@@ -192,12 +194,21 @@ function flattenFileTree(nodes: LatexFileNode[]): string[] {
   return paths;
 }
 
-// Resolve a snapshot path inside the project directory; rejects paths that
-// would escape it (e.g. "../" entries).
+/**
+ * Resolve a renderer-supplied path inside the project directory, or throw.
+ * Every handler that takes a file path from the renderer goes through this.
+ */
+export function resolveProjectPath(projectDir: string, relativePath: unknown): string {
+  return resolveInside(projectDir, relativePath, '路径超出项目目录');
+}
+
+// Snapshot variant: entries that would escape the project are skipped, not fatal.
 function resolveInsideProject(projectDir: string, relativePath: string): string | null {
-  const fullPath = resolve(projectDir, relativePath);
-  if (fullPath !== projectDir && !fullPath.startsWith(projectDir + sep)) return null;
-  return fullPath;
+  try {
+    return resolveProjectPath(projectDir, relativePath);
+  } catch {
+    return null;
+  }
 }
 
 // The PDF produced by compiling the main file. It is a build artifact, not a
@@ -474,7 +485,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_READ_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<string> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (!existsSync(fullPath)) {
         throw new Error(`文件不存在: ${filePath}`);
       }
@@ -487,7 +498,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_READ_BINARY_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<string> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (!existsSync(fullPath)) {
         throw new Error(`文件不存在: ${filePath}`);
       }
@@ -501,7 +512,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_WRITE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string, content: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       const dir = dirname(fullPath);
       if (!existsSync(dir)) {
         mkdirSync(dir, { recursive: true });
@@ -515,7 +526,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_DELETE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (!existsSync(fullPath)) return;
       rmSync(fullPath, { recursive: true, force: true });
 
@@ -533,7 +544,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_CREATE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string, isDirectory: boolean): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (existsSync(fullPath)) {
         throw new Error(`文件已存在: ${filePath}`);
       }
@@ -554,8 +565,8 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_RENAME_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, oldPath: string, newPath: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullOld = join(projectDir, oldPath);
-      const fullNew = join(projectDir, newPath);
+      const fullOld = resolveProjectPath(projectDir, oldPath);
+      const fullNew = resolveProjectPath(projectDir, newPath);
       if (!existsSync(fullOld)) {
         throw new Error(`源文件不存在: ${oldPath}`);
       }
@@ -586,6 +597,7 @@ export function registerLatexFileIpc(): void {
   ipcMain.handle(
     IPC_CHANNELS.LATEX_SET_MAIN_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<void> => {
+      resolveProjectPath(getProjectDir(projectId), filePath);
       const config = loadProjectConfig(projectId);
       config.mainFile = filePath;
       saveProjectConfig(projectId, config);

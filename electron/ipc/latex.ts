@@ -12,7 +12,7 @@ import type {
   LatexEngineInfo,
   LatexEngineType,
 } from '../../shared/types';
-import { getProjectDir, getEngineConfig } from './latex-files';
+import { getProjectDir, getEngineConfig, resolveProjectPath } from './latex-files';
 
 // Event channels for streaming progress back to the renderer.
 const ENGINE_PROGRESS_EVENT = 'latex:engine-progress';
@@ -806,7 +806,7 @@ async function compileProject(
   // been introduced by older versions of the file-tree builder.
   const mainFile = mainFileRaw.replace(/^[/\\]+/, '');
   const projectDir = getProjectDir(projectId);
-  const texPath = join(projectDir, mainFile);
+  const texPath = resolveProjectPath(projectDir, mainFile);
   if (!existsSync(texPath)) {
     throw new Error(`主文件不存在: ${mainFile}`);
   }
