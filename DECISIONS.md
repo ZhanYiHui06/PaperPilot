@@ -152,3 +152,8 @@ All decisions made during development are logged here per spec Section 0.9.
 **Date:** 2026-12-07
 **Context:** `postinstall` rebuilds `better-sqlite3` against Electron's ABI, so vitest under plain Node could not load it and every DB test failed in CI.
 **Decision:** `npm test` runs vitest with `ELECTRON_RUN_AS_NODE=1` through the Electron binary. No rebuild switching is needed, and the tests exercise the same native module the app ships with.
+
+### D023 — Lockfile Resolves to the Public npm Registry
+**Date:** 2026-12-07
+**Context:** The regenerated `package-lock.json` pinned every `resolved` URL to `registry.npmmirror.com`, so installs only worked where that mirror is reachable.
+**Decision:** Keep `resolved` URLs on `registry.npmjs.org`. npm rewrites default-registry URLs to whatever registry the user configures (`replace-registry-host` defaults to `npmjs`), so users who set a mirror locally still download from it; the lockfile itself stays portable. Integrity hashes are unchanged, since the mirror serves identical tarballs.
