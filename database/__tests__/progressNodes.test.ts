@@ -145,3 +145,40 @@ describe('progress node status transitions', () => {
     expect(updated.order_index).toBe(3);
   });
 });
+
+describe('project phase follows the progress graph', () => {
+  it('reports the in-progress node phase even when the stored column is stale', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    const [ideation, coding] = dbModule.listProgressNodes(project.id);
+    dbModule.updateProgressNode(ideation.id, { status: 'done' });
+    dbModule.updateProgressNode(coding.id, { status: 'in_progress' });
+    // Stored column says otherwise — the graph wins.
+    dbModule.updateProject(project.id, { phase: 'rejected' });
+
+    expect(dbModule.getProject(project.id)?.phase).toBe('coding');
+    expect(dbModule.listProjects().find((p) => p.id === project.id)?.phase).toBe('coding');
+  });
+
+  it('prefers a branch node over the main path and falls back to the column', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    const nodes = dbModule.listProgressNodes(project.id);
+    const last = nodes[nodes.length - 1];
+    dbModule.createProgressNode({
+      project_id: project.id,
+      phase: 'pending_submit',
+      label: '转投',
+      order_index: 0,
+      parent_branch_id: last.id,
+      status: 'in_progress',
+    });
+    expect(dbModule.getProject(project.id)?.phase).toBe('pending_submit');
+
+    for (const n of dbModule.listProgressNodes(project.id)) {
+      dbModule.updateProgressNode(n.id, { status: 'done' });
+    }
+    dbModule.updateProject(project.id, { phase: 'accepted' });
+    expect(dbModule.getProject(project.id)?.phase).toBe('accepted');
+  });
+});

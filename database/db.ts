@@ -229,9 +229,20 @@ function cleanupDuplicateEmails(database: Database.Database): void {
 }
 
 // ============ Projects ============
+// The progress graph is the source of truth for a project's phase: the
+// in-progress node wins over the stored column, which is only a fallback
+// (e.g. after the flow has ended and no node is in progress). Branch nodes
+// are preferred, since a branch only exists once the main path has ended.
+const PROJECT_SELECT = `SELECT p.*, COALESCE(
+  (SELECT n.phase FROM progress_nodes n
+    WHERE n.project_id = p.id AND n.status = 'in_progress'
+    ORDER BY n.parent_branch_id IS NULL, n.order_index DESC LIMIT 1),
+  p.phase) AS phase
+FROM projects p`;
+
 export function listProjects(): Project[] {
   const db = getDatabase();
-  const rows = db.prepare('SELECT * FROM projects WHERE status = ? ORDER BY updated_at DESC').all(
+  const rows = db.prepare(`${PROJECT_SELECT} WHERE p.status = ? ORDER BY p.updated_at DESC`).all(
     'active',
   );
   return (rows as Record<string, unknown>[]).map(mapProject);
@@ -239,7 +250,7 @@ export function listProjects(): Project[] {
 
 export function getProject(id: string): Project | null {
   const db = getDatabase();
-  const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as
+  const row = db.prepare(`${PROJECT_SELECT} WHERE p.id = ?`).get(id) as
     | Record<string, unknown>
     | undefined;
   return row ? mapProject(row) : null;
@@ -344,7 +355,7 @@ export function archiveProject(id: string): void {
 
 export function listArchivedProjects(): Project[] {
   const db = getDatabase();
-  const rows = db.prepare('SELECT * FROM projects WHERE status = ? ORDER BY updated_at DESC').all(
+  const rows = db.prepare(`${PROJECT_SELECT} WHERE p.status = ? ORDER BY p.updated_at DESC`).all(
     'archived',
   );
   return (rows as Record<string, unknown>[]).map(mapProject);
