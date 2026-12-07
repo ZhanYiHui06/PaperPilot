@@ -54,7 +54,14 @@ export function Panel({
       )}
       {footer ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-surface ring-1 ring-hairline">
-          <div className={cn('min-h-0 flex-1', scroll && 'overflow-y-auto', !flush && 'p-4', bodyClassName)}>
+          <div
+            className={cn(
+              'min-h-0 flex-1',
+              scroll ? 'overflow-y-auto' : 'overflow-hidden',
+              !flush && 'p-4',
+              bodyClassName,
+            )}
+          >
             {children}
           </div>
           <div className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">{footer}</div>
@@ -62,8 +69,10 @@ export function Panel({
       ) : (
         <div
           className={cn(
+            // Clip to the rounded corners, so row hovers and selections
+            // at the edges do not cover them.
             'min-h-0 flex-1 rounded-md bg-surface ring-1 ring-hairline',
-            scroll && 'overflow-y-auto',
+            scroll ? 'overflow-y-auto' : 'overflow-hidden',
             !flush && 'p-4',
             bodyClassName,
           )}
