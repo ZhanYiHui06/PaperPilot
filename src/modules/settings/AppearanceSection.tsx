@@ -17,7 +17,7 @@ const DEFAULT_APP_CONFIG: AppConfig = {
   theme: 'light',
 };
 
-export function AppearanceSection(): React.ReactElement {
+export function AppearanceSection(): React.ReactElement | null {
   const [form] = Form.useForm<AppConfig>();
   const [loading, setLoading] = useState(true);
   const theme = useTheme();

@@ -1,11 +1,13 @@
 import { memo, useState, useRef, useEffect } from 'react';
 import { Modal, Tag, Button, toast, Markdown } from '@lobehub/ui';
-import { Sparkles, Database, Clock, FileText } from 'lucide-react';
+import { Modal as AntdModal } from 'antd';
+import { Sparkles, Database, Clock, FileText, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useTheme } from 'antd-style';
 import type { Experiment } from '@shared/types';
 import { EXPERIMENT_TYPE_META } from './ExperimentCard';
 import { parseResultsTable } from './resultsUtils';
+import { useExperimentStore } from './store';
 
 interface ExperimentDetailProps {
   experiment: Experiment | null;
@@ -163,10 +165,12 @@ function ExperimentDetailComp({
   experiment,
   open,
   onClose,
-}: ExperimentDetailProps): React.ReactElement {
+}: ExperimentDetailProps): React.ReactElement | null {
   const theme = useTheme();
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
+  const deleteExperiment = useExperimentStore((s) => s.deleteExperiment);
+  const deletingId = useExperimentStore((s) => s.deletingId);
 
   // Preserve the last experiment so the Modal remains rendered during the exit animation
   const lastExperimentRef = useRef<Experiment | null>(null);
@@ -211,6 +215,28 @@ function ExperimentDetailComp({
     }
   };
 
+  const handleDelete = (): void => {
+    AntdModal.confirm({
+      title: '删除实验',
+      content: `确定要删除「${displayExperiment.name}」吗？此操作不可撤销。`,
+      okText: '删除',
+      okType: 'danger',
+      cancelText: '取消',
+      centered: true,
+      onOk: async () => {
+        try {
+          await deleteExperiment(displayExperiment.id);
+          toast.success({ title: '实验已删除' });
+        } catch (e: unknown) {
+          toast.error({
+            title: '删除失败',
+            description: e instanceof Error ? e.message : String(e),
+          });
+        }
+      },
+    });
+  };
+
   const handleClose = (): void => {
     setSummary(null);
     onClose();
@@ -227,6 +253,17 @@ function ExperimentDetailComp({
           <Tag variant="solid" color={typeMeta.color} shape="round">
             {typeMeta.label}
           </Tag>
+          <Button
+            size="small"
+            type="text"
+            danger
+            icon={<Trash2 size={14} />}
+            loading={deletingId === displayExperiment.id}
+            onClick={handleDelete}
+            style={{ marginLeft: 'auto' }}
+          >
+            删除
+          </Button>
         </div>
       }
       width={680}

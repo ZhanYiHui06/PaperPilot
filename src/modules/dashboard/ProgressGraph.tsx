@@ -34,24 +34,28 @@ import {
   nextPhaseOptions,
   TERMINAL_PHASES,
   BRANCHABLE_PHASES,
-  CORE_PHASE_ORDER,
 } from '@renderer/lib/phaseConfig';
 import { useProjectStore } from '@renderer/stores/projectStore';
 import type { ProgressNode, ProjectPhase, ProgressNodeStatus } from '@shared/types';
+import {
+  NODE_WIDTH,
+  NODE_UNIT_Y,
+  MAIN_PATH_Y,
+  BRANCH_START_PHASES,
+  computeLayout,
+  computeMaxDepth,
+  findCurrentNode,
+  getPathNodes,
+  pendingNodesAfter,
+  resolveAdvanceTarget,
+  resolveGoBack,
+  canGoBack as canGoBackFrom,
+} from './progressLayout';
 
 interface ProgressGraphProps {
   projectId: string;
   targetVenue: string | null;
 }
-
-// ─── Layout constants ───
-const NODE_WIDTH = 85;
-const NODE_UNIT_X = 121;  // horizontal center-to-center distance between adjacent nodes
-const NODE_UNIT_Y = 110;  // vertical distance between branch levels
-const MAIN_PATH_Y = 20;
-
-// Phases allowed as a branch starting point (resubmission to another venue)
-const BRANCH_START_PHASES: ProjectPhase[] = ['pending_submit', 'writing', 'experiment', 'coding'];
 
 // ─── React Flow node data shape ───
 interface PhaseNodeData extends Record<string, unknown> {
@@ -148,73 +152,7 @@ const FitViewButton = (): React.ReactElement => {
   );
 };
 
-// ─── Layout computation ───
-function computeLayout(nodes: ProgressNode[]): {
-  positions: Map<string, { x: number; y: number }>;
-  depthMap: Map<string, number>;
-  parentIds: Set<string>;
-  mainNodes: ProgressNode[];
-  branchesByParent: Map<string, ProgressNode[]>;
-} {
-  const mainNodes = nodes
-    .filter((n) => n.parent_branch_id === null)
-    .sort((a, b) => a.order_index - b.order_index);
-
-  const branchNodes = nodes.filter((n) => n.parent_branch_id !== null);
-
-  const depthMap = new Map<string, number>();
-  mainNodes.forEach((n) => depthMap.set(n.id, 0));
-
-  const branchesByParent = new Map<string, ProgressNode[]>();
-  const parentIds = new Set<string>();
-  branchNodes.forEach((n) => {
-    const pid = n.parent_branch_id!;
-    parentIds.add(pid);
-    if (!branchesByParent.has(pid)) branchesByParent.set(pid, []);
-    branchesByParent.get(pid)!.push(n);
-  });
-  branchesByParent.forEach((arr) => arr.sort((a, b) => a.order_index - b.order_index));
-
-  let changed = true;
-  while (changed && branchNodes.length > 0) {
-    changed = false;
-    for (const bn of branchNodes) {
-      if (depthMap.has(bn.id)) continue;
-      const parentDepth = bn.parent_branch_id ? depthMap.get(bn.parent_branch_id) : undefined;
-      if (parentDepth !== undefined) {
-        depthMap.set(bn.id, parentDepth + 1);
-        changed = true;
-      }
-    }
-  }
-  branchNodes.forEach((bn) => {
-    if (!depthMap.has(bn.id)) depthMap.set(bn.id, 1);
-  });
-
-  const positions = new Map<string, { x: number; y: number }>();
-  mainNodes.forEach((n, i) => {
-    positions.set(n.id, { x: i * NODE_UNIT_X, y: MAIN_PATH_Y });
-  });
-
-  // Branch nodes offset to the right of parent so bottom→left bezier curves naturally
-  const sortedBranchNodes = branchNodes
-    .slice()
-    .sort((a, b) => (depthMap.get(a.id) ?? 0) - (depthMap.get(b.id) ?? 0));
-  for (const bn of sortedBranchNodes) {
-    const parentPos = bn.parent_branch_id ? positions.get(bn.parent_branch_id) : undefined;
-    const depth = depthMap.get(bn.id) ?? 1;
-    positions.set(bn.id, {
-      x: parentPos
-        ? parentPos.x + (bn.order_index + 1) * NODE_UNIT_X
-        : (bn.order_index + 1) * NODE_UNIT_X,
-      y: MAIN_PATH_Y + depth * NODE_UNIT_Y,
-    });
-  }
-
-  return { positions, depthMap, parentIds, mainNodes, branchesByParent };
-}
-
-function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): React.ReactElement {
+function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): React.ReactElement | null {
   const token = useTheme();
   const [nodes, setNodes] = useState<ProgressNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,7 +180,7 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
   }, [fetchNodes]);
 
   // ─── Derived state ───
-  const currentNode = nodes.find((n) => n.status === 'in_progress') ?? null;
+  const currentNode = findCurrentNode(nodes);
   const currentPhase = currentNode?.phase;
   const isTerminal = currentPhase ? TERMINAL_PHASES.has(currentPhase) : false;
   const canBranch = currentPhase ? BRANCHABLE_PHASES.has(currentPhase) : false;
@@ -266,21 +204,16 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
     if (!currentNode) return;
     try {
       await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
-      const pathNodes = currentNode.parent_branch_id
-        ? nodes.filter((n) => n.parent_branch_id === currentNode.parent_branch_id)
-        : nodes.filter((n) => n.parent_branch_id === null);
-      const existing = pathNodes.find((n) => n.phase === targetPhase);
-      if (existing) {
-        await window.api.db.progressNodes.update(existing.id, { status: 'in_progress' });
+      const pathNodes = getPathNodes(nodes, currentNode);
+      const target = resolveAdvanceTarget(pathNodes, targetPhase);
+      if (target.existingId) {
+        await window.api.db.progressNodes.update(target.existingId, { status: 'in_progress' });
       } else {
-        const nextOrder = pathNodes.length > 0
-          ? Math.max(...pathNodes.map((n) => n.order_index)) + 1
-          : 0;
         await window.api.db.progressNodes.create({
           project_id: projectId,
           phase: targetPhase,
           label: phaseConfig[targetPhase].label,
-          order_index: nextOrder,
+          order_index: target.nextOrderIndex,
           parent_branch_id: currentNode.parent_branch_id ?? null,
           status: 'in_progress',
         });
@@ -324,28 +257,24 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
   const handleGoBack = async (): Promise<void> => {
     if (!currentNode) return;
     try {
-      if (currentNode.parent_branch_id) {
-        const parentNode = nodes.find((n) => n.id === currentNode.parent_branch_id);
+      const plan = resolveGoBack(nodes, currentNode);
+      if (plan.mode === 'none') return;
+      if (plan.mode === 'branch') {
         await window.api.db.progressNodes.delete(currentNode.id);
-        if (parentNode) {
-          await window.api.db.progressNodes.update(parentNode.id, { status: 'in_progress' });
-          await updateProject(projectId, { phase: parentNode.phase });
+        if (plan.parentNode) {
+          await window.api.db.progressNodes.update(plan.parentNode.id, { status: 'in_progress' });
+          await updateProject(projectId, { phase: plan.parentNode.phase });
         }
       } else {
-        const mainNodes = nodes
-          .filter((n) => n.parent_branch_id === null)
-          .sort((a, b) => a.order_index - b.order_index);
-        const currentIndex = mainNodes.findIndex((n) => n.id === currentNode.id);
-        if (currentIndex <= 0) return;
-        const prevNode = mainNodes[currentIndex - 1];
-        const isCore = CORE_PHASE_ORDER.includes(currentNode.phase);
-        if (!isCore) {
+        if (plan.currentAction === 'delete') {
           await window.api.db.progressNodes.delete(currentNode.id);
         } else {
           await window.api.db.progressNodes.update(currentNode.id, { status: 'pending' });
         }
-        await window.api.db.progressNodes.update(prevNode.id, { status: 'in_progress' });
-        await updateProject(projectId, { phase: prevNode.phase });
+        if (plan.prevNode) {
+          await window.api.db.progressNodes.update(plan.prevNode.id, { status: 'in_progress' });
+          await updateProject(projectId, { phase: plan.prevNode.phase });
+        }
       }
       await fetchNodes();
     } catch {
@@ -358,12 +287,8 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
     if (!currentNode) return;
     try {
       await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
-      const pathNodes = currentNode.parent_branch_id
-        ? nodes.filter((n) => n.parent_branch_id === currentNode.parent_branch_id)
-        : nodes.filter((n) => n.parent_branch_id === null);
-      const afterCurrent = pathNodes.filter(
-        (n) => n.order_index > currentNode.order_index && n.status === 'pending',
-      );
+      const pathNodes = getPathNodes(nodes, currentNode);
+      const afterCurrent = pendingNodesAfter(pathNodes, currentNode);
       await Promise.all(
         afterCurrent.map((n) =>
           window.api.db.progressNodes.update(n.id, { status: 'skipped' }),
@@ -377,15 +302,7 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
     }
   };
 
-  const canGoBack = (() => {
-    if (!currentNode) return false;
-    if (currentNode.parent_branch_id) return true;
-    const mainNodes = nodes
-      .filter((n) => n.parent_branch_id === null)
-      .sort((a, b) => a.order_index - b.order_index);
-    const idx = mainNodes.findIndex((n) => n.id === currentNode.id);
-    return idx > 0;
-  })();
+  const canGoBack = canGoBackFrom(nodes, currentNode);
 
   // ─── Build React Flow nodes & edges ───
   const colorTextTertiary = token.colorTextTertiary;
@@ -457,9 +374,7 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
       }
     });
 
-    const maxDepth = nodes.length > 0
-      ? Math.max(0, ...Array.from(depthMap.values()))
-      : 0;
+    const maxDepth = computeMaxDepth(nodes, depthMap);
 
     return { rfNodes, rfEdges, maxDepth };
   }, [nodes, colorTextTertiary, colorBorderSecondary]);

@@ -20,7 +20,7 @@ const ENGINE_HINTS: Record<LatexEngineType, string> = {
   lualatex: '支持 Lua 脚本扩展的引擎，字体处理灵活。需安装 TeX 发行版。',
 };
 
-export function LatexEngineSection(): React.ReactElement {
+export function LatexEngineSection(): React.ReactElement | null {
   const theme = useTheme();
   const [engine, setEngine] = useState<LatexEngineType>('tectonic');
   const [systemEngines, setSystemEngines] = useState<LatexEngineInfo[]>([]);

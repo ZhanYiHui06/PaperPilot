@@ -26,16 +26,6 @@ CREATE TABLE IF NOT EXISTS progress_nodes (
   updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
--- Submission branches
-CREATE TABLE IF NOT EXISTS submission_branches (
-  id TEXT PRIMARY KEY,
-  project_id TEXT NOT NULL REFERENCES projects(id),
-  label TEXT NOT NULL,
-  target_venue TEXT,
-  status TEXT NOT NULL DEFAULT 'active',
-  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-);
-
 -- Code versions
 CREATE TABLE IF NOT EXISTS code_versions (
   id TEXT PRIMARY KEY,
@@ -72,6 +62,15 @@ CREATE TABLE IF NOT EXISTS latex_versions (
   ai_summary TEXT,
   timestamp TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
   git_commit_hash TEXT
+);
+
+-- Full project file snapshot attached to a LaTeX version
+CREATE TABLE IF NOT EXISTS latex_version_files (
+  id TEXT PRIMARY KEY,
+  version_id TEXT NOT NULL REFERENCES latex_versions(id),
+  path TEXT NOT NULL,
+  content TEXT,
+  is_binary INTEGER NOT NULL DEFAULT 0
 );
 
 -- Email records
@@ -130,4 +129,5 @@ CREATE INDEX IF NOT EXISTS idx_progress_nodes_project ON progress_nodes(project_
 CREATE INDEX IF NOT EXISTS idx_code_versions_project ON code_versions(project_id);
 CREATE INDEX IF NOT EXISTS idx_experiments_project ON experiments(project_id);
 CREATE INDEX IF NOT EXISTS idx_latex_versions_project ON latex_versions(project_id);
+CREATE INDEX IF NOT EXISTS idx_latex_version_files_version ON latex_version_files(version_id);
 CREATE INDEX IF NOT EXISTS idx_emails_project ON emails(project_id);

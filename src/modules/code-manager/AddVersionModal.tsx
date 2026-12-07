@@ -4,7 +4,7 @@ import { Radio, Checkbox } from 'antd';
 import { GitBranch, Upload, FileText, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { useTheme } from 'antd-style';
-import { useCodeManagerStore } from './store';
+import { truncateForSummary, useCodeManagerStore } from './store';
 import { FileDropZone } from '@renderer/components/shared/FileDropZone';
 import type { CodeVersion, GitCommit } from '@shared/types';
 
@@ -99,7 +99,7 @@ function AddVersionModalComp({
   const versions = useCodeManagerStore((s) => s.versions);
 
   // Whether this is the first version for the project (no prior versions exist).
-  // First version stores file content without AI diff summary; subsequent
+  // The first version summarizes the uploaded file content itself; subsequent
   // versions compare against the latest version's file_content.
   const isFirstVersion = versions.length === 0;
 
@@ -223,24 +223,20 @@ function AddVersionModalComp({
         file_content: uploadedFile.content,
       };
 
-      if (isFirstVersion) {
-        // First version: no diff to compare against, skip AI summary.
-        // Just persist the file content for future comparisons.
-      } else {
-        // Subsequent version: diff against the latest version's file content.
-        // versions[] is sorted newest-first, so versions[0] is the previous version.
-        const prevContent = versions[0]?.file_content ?? null;
-        if (prevContent) {
-          const diff = generateDiff(prevContent, uploadedFile.content);
-          partial.diff_text = diff;
-          if (diff.trim()) {
-            try {
-              partial.ai_summary = await window.api.llm.summarize('code', diff);
-            } catch {
-              // Non-fatal: keep diff_text even if summary fails
-            }
-          }
-        }
+      // versions[] is sorted newest-first, so versions[0] is the previous version.
+      const prevContent = versions[0]?.file_content ?? null;
+      const diff = prevContent ? generateDiff(prevContent, uploadedFile.content) : '';
+      if (prevContent) {
+        partial.diff_text = diff;
+      }
+
+      // Summarize the diff when there is one; otherwise (first version, or no previous
+      // file content to diff against) summarize the uploaded file content itself.
+      const source = diff.trim() ? diff : truncateForSummary(uploadedFile.content);
+      try {
+        partial.ai_summary = await window.api.llm.summarize('code', source);
+      } catch {
+        // Non-fatal: persist the version even if the summary fails
       }
 
       await addVersion(partial);
@@ -521,7 +517,7 @@ function AddVersionModalComp({
             }}
           >
             {isFirstVersion
-              ? '首个版本仅保存代码内容，不生成 AI 摘要。从第二个版本起将自动与上一版本对比并生成变更摘要。'
+              ? '首个版本没有可对比的上一版本，将直接由 AI 总结上传的代码内容。从第二个版本起将自动与上一版本对比并生成变更摘要。'
               : '系统将自动与上一版本的代码内容对比，生成 diff 并由 AI 总结变更。'}
           </div>
         </div>

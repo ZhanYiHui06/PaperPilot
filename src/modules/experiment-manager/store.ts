@@ -7,6 +7,7 @@ interface ExperimentState {
   experiments: Experiment[];
   selectedId: string | null;
   loading: boolean;
+  deletingId: string | null;
   error: string | null;
   viewMode: ExperimentViewMode;
 
@@ -14,6 +15,7 @@ interface ExperimentState {
   selectExperiment: (id: string | null) => void;
   addExperiment: (input: Partial<Experiment>) => Promise<Experiment>;
   updateExperiment: (id: string, input: Partial<Experiment>) => Promise<Experiment>;
+  deleteExperiment: (id: string) => Promise<void>;
   setViewMode: (mode: ExperimentViewMode) => void;
 }
 
@@ -21,6 +23,7 @@ export const useExperimentStore = create<ExperimentState>((set, get) => ({
   experiments: [],
   selectedId: null,
   loading: false,
+  deletingId: null,
   error: null,
   viewMode: 'table',
 
@@ -58,6 +61,21 @@ export const useExperimentStore = create<ExperimentState>((set, get) => ({
       });
       return updated;
     } catch (e) {
+      // Re-throw so the calling component can surface a toast.
+      throw e;
+    }
+  },
+
+  deleteExperiment: async (id) => {
+    set({ deletingId: id, error: null });
+    try {
+      await window.api.db.experiments.delete(id);
+      const remaining = get().experiments.filter((e) => e.id !== id);
+      // Clear selection when the deleted experiment was the open one
+      const newSelectedId = get().selectedId === id ? null : get().selectedId;
+      set({ experiments: remaining, selectedId: newSelectedId, deletingId: null });
+    } catch (e) {
+      set({ deletingId: null });
       // Re-throw so the calling component can surface a toast.
       throw e;
     }

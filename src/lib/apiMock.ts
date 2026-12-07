@@ -1,24 +1,64 @@
 /**
  * Dev-only mock for window.api when running outside Electron (e.g., TRAE built-in browser).
  * Backed by localStorage so projects/nodes/versions persist across reloads in the same origin.
- * Provides the same shape as the real IPC API so the UI can render for visual inspection.
+ *
+ * The object is typed as `Window['api']`, so the compiler fails whenever the real IPC surface
+ * (src/types/global.d.ts) grows or changes shape — the mock cannot silently drift out of sync.
  */
 
-type AnyRecord = Record<string, any>;
+import type {
+  Project,
+  CreateProjectInput,
+  ProgressNode,
+  CreateProgressNodeInput,
+  CodeVersion,
+  Experiment,
+  LatexVersion,
+  LatexVersionFile,
+  LatexVersionFileInput,
+  Email,
+  EmailType,
+  LLMConfig,
+  EmailConfig,
+  GitConfig,
+  AppConfig,
+  GitStatus,
+  GitCommit,
+  EmailTestResult,
+  LLMTestResult,
+  LLMClassifyEmailResult,
+  ParsedExperimentData,
+  LatexCompileResult,
+  LatexEngineStatus,
+  LatexEngineInfo,
+  LatexEngineType,
+  LatexFileNode,
+} from '@shared/types';
 
 const STORAGE_KEY = 'paperpilot-mock-db';
 
+/** One file inside the virtual LaTeX project tree. Binary files store base64 in `content`. */
+interface MockLatexFile {
+  content: string;
+  is_binary: boolean;
+}
+
 interface MockDB {
-  projects: AnyRecord[];
-  progressNodes: AnyRecord[];
-  codeVersions: AnyRecord[];
-  experiments: AnyRecord[];
-  latexVersions: AnyRecord[];
-  emails: AnyRecord[];
-  llmConfig: AnyRecord | null;
-  emailConfig: AnyRecord | null;
-  gitConfig: AnyRecord | null;
-  appConfig: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
+  projects: Project[];
+  progressNodes: ProgressNode[];
+  codeVersions: CodeVersion[];
+  experiments: Experiment[];
+  latexVersions: LatexVersion[];
+  latexVersionFiles: LatexVersionFile[];
+  emails: Email[];
+  llmConfig: LLMConfig | null;
+  emailConfig: EmailConfig | null;
+  gitConfig: GitConfig | null;
+  appConfig: AppConfig;
+  /** Virtual LaTeX project files: projectId → relative path → file. */
+  latexFiles: Record<string, Record<string, MockLatexFile>>;
+  /** Main .tex file per project. */
+  latexMainFile: Record<string, string | null>;
 }
 
 function emptyDB(): MockDB {
@@ -28,6 +68,7 @@ function emptyDB(): MockDB {
     codeVersions: [],
     experiments: [],
     latexVersions: [],
+    latexVersionFiles: [],
     emails: [],
     llmConfig: {
       id: 'default',
@@ -36,9 +77,11 @@ function emptyDB(): MockDB {
       model: 'deepseek-chat',
       base_url: 'https://api.deepseek.com',
     },
-    emailConfig: { id: 'default', host: '', port: 993, user: '', password: '', ssl: true },
-    gitConfig: { id: 'default', repoPath: '', branch: 'main', remote: 'origin' },
-    appConfig: { theme: 'light', sidebarCollapsed: false },
+    emailConfig: null,
+    gitConfig: { id: 'default', default_repo_path: '' },
+    appConfig: { id: 'default', theme: 'light' },
+    latexFiles: {},
+    latexMainFile: {},
   };
 }
 
@@ -72,6 +115,33 @@ export function resetMockDB(): void {
   localStorage.removeItem(STORAGE_KEY);
   // eslint-disable-next-line no-console
   console.info('[PaperPilot mock] localStorage cleared');
+}
+
+/** Build a nested LatexFileNode tree from flat relative paths. */
+function buildFileTree(paths: string[], mainFile: string | null): LatexFileNode[] {
+  const root: LatexFileNode[] = [];
+  for (const path of [...paths].sort()) {
+    const parts = path.split('/');
+    let level = root;
+    let prefix = '';
+    for (let i = 0; i < parts.length; i += 1) {
+      const name = parts[i];
+      prefix = prefix ? `${prefix}/${name}` : name;
+      const isFile = i === parts.length - 1;
+      let node = level.find((n) => n.name === name);
+      if (!node) {
+        node = isFile
+          ? { name, path: prefix, type: 'file', isMain: prefix === mainFile }
+          : { name, path: prefix, type: 'directory', children: [] };
+        level.push(node);
+      }
+      if (!isFile) {
+        if (!node.children) node.children = [];
+        level = node.children;
+      }
+    }
+  }
+  return root;
 }
 
 export function injectApiMockIfMissing(): void {
@@ -112,7 +182,7 @@ export function injectApiMockIfMissing(): void {
         state.progressNodes.push({
           id: uuid(),
           project_id: pid,
-          phase: node.phase,
+          phase: node.phase as ProgressNode['phase'],
           label: node.label,
           status: node.order === 0 ? 'in_progress' : 'pending',
           order_index: node.order,
@@ -132,21 +202,36 @@ export function injectApiMockIfMissing(): void {
       saveDB(state);
     }
 
-    const persist = () => saveDB(state);
+    const persist = (): void => saveDB(state);
 
-    (window as any).api = {
+    // ─── Virtual LaTeX file helpers ───
+    const filesOf = (projectId: string): Record<string, MockLatexFile> => {
+      if (!state.latexFiles[projectId]) state.latexFiles[projectId] = {};
+      return state.latexFiles[projectId];
+    };
+    const mainFileOf = (projectId: string): string | null =>
+      state.latexMainFile[projectId] ?? null;
+
+    const api: Window['api'] = {
       db: {
         projects: {
-          list: async () => [...state.projects],
+          list: async () =>
+            state.projects
+              .filter((p) => p.status === 'active')
+              .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+          listArchived: async () =>
+            state.projects
+              .filter((p) => p.status === 'archived')
+              .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
           get: async (id: string) => state.projects.find((p) => p.id === id) ?? null,
-          create: async (input: AnyRecord) => {
-            const project = {
+          create: async (input: CreateProjectInput) => {
+            const project: Project = {
               id: uuid(),
               title: input?.title ?? 'Untitled',
               description: input?.description ?? null,
               target_venue: input?.target_venue ?? null,
               tags: input?.tags ?? [],
-              phase: input?.phase ?? 'ideation',
+              phase: 'ideation',
               status: 'active',
               created_at: nowISO(),
               updated_at: nowISO(),
@@ -166,7 +251,7 @@ export function injectApiMockIfMissing(): void {
               state.progressNodes.push({
                 id: uuid(),
                 project_id: project.id,
-                phase: node.phase,
+                phase: node.phase as ProgressNode['phase'],
                 label: node.label,
                 status: node.order === 0 ? 'in_progress' : 'pending',
                 order_index: node.order,
@@ -178,7 +263,7 @@ export function injectApiMockIfMissing(): void {
             persist();
             return project;
           },
-          update: async (id: string, input: AnyRecord) => {
+          update: async (id: string, input: Partial<Project>) => {
             const idx = state.projects.findIndex((p) => p.id === id);
             if (idx < 0) throw new Error('Project not found');
             state.projects[idx] = { ...state.projects[idx], ...input, updated_at: nowISO() };
@@ -190,8 +275,15 @@ export function injectApiMockIfMissing(): void {
             state.progressNodes = state.progressNodes.filter((n) => n.project_id !== id);
             state.codeVersions = state.codeVersions.filter((n) => n.project_id !== id);
             state.experiments = state.experiments.filter((n) => n.project_id !== id);
+            const removedVersions = state.latexVersions.filter((n) => n.project_id !== id);
             state.latexVersions = state.latexVersions.filter((n) => n.project_id !== id);
+            const removedIds = new Set(removedVersions.map((v) => v.id));
+            state.latexVersionFiles = state.latexVersionFiles.filter(
+              (f) => !removedIds.has(f.version_id),
+            );
             state.emails = state.emails.filter((n) => n.project_id !== id);
+            delete state.latexFiles[id];
+            delete state.latexMainFile[id];
             persist();
           },
           archive: async (id: string) => {
@@ -202,18 +294,26 @@ export function injectApiMockIfMissing(): void {
               persist();
             }
           },
+          restore: async (id: string) => {
+            const p = state.projects.find((x) => x.id === id);
+            if (p) {
+              p.status = 'active';
+              p.updated_at = nowISO();
+              persist();
+            }
+          },
         },
         progressNodes: {
           list: async (projectId: string) =>
             state.progressNodes.filter((n) => n.project_id === projectId),
-          create: async (input: AnyRecord) => {
-            const node = {
+          create: async (input: CreateProgressNodeInput) => {
+            const node: ProgressNode = {
               id: uuid(),
               project_id: input.project_id,
-              phase: input.phase ?? 'ideation',
-              label: input.label ?? '新节点',
+              phase: input.phase,
+              label: input.label,
               status: input.status ?? 'pending',
-              order_index: input.order_index ?? 0,
+              order_index: input.order_index,
               parent_branch_id: input.parent_branch_id ?? null,
               created_at: nowISO(),
               updated_at: nowISO(),
@@ -222,7 +322,7 @@ export function injectApiMockIfMissing(): void {
             persist();
             return node;
           },
-          update: async (id: string, input: AnyRecord) => {
+          update: async (id: string, input: Partial<ProgressNode>) => {
             const idx = state.progressNodes.findIndex((n) => n.id === id);
             if (idx < 0) throw new Error('Node not found');
             state.progressNodes[idx] = {
@@ -243,107 +343,145 @@ export function injectApiMockIfMissing(): void {
         codeVersions: {
           list: async (projectId: string) =>
             state.codeVersions.filter((n) => n.project_id === projectId),
-          create: async (projectId: string, input: AnyRecord) => {
-            const v = {
+          create: async (input: Partial<CodeVersion>) => {
+            const v: CodeVersion = {
               id: uuid(),
-              project_id: projectId,
-              branch: input?.branch ?? 'main',
-              commit_hash: input?.commit_hash ?? '',
-              message: input?.message ?? '',
-              created_at: nowISO(),
+              project_id: input.project_id ?? '',
+              version_label: input.version_label ?? 'v1',
+              ai_summary: input.ai_summary ?? null,
+              timestamp: input.timestamp ?? nowISO(),
+              git_commit_hash: input.git_commit_hash ?? null,
+              diff_text: input.diff_text ?? null,
+              tags: input.tags ?? null,
+              file_content: input.file_content ?? null,
             };
             state.codeVersions.push(v);
             persist();
             return v;
           },
-          update: async (id: string, input: AnyRecord) => {
+          update: async (id: string, input: Partial<CodeVersion>) => {
             const idx = state.codeVersions.findIndex((n) => n.id === id);
-            if (idx < 0) return null;
+            if (idx < 0) throw new Error('Code version not found');
             state.codeVersions[idx] = { ...state.codeVersions[idx], ...input };
             persist();
             return state.codeVersions[idx];
+          },
+          delete: async (id: string) => {
+            state.codeVersions = state.codeVersions.filter((n) => n.id !== id);
+            persist();
           },
         },
         experiments: {
           list: async (projectId: string) =>
             state.experiments.filter((n) => n.project_id === projectId),
-          create: async (projectId: string, input: AnyRecord) => {
-            const v = {
+          create: async (input: Partial<Experiment>) => {
+            const v: Experiment = {
               id: uuid(),
-              project_id: projectId,
-              name: input?.name ?? 'Experiment',
-              config: input?.config ?? {},
-              result: input?.result ?? null,
-              created_at: nowISO(),
+              project_id: input.project_id ?? '',
+              name: input.name ?? 'Experiment',
+              experiment_type: input.experiment_type ?? 'other',
+              dataset: input.dataset ?? null,
+              model: input.model ?? null,
+              hyperparameters: input.hyperparameters ?? null,
+              metrics: input.metrics ?? null,
+              notes: input.notes ?? null,
+              status: input.status ?? 'running',
+              created_at: input.created_at ?? nowISO(),
             };
             state.experiments.push(v);
             persist();
             return v;
           },
-          update: async (id: string, input: AnyRecord) => {
+          update: async (id: string, input: Partial<Experiment>) => {
             const idx = state.experiments.findIndex((n) => n.id === id);
-            if (idx < 0) return null;
+            if (idx < 0) throw new Error('Experiment not found');
             state.experiments[idx] = { ...state.experiments[idx], ...input };
             persist();
             return state.experiments[idx];
+          },
+          delete: async (id: string) => {
+            state.experiments = state.experiments.filter((n) => n.id !== id);
+            persist();
           },
         },
         latexVersions: {
           list: async (projectId: string) =>
             state.latexVersions.filter((n) => n.project_id === projectId),
-          create: async (projectId: string, input: AnyRecord) => {
-            const v = {
+          create: async (input: Partial<LatexVersion> & { files?: LatexVersionFileInput[] }) => {
+            const v: LatexVersion = {
               id: uuid(),
-              project_id: projectId,
-              version: input?.version ?? 'v1',
-              content: input?.content ?? '',
-              created_at: nowISO(),
+              project_id: input.project_id ?? '',
+              version_label: input.version_label ?? 'v1',
+              ai_summary: input.ai_summary ?? null,
+              timestamp: input.timestamp ?? nowISO(),
+              git_commit_hash: input.git_commit_hash ?? null,
             };
             state.latexVersions.push(v);
+            for (const file of input.files ?? []) {
+              state.latexVersionFiles.push({
+                id: uuid(),
+                version_id: v.id,
+                path: file.path,
+                content: file.content,
+                is_binary: file.is_binary,
+              });
+            }
             persist();
             return v;
           },
+          delete: async (id: string) => {
+            state.latexVersions = state.latexVersions.filter((n) => n.id !== id);
+            state.latexVersionFiles = state.latexVersionFiles.filter((f) => f.version_id !== id);
+            persist();
+          },
+          listFiles: async (versionId: string) =>
+            state.latexVersionFiles.filter((f) => f.version_id === versionId),
         },
         emails: {
           list: async (projectId: string) =>
             state.emails.filter((n) => n.project_id === projectId),
-          create: async (projectId: string, input: AnyRecord) => {
-            const v = {
+          create: async (input: Partial<Email>) => {
+            const v: Email = {
               id: uuid(),
-              project_id: projectId,
-              subject: input?.subject ?? '(no subject)',
-              from: input?.from ?? '',
-              type: input?.type ?? 'other',
-              summary: input?.summary ?? '',
-              raw_content: input?.raw_content ?? '',
-              received_at: nowISO(),
+              project_id: input.project_id ?? '',
+              subject: input.subject ?? '(no subject)',
+              sender: input.sender ?? '',
+              received_at: input.received_at ?? nowISO(),
+              email_type: input.email_type ?? null,
+              ai_summary: input.ai_summary ?? null,
+              is_read: input.is_read ?? 0,
+              is_important: input.is_important ?? 0,
+              raw_content: input.raw_content ?? null,
+              message_id: input.message_id ?? null,
             };
             state.emails.push(v);
             persist();
             return v;
           },
-          update: async (id: string, input: AnyRecord) => {
+          update: async (id: string, input: Partial<Email>) => {
             const idx = state.emails.findIndex((n) => n.id === id);
-            if (idx < 0) return null;
+            if (idx < 0) throw new Error('Email not found');
             state.emails[idx] = { ...state.emails[idx], ...input };
             persist();
             return state.emails[idx];
           },
+          delete: async (id: string) => {
+            state.emails = state.emails.filter((n) => n.id !== id);
+            persist();
+          },
         },
         llmConfig: {
           get: async () => state.llmConfig,
-          update: async (input: AnyRecord) => {
-            state.llmConfig = { ...(state.llmConfig ?? {}), ...input };
+          update: async (config: LLMConfig) => {
+            state.llmConfig = { ...(state.llmConfig ?? {}), ...config };
             persist();
-            return state.llmConfig;
           },
         },
         emailConfig: {
           get: async () => state.emailConfig,
-          save: async (input: AnyRecord) => {
-            state.emailConfig = { ...(state.emailConfig ?? {}), ...input };
+          save: async (config: EmailConfig) => {
+            state.emailConfig = { ...(state.emailConfig ?? {}), ...config };
             persist();
-            return state.emailConfig;
           },
           delete: async () => {
             state.emailConfig = null;
@@ -352,36 +490,55 @@ export function injectApiMockIfMissing(): void {
         },
         gitConfig: {
           get: async () => state.gitConfig,
-          save: async (input: AnyRecord) => {
-            state.gitConfig = { ...(state.gitConfig ?? {}), ...input };
+          save: async (config: GitConfig) => {
+            state.gitConfig = { ...(state.gitConfig ?? {}), ...config };
             persist();
-            return state.gitConfig;
           },
         },
         appConfig: {
-          get: async () => ({ ...state.appConfig }),
-          save: async (input: AnyRecord) => {
-            state.appConfig = { ...state.appConfig, ...input };
+          get: async () => state.appConfig,
+          save: async (config: AppConfig) => {
+            state.appConfig = { ...state.appConfig, ...config };
             persist();
-            return state.appConfig;
           },
         },
       },
       git: {
-        getStatus: async () => ({ branch: 'main', ahead: 0, behind: 0, modified: [] }),
+        getStatus: async (): Promise<GitStatus> => ({
+          modified: [],
+          deleted: [],
+          created: [],
+          ahead: 0,
+          behind: 0,
+        }),
         getDiff: async () => '',
-        getCommits: async () => [],
+        getCommits: async (): Promise<GitCommit[]> => [],
       },
       email: {
         connect: async () => true,
         fetch: async () => [],
-        classify: async () => ({ type: 'other', summary: '' }),
-        testConnection: async () => true,
+        classify: async (): Promise<EmailType> => 'other',
+        testConnection: async (): Promise<EmailTestResult> => ({
+          success: false,
+          message: '浏览器开发模式无法连接 IMAP，请在 Electron 中运行',
+        }),
+        onEmailFetched: () => () => undefined,
       },
       llm: {
         summarize: async () => '',
-        classifyEmail: async () => ({ type: 'other', summary: '' }),
-        testConnection: async () => true,
+        classifyEmail: async (): Promise<LLMClassifyEmailResult> => ({
+          type: 'other',
+          summary: '',
+        }),
+        parseExperiment: async (): Promise<ParsedExperimentData> => ({
+          dataset: null,
+          metric_names: [],
+          methods: [],
+        }),
+        testConnection: async (): Promise<LLMTestResult> => ({
+          success: false,
+          message: '浏览器开发模式无法调用 LLM，请在 Electron 中运行',
+        }),
       },
       dialog: {
         saveFile: async () => null,
@@ -391,30 +548,134 @@ export function injectApiMockIfMissing(): void {
       latex: {
         // In browser dev mode there's no real LaTeX engine — surface that
         // honestly so the UI shows the "install engine" path.
-        getEngineStatus: async () => ({ installed: false, version: null, binaryPath: null }),
+        getEngineStatus: async (): Promise<LatexEngineStatus> => ({
+          installed: false,
+          version: null,
+          binaryPath: null,
+        }),
         ensureEngine: async () => {
           throw new Error('LaTeX 引擎无法在浏览器开发模式下安装，请在 Electron 中运行');
         },
-        compile: async () => {
+        compile: async (): Promise<LatexCompileResult> => {
           throw new Error('LaTeX 编译需要 Electron 环境，请在桌面端运行');
         },
-        compileProject: async () => {
+        compileProject: async (): Promise<LatexCompileResult> => {
           throw new Error('LaTeX 编译需要 Electron 环境，请在桌面端运行');
         },
+        getEngineConfig: async (): Promise<LatexEngineType> => 'tectonic',
+        setEngineConfig: async (engine: LatexEngineType) => engine,
+        detectSystemEngines: async (): Promise<LatexEngineInfo[]> => [],
         onEngineProgress: () => () => undefined,
         onCompileLog: () => () => undefined,
-        // File management — mock implementations for browser dev mode
+        // File management — backed by the virtual tree in localStorage
         getStoragePath: async () => ({ path: '/mock/latex-projects', isCustom: false }),
-        setStoragePath: async (path: string | null) => ({ path: path ?? '/mock/latex-projects', isCustom: path !== null }),
+        setStoragePath: async (path: string | null) => ({
+          path: path ?? '/mock/latex-projects',
+          isCustom: path !== null,
+        }),
         importZip: async () => ({ files: [], mainFile: null }),
-        listFiles: async () => ({ files: [], mainFile: null }),
-        readFile: async () => '',
-        writeFile: async () => undefined,
-        deleteFile: async () => undefined,
-        createFile: async () => undefined,
-        renameFile: async () => undefined,
-        getMainFile: async () => null,
-        setMainFile: async () => undefined,
+        listFiles: async (projectId: string) => {
+          const files = filesOf(projectId);
+          return {
+            files: buildFileTree(Object.keys(files), mainFileOf(projectId)),
+            mainFile: mainFileOf(projectId),
+          };
+        },
+        readFile: async (projectId: string, filePath: string) =>
+          filesOf(projectId)[filePath]?.content ?? '',
+        readBinaryFile: async (projectId: string, filePath: string) =>
+          filesOf(projectId)[filePath]?.content ?? '',
+        writeFile: async (projectId: string, filePath: string, content: string) => {
+          filesOf(projectId)[filePath] = { content, is_binary: false };
+          persist();
+        },
+        deleteFile: async (projectId: string, filePath: string) => {
+          const files = filesOf(projectId);
+          for (const path of Object.keys(files)) {
+            if (path === filePath || path.startsWith(`${filePath}/`)) delete files[path];
+          }
+          if (state.latexMainFile[projectId] === filePath) {
+            state.latexMainFile[projectId] = null;
+          }
+          persist();
+        },
+        createFile: async (projectId: string, filePath: string, isDirectory: boolean) => {
+          // Directories are implicit in the flat path map — only files need an entry.
+          if (!isDirectory) {
+            filesOf(projectId)[filePath] = { content: '', is_binary: false };
+            persist();
+          }
+        },
+        renameFile: async (projectId: string, oldPath: string, newPath: string) => {
+          const files = filesOf(projectId);
+          const next: Record<string, MockLatexFile> = {};
+          for (const [path, file] of Object.entries(files)) {
+            if (path === oldPath) next[newPath] = file;
+            else if (path.startsWith(`${oldPath}/`)) {
+              next[newPath + path.slice(oldPath.length)] = file;
+            } else next[path] = file;
+          }
+          state.latexFiles[projectId] = next;
+          const main = state.latexMainFile[projectId];
+          if (main === oldPath) state.latexMainFile[projectId] = newPath;
+          else if (main && main.startsWith(`${oldPath}/`)) {
+            state.latexMainFile[projectId] = newPath + main.slice(oldPath.length);
+          }
+          persist();
+        },
+        getMainFile: async (projectId: string) => mainFileOf(projectId),
+        setMainFile: async (projectId: string, filePath: string) => {
+          state.latexMainFile[projectId] = filePath;
+          persist();
+        },
+        snapshotProject: async (projectId: string) =>
+          Object.entries(filesOf(projectId)).map(([path, file]) => ({
+            path,
+            content: file.content,
+            is_binary: file.is_binary,
+          })),
+        restoreVersion: async (projectId: string, versionId: string) => {
+          const snapshot = state.latexVersionFiles.filter((f) => f.version_id === versionId);
+          if (snapshot.length === 0) {
+            throw new Error('该版本没有文件快照，无法恢复');
+          }
+          const current = filesOf(projectId);
+          // Mirror the main process: save the current state as a backup version first.
+          const target = state.latexVersions.find((v) => v.id === versionId);
+          const backup: LatexVersion = {
+            id: uuid(),
+            project_id: projectId,
+            version_label: `自动备份（恢复「${target?.version_label ?? '旧版本'}」前）`,
+            ai_summary: null,
+            timestamp: nowISO(),
+            git_commit_hash: null,
+          };
+          state.latexVersions.push(backup);
+          for (const [path, file] of Object.entries(current)) {
+            state.latexVersionFiles.push({
+              id: uuid(),
+              version_id: backup.id,
+              path,
+              content: file.content,
+              is_binary: file.is_binary,
+            });
+          }
+          const next: Record<string, MockLatexFile> = {};
+          for (const file of snapshot) {
+            next[file.path] = { content: file.content ?? '', is_binary: file.is_binary };
+          }
+          const restored = snapshot.length;
+          const removed = Object.keys(current).filter((path) => !(path in next)).length;
+          state.latexFiles[projectId] = next;
+          // Re-detect the main file when the previous one no longer exists.
+          const main = state.latexMainFile[projectId];
+          if (!main || !(main in next)) {
+            state.latexMainFile[projectId] =
+              Object.keys(next).find((p) => p.endsWith('.tex')) ?? null;
+          }
+          persist();
+          return { restored, removed, backupVersionId: backup.id };
+        },
         getFilePath: () => '',
       },
       window: {
@@ -425,6 +686,8 @@ export function injectApiMockIfMissing(): void {
         onMaximizeChange: () => () => undefined,
       },
     };
+
+    (window as any).api = api;
 
     // Expose reset helper for dev console
     (window as any).__paperpilotResetMock = resetMockDB;
