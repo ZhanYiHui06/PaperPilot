@@ -1,59 +1,32 @@
-﻿﻿﻿﻿﻿import { memo, useState } from 'react';
-import { motion } from 'motion/react';
-import { Button, Segmented, toast } from '@lobehub/ui';
-import { Card, Checkbox } from 'antd';
-import { useTheme } from 'antd-style';
+import { memo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download, FileJson, FileText } from 'lucide-react';
-import { pageVariants } from '@renderer/lib/motion';
+import { Download, PackageOpen } from 'lucide-react';
+import { Button, Checkbox, PageHeader, PageScroll, Panel, RadioCards, toast } from '@renderer/ui';
 import { matchesPaperTitle } from '../submission-manager/store';
 import { exportToJSON, exportToMarkdown, type ExportData } from './exporters';
 
 type ExportFormat = 'json' | 'markdown';
 
-type ExportScope =
-  | 'project'
-  | 'progressNodes'
-  | 'codeVersions'
-  | 'experiments'
-  | 'latexVersions'
-  | 'emails';
+type ExportScope = 'project' | 'progressNodes' | 'codeVersions' | 'experiments' | 'latexVersions' | 'emails';
 
-const SCOPE_OPTIONS: Array<{ label: string; value: ExportScope }> = [
-  { label: '项目信息', value: 'project' },
-  { label: '进度节点', value: 'progressNodes' },
-  { label: '代码版本', value: 'codeVersions' },
-  { label: '实验', value: 'experiments' },
-  { label: 'LaTeX 版本', value: 'latexVersions' },
-  { label: '邮件', value: 'emails' },
+const SCOPE_OPTIONS: Array<{ label: string; hint: string; value: ExportScope }> = [
+  { value: 'project', label: '项目信息', hint: '标题、简介、目标会议、关键词' },
+  { value: 'progressNodes', label: '研究进度', hint: '阶段节点与转投分支' },
+  { value: 'codeVersions', label: '代码版本', hint: '版本说明、AI 摘要、diff' },
+  { value: 'experiments', label: '实验', hint: '设置、结果表与备注' },
+  { value: 'latexVersions', label: '写作版本', hint: 'LaTeX 版本记录（不含源文件）' },
+  { value: 'emails', label: '投稿邮件', hint: '与本文标题匹配的邮件' },
 ];
 
-const FORMAT_OPTIONS: Array<{ label: React.ReactNode; value: ExportFormat }> = [
-  {
-    label: (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <FileJson size={14} />
-        JSON
-      </span>
-    ),
-    value: 'json',
-  },
-  {
-    label: (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <FileText size={14} />
-        Markdown
-      </span>
-    ),
-    value: 'markdown',
-  },
-];
 function DataExportPageComp(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
-  const theme = useTheme();
-  const [format, setFormat] = useState<ExportFormat>('json');
+  const [format, setFormat] = useState<ExportFormat>('markdown');
   const [scopes, setScopes] = useState<ExportScope[]>(SCOPE_OPTIONS.map((o) => o.value));
   const [exporting, setExporting] = useState(false);
+
+  const toggleScope = (scope: ExportScope, on: boolean): void =>
+    setScopes((prev) => (on ? SCOPE_OPTIONS.map((o) => o.value).filter((v) => v === scope || prev.includes(v)) : prev.filter((v) => v !== scope)));
+  const allOn = scopes.length === SCOPE_OPTIONS.length;
 
   const handleExport = async (): Promise<void> => {
     if (!id) {
@@ -156,72 +129,67 @@ function DataExportPageComp(): React.ReactElement {
     }
   };
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-        padding: 24,
-        maxWidth: 720,
-        margin: '0 auto',
-      }}
-    >
-      <Card
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <Download size={18} style={{ color: theme.colorText }} />
-            <span style={{ fontSize: 16, fontWeight: 600, color: theme.colorText }}>
-              数据导出
-            </span>
-          </span>
+    <PageScroll width="narrow" className="gap-4">
+      <PageHeader title="导出" description="把这个项目的数据导出为文件，用于备份、汇报或交给其他工具处理。" className="mb-2" />
+
+      <Panel title="格式">
+        <RadioCards<ExportFormat>
+          aria-label="导出格式"
+          value={format}
+          onChange={setFormat}
+          options={[
+            { value: 'markdown', label: 'Markdown', description: '可读的项目报告，实验结果导出为表格，适合分享和汇报。', extra: <span className="font-mono text-caption text-fg-subtle">.md</span> },
+            { value: 'json', label: 'JSON', description: '完整的结构化数据，适合备份或交给脚本处理。', extra: <span className="font-mono text-caption text-fg-subtle">.json</span> },
+          ]}
+        />
+      </Panel>
+
+      <Panel
+        title="内容"
+        extra={
+          <Button size="sm" variant="ghost" onClick={() => setScopes(allOn ? [] : SCOPE_OPTIONS.map((o) => o.value))}>
+            {allOn ? '全部取消' : '全选'}
+          </Button>
         }
-        style={{
-          borderRadius: theme.borderRadiusLG,
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 14, fontWeight: 500, color: theme.colorText }}>
-              导出格式
+        footer={
+          <>
+            <span className="mr-auto text-caption text-fg-muted">
+              {scopes.length > 0 ? `将导出 ${scopes.length} 项内容` : '至少选择一项'}
             </span>
-            <Segmented
-              options={FORMAT_OPTIONS}
-              value={format}
-              onChange={(value) => setFormat(value as ExportFormat)}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span style={{ fontSize: 14, fontWeight: 500, color: theme.colorText }}>
-              导出范围
-            </span>
-            <Checkbox.Group
-              options={SCOPE_OPTIONS}
-              value={scopes}
-              onChange={(checkedValues) => setScopes(checkedValues as ExportScope[])}
-              style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button
-              type="primary"
-              icon={<Download size={16} />}
+              variant="primary"
+              icon={<Download />}
               loading={exporting}
-              onClick={() => {
-                void handleExport();
-              }}
+              disabled={scopes.length === 0}
+              onClick={() => void handleExport()}
             >
-              导出
+              导出…
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3">
+          {SCOPE_OPTIONS.map((o) => (
+            <Checkbox
+              key={o.value}
+              className="cursor-pointer items-start [&>:first-child]:mt-0.5"
+              checked={scopes.includes(o.value)}
+              onChange={(c) => toggleScope(o.value, c)}
+            >
+              <span className="flex flex-col">
+                <span className="text-body font-medium text-fg-strong">{o.label}</span>
+                <span className="text-caption text-fg-muted">{o.hint}</span>
+              </span>
+            </Checkbox>
+          ))}
         </div>
-      </Card>
-    </motion.div>
+      </Panel>
+
+      <p className="m-0 flex items-center gap-1.5 text-caption text-fg-subtle">
+        <PackageOpen className="size-3.5" />
+        导出只读取数据，不会修改项目。
+      </p>
+    </PageScroll>
   );
 }
 
