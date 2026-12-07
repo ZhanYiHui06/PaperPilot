@@ -1,6 +1,12 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import { writeFileSync } from 'fs';
+import { resolve } from 'path';
 import { IPC_CHANNELS } from '../../shared/types';
+
+// Paths the user picked in a save dialog that have not been written yet.
+// DIALOG_WRITE_FILE only accepts a path from this set, and each path can be
+// written once, so a compromised renderer cannot write to arbitrary locations.
+const approvedSavePaths = new Set<string>();
 
 export function registerDialogIpc(): void {
   ipcMain.handle(
@@ -25,7 +31,9 @@ export function registerDialogIpc(): void {
       const result = win
         ? await dialog.showSaveDialog(win, options)
         : await dialog.showSaveDialog(options);
-      return result.canceled ? null : result.filePath;
+      if (result.canceled || !result.filePath) return null;
+      approvedSavePaths.add(resolve(result.filePath));
+      return result.filePath;
     },
   );
 
@@ -41,13 +49,18 @@ export function registerDialogIpc(): void {
     },
   );
 
-  // Writes text content to an absolute file path chosen by the user via
+  // Writes text content to a file path the user just chose via
   // DIALOG_SAVE_FILE. The renderer process cannot touch the filesystem
   // directly, so this IPC channel is the only way to persist exports to disk.
+  // Any other path is rejected.
   ipcMain.handle(
     IPC_CHANNELS.DIALOG_WRITE_FILE,
     async (_e, filePath: string, content: string): Promise<void> => {
-      writeFileSync(filePath, content, 'utf-8');
+      const target = typeof filePath === 'string' ? resolve(filePath) : '';
+      if (!approvedSavePaths.delete(target)) {
+        throw new Error('只能写入通过保存对话框选择的文件路径');
+      }
+      writeFileSync(target, content, 'utf-8');
     },
   );
 }

@@ -76,6 +76,17 @@ $env:DEEPSEEK_API_KEY = "your-key-here"; npm run dev        # PowerShell
 
 生产构建永远不会打包 API Key，用户需要在「设置 → LLM 配置」里自己填写。
 
+### 沙箱模式（可选）
+
+如果运行环境禁止写入系统用户目录（例如受限的 IDE 沙箱），可以显式开启沙箱模式：用户数据改写到项目下的 `.data/electron/`，数据库使用 `paperpilot_dev.db`，并以 MEMORY 日志模式运行。
+
+```bash
+npm run dev:sandbox          # 等价于 PAPER_PILOT_SANDBOX=1 npm run dev，Windows 下同样可用
+npm run seed:demo:sandbox    # 写入 .data/electron/paperpilot_dev.db
+```
+
+不设置该变量时，开发与生产行为一致：使用系统用户目录与 WAL 日志模式。
+
 <details>
 <summary><b>构建与打包</b></summary>
 

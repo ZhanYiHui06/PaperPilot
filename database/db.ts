@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { app } from 'electron';
+import { app, safeStorage } from 'electron';
 import type {
   Project,
   CreateProjectInput,
@@ -10,21 +10,22 @@ import type {
   CodeVersion,
   Experiment,
   LatexVersion,
+  LatexVersionFile,
+  LatexVersionFileInput,
   Email,
   LLMConfig,
   EmailConfig,
   GitConfig,
   AppConfig,
 } from '../shared/types';
+import { getDbFilename, getJournalMode, isSandboxMode } from '../electron/devEnv';
 
 let db: Database.Database | null = null;
 
 function getDbPath(): string {
-  // In dev mode, userData is redirected to .data/electron by electron/index.ts
-  // to avoid TRAE IDE sandbox permission issues with %APPDATA%\paperpilot.
-  const isDev = !!process.env.ELECTRON_RENDERER_URL;
-  const filename = isDev ? 'paperpilot_dev.db' : 'paperpilot.db';
-  return join(app.getPath('userData'), filename);
+  // userData is redirected to .data/electron only in sandbox mode
+  // (PAPER_PILOT_SANDBOX=1), which also selects the dev DB filename.
+  return join(app.getPath('userData'), getDbFilename());
 }
 
 function parseJsonArray(value: string | null | undefined): string[] {
@@ -66,20 +67,22 @@ export function initDatabase(): void {
 
   const dbPath = getDbPath();
   db = new Database(dbPath);
-  // Use MEMORY journal mode — avoids creating -wal/-shm sidecar files
-  // which can fail on sandboxed dev environments. Production builds use WAL.
-  const isDev = !!process.env.ELECTRON_RENDERER_URL;
-  db.pragma(`journal_mode = ${isDev ? 'MEMORY' : 'WAL'}`);
+  // WAL by default; sandbox mode (PAPER_PILOT_SANDBOX=1) falls back to MEMORY to
+  // avoid creating -wal/-shm sidecar files, which can fail on sandboxed dev environments.
+  db.pragma(`journal_mode = ${getJournalMode()}`);
 
-  let schema: string;
-  try {
-    const devSchemaPath = join(__dirname, '..', '..', 'database', 'schema.sql');
-    schema = readFileSync(devSchemaPath, 'utf-8');
-  } catch {
-    const packagedSchemaPath = join(process.resourcesPath, 'database', 'schema.sql');
-    schema = readFileSync(packagedSchemaPath, 'utf-8');
+  // schema.sql lives next to this file in the source tree (tests), two levels up
+  // from the bundled main process (out/main) in dev, and in resources/ when packaged.
+  const schemaCandidates = [
+    join(__dirname, 'schema.sql'),
+    join(__dirname, '..', '..', 'database', 'schema.sql'),
+    ...(process.resourcesPath ? [join(process.resourcesPath, 'database', 'schema.sql')] : []),
+  ];
+  const schemaPath = schemaCandidates.find((p) => existsSync(p));
+  if (!schemaPath) {
+    throw new Error(`schema.sql not found (looked in: ${schemaCandidates.join(', ')})`);
   }
-  db.exec(schema);
+  db.exec(readFileSync(schemaPath, 'utf-8'));
 
   // Migration: add message_id column to emails table for existing databases.
   // CREATE TABLE IF NOT EXISTS won't add columns to an existing table, so we
@@ -108,6 +111,26 @@ export function initDatabase(): void {
   if (codeVersionCols.length > 0 && !codeVersionCols.some((c) => c.name === 'file_content')) {
     db.exec('ALTER TABLE code_versions ADD COLUMN file_content TEXT');
   }
+
+  // Migration: create latex_version_files so LaTeX versions carry a full
+  // project file snapshot (existing databases predate the table).
+  const latexVersionFileCols = db
+    .prepare('PRAGMA table_info(latex_version_files)')
+    .all() as { name: string }[];
+  if (latexVersionFileCols.length === 0) {
+    db.exec(
+      `CREATE TABLE IF NOT EXISTS latex_version_files (
+         id TEXT PRIMARY KEY,
+         version_id TEXT NOT NULL REFERENCES latex_versions(id),
+         path TEXT NOT NULL,
+         content TEXT,
+         is_binary INTEGER NOT NULL DEFAULT 0
+       )`,
+    );
+  }
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS idx_latex_version_files_version ON latex_version_files(version_id)',
+  );
 
   // Migration: add updated_at column to progress_nodes for existing databases.
   // NOTE: SQLite ALTER TABLE ADD COLUMN does not allow non-constant defaults
@@ -170,11 +193,11 @@ export function initDatabase(): void {
     }
   }
 
-  // Seed LLM config in dev mode only — production users configure via Settings page.
+  // Seed LLM config when running from source (npm run dev, sandbox mode) —
+  // packaged builds leave it empty and users configure it in Settings.
   // The API key must never be bundled into the production app.
-  // Set DEEPSEEK_API_KEY env var to pre-fill the key in dev mode.
-  const isDevMode = !!process.env.ELECTRON_RENDERER_URL;
-  if (isDevMode) {
+  // Set DEEPSEEK_API_KEY env var to pre-fill the key in development.
+  if (!app.isPackaged || isSandboxMode()) {
     const existing = db.prepare('SELECT id FROM llm_config WHERE id = ?').get('default');
     if (!existing) {
       const seedApiKey = process.env.DEEPSEEK_API_KEY ?? '';
@@ -300,10 +323,12 @@ export function deleteProject(id: string): void {
   // Delete child records first to avoid FOREIGN KEY constraint failures
   const deleteChildren = db.transaction(() => {
     db.prepare('DELETE FROM emails WHERE project_id = ?').run(id);
+    db.prepare(
+      'DELETE FROM latex_version_files WHERE version_id IN (SELECT id FROM latex_versions WHERE project_id = ?)',
+    ).run(id);
     db.prepare('DELETE FROM latex_versions WHERE project_id = ?').run(id);
     db.prepare('DELETE FROM experiments WHERE project_id = ?').run(id);
     db.prepare('DELETE FROM code_versions WHERE project_id = ?').run(id);
-    db.prepare('DELETE FROM submission_branches WHERE project_id = ?').run(id);
     db.prepare('DELETE FROM progress_nodes WHERE project_id = ?').run(id);
     db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   });
@@ -646,36 +671,13 @@ export function updateExperiment(id: string, input: Partial<Experiment>): Experi
   };
 }
 
-// ============ LaTeX Versions ============
-export function listLatexVersions(projectId: string): LatexVersion[] {
+export function deleteExperiment(id: string): void {
   const db = getDatabase();
-  const rows = db
-    .prepare('SELECT * FROM latex_versions WHERE project_id = ? ORDER BY timestamp DESC')
-    .all(projectId) as Record<string, unknown>[];
-  return rows.map((row) => ({
-    id: row.id as string,
-    project_id: row.project_id as string,
-    version_label: row.version_label as string,
-    ai_summary: (row.ai_summary as string) ?? null,
-    timestamp: row.timestamp as string,
-    git_commit_hash: (row.git_commit_hash as string) ?? null,
-  }));
+  db.prepare('DELETE FROM experiments WHERE id = ?').run(id);
 }
 
-export function createLatexVersion(input: Partial<LatexVersion>): LatexVersion {
-  const db = getDatabase();
-  const id = crypto.randomUUID();
-  db.prepare(
-    `INSERT INTO latex_versions (id, project_id, version_label, ai_summary, git_commit_hash)
-     VALUES (?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    input.project_id,
-    input.version_label,
-    input.ai_summary ?? null,
-    input.git_commit_hash ?? null,
-  );
-  const row = db.prepare('SELECT * FROM latex_versions WHERE id = ?').get(id) as Record<string, unknown>;
+// ============ LaTeX Versions ============
+function mapLatexVersion(row: Record<string, unknown>): LatexVersion {
   return {
     id: row.id as string,
     project_id: row.project_id as string,
@@ -684,6 +686,78 @@ export function createLatexVersion(input: Partial<LatexVersion>): LatexVersion {
     timestamp: row.timestamp as string,
     git_commit_hash: (row.git_commit_hash as string) ?? null,
   };
+}
+
+export function listLatexVersions(projectId: string): LatexVersion[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare('SELECT * FROM latex_versions WHERE project_id = ? ORDER BY timestamp DESC')
+    .all(projectId) as Record<string, unknown>[];
+  return rows.map(mapLatexVersion);
+}
+
+// Create a version together with its full project file snapshot. Version row
+// and snapshot rows are written in one transaction so a version never exists
+// without the files it was recorded from.
+export function createLatexVersion(
+  input: Partial<LatexVersion> & { files?: LatexVersionFileInput[] },
+): LatexVersion {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const files = input.files ?? [];
+  const insertVersion = db.prepare(
+    `INSERT INTO latex_versions (id, project_id, version_label, ai_summary, git_commit_hash)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const insertFile = db.prepare(
+    `INSERT INTO latex_version_files (id, version_id, path, content, is_binary)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const create = db.transaction(() => {
+    insertVersion.run(
+      id,
+      input.project_id,
+      input.version_label,
+      input.ai_summary ?? null,
+      input.git_commit_hash ?? null,
+    );
+    for (const file of files) {
+      insertFile.run(
+        crypto.randomUUID(),
+        id,
+        file.path,
+        file.content ?? null,
+        file.is_binary ? 1 : 0,
+      );
+    }
+  });
+  create();
+  const row = db.prepare('SELECT * FROM latex_versions WHERE id = ?').get(id) as Record<string, unknown>;
+  return mapLatexVersion(row);
+}
+
+// All files captured by a version snapshot, ordered by path.
+export function listLatexVersionFiles(versionId: string): LatexVersionFile[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare('SELECT * FROM latex_version_files WHERE version_id = ? ORDER BY path ASC')
+    .all(versionId) as Record<string, unknown>[];
+  return rows.map((row) => ({
+    id: row.id as string,
+    version_id: row.version_id as string,
+    path: row.path as string,
+    content: (row.content as string) ?? null,
+    is_binary: row.is_binary === 1,
+  }));
+}
+
+export function deleteLatexVersion(id: string): void {
+  const db = getDatabase();
+  const remove = db.transaction(() => {
+    db.prepare('DELETE FROM latex_version_files WHERE version_id = ?').run(id);
+    db.prepare('DELETE FROM latex_versions WHERE id = ?').run(id);
+  });
+  remove();
 }
 
 // ============ Emails ============
@@ -814,6 +888,89 @@ export function updateEmail(id: string, input: Partial<Email>): Email {
   return mapEmail(row);
 }
 
+export function deleteEmail(id: string): void {
+  const db = getDatabase();
+  db.prepare('DELETE FROM emails WHERE id = ?').run(id);
+}
+
+// ============ Credential encryption at rest ============
+// Secrets (LLM API key, IMAP password) are encrypted with Electron's safeStorage
+// before they reach the DB file. Encrypted values carry a marker prefix so legacy
+// plaintext rows written by older versions stay readable and can be upgraded.
+const ENCRYPTED_MARKER = 'enc:v1:';
+let safeStorageWarned = false;
+
+function warnSafeStorageOnce(message: string): void {
+  if (safeStorageWarned) return;
+  safeStorageWarned = true;
+  console.warn(message);
+}
+
+function isEncryptionAvailable(): boolean {
+  try {
+    return safeStorage.isEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
+function isEncryptedValue(value: unknown): boolean {
+  return typeof value === 'string' && value.startsWith(ENCRYPTED_MARKER);
+}
+
+function encryptSecret(plain: string): string {
+  if (!plain) return plain;
+  if (!isEncryptionAvailable()) {
+    warnSafeStorageOnce('[db] safeStorage 不可用，凭据将以明文保存');
+    return plain;
+  }
+  try {
+    return ENCRYPTED_MARKER + safeStorage.encryptString(plain).toString('base64');
+  } catch {
+    warnSafeStorageOnce('[db] safeStorage 加密失败，凭据将以明文保存');
+    return plain;
+  }
+}
+
+function decryptSecret(stored: unknown, label: string): string {
+  const value = typeof stored === 'string' ? stored : '';
+  if (!value || !isEncryptedValue(value)) return value;
+  // Never fall back to an empty string: that would look like "not configured" and
+  // let the user overwrite the only copy of the secret. The ciphertext is left
+  // untouched in the DB so it stays recoverable on the machine that wrote it.
+  if (!isEncryptionAvailable()) {
+    throw new Error(
+      `无法解密已保存的${label}：当前系统的安全存储（safeStorage）不可用。请在「设置」中重新填写。`,
+    );
+  }
+  try {
+    return safeStorage.decryptString(Buffer.from(value.slice(ENCRYPTED_MARKER.length), 'base64'));
+  } catch {
+    throw new Error(
+      `无法解密已保存的${label}：该数据库可能来自其他设备或系统账户。请在「设置」中重新填写。`,
+    );
+  }
+}
+
+// Upgrade a legacy plaintext value to encrypted storage on first read.
+// Best-effort only — the plaintext value keeps working if the upgrade cannot run,
+// and it is re-encrypted on the next write.
+function upgradeLegacySecret(
+  table: 'llm_config' | 'email_config',
+  column: 'api_key' | 'password',
+  stored: unknown,
+  plain: string,
+): void {
+  if (!plain || isEncryptedValue(stored) || !isEncryptionAvailable()) return;
+  try {
+    getDatabase()
+      .prepare(`UPDATE ${table} SET ${column} = ? WHERE id = 'default'`)
+      .run(encryptSecret(plain));
+  } catch {
+    // keep the plaintext value working
+  }
+}
+
 // ============ Config Tables ============
 export function getLLMConfig(): LLMConfig | null {
   const db = getDatabase();
@@ -821,10 +978,12 @@ export function getLLMConfig(): LLMConfig | null {
     | Record<string, unknown>
     | undefined;
   if (!row) return null;
+  const apiKey = decryptSecret(row.api_key, 'LLM API Key');
+  upgradeLegacySecret('llm_config', 'api_key', row.api_key, apiKey);
   return {
     id: row.id as string,
     provider: row.provider as string,
-    api_key: (row.api_key as string) ?? '',
+    api_key: apiKey,
     model: row.model as string,
     base_url: (row.base_url as string) ?? '',
     updated_at: row.updated_at as string,
@@ -842,7 +1001,7 @@ export function updateLLMConfig(config: LLMConfig): void {
        model = excluded.model,
        base_url = excluded.base_url,
        updated_at = datetime('now', 'localtime')`,
-  ).run(config.provider, config.api_key, config.model, config.base_url);
+  ).run(config.provider, encryptSecret(config.api_key), config.model, config.base_url);
 }
 
 const DEFAULT_SYNC_DAYS = 30;
@@ -859,12 +1018,14 @@ export function getEmailConfig(): EmailConfig | null {
     | Record<string, unknown>
     | undefined;
   if (!row) return null;
+  const password = decryptSecret(row.password, '邮箱密码');
+  upgradeLegacySecret('email_config', 'password', row.password, password);
   return {
     id: row.id as string,
     host: row.host as string,
     port: row.port as number,
     username: row.username as string,
-    password: row.password as string,
+    password,
     ssl: row.ssl as number,
     sync_days: normalizeSyncDays(row.sync_days),
     updated_at: row.updated_at as string,
@@ -889,7 +1050,7 @@ export function saveEmailConfig(config: EmailConfig): void {
     config.host,
     config.port,
     config.username,
-    config.password,
+    encryptSecret(config.password),
     config.ssl ? 1 : 0,
     syncDays,
   );

@@ -1,5 +1,15 @@
 import { create } from 'zustand';
+import { toast } from '@lobehub/ui';
 import type { CodeVersion, GitCommit, GitStatus } from '@shared/types';
+
+// Bound the content sent to the LLM — full file contents can exceed the context window.
+const SUMMARY_CONTENT_LIMIT = 12000;
+
+export function truncateForSummary(content: string): string {
+  return content.length > SUMMARY_CONTENT_LIMIT
+    ? `${content.slice(0, SUMMARY_CONTENT_LIMIT)}\n... (内容过长，已截断)`
+    : content;
+}
 
 interface CodeManagerState {
   versions: CodeVersion[];
@@ -91,10 +101,20 @@ export const useCodeManagerStore = create<CodeManagerState>((set, get) => ({
   },
 
   regenerateSummary: async (version) => {
-    if (!version.diff_text) return;
+    // Prefer the recorded diff; fall back to the stored file content when no diff exists.
+    const diffText = version.diff_text?.trim() ? version.diff_text : null;
+    const fileContent = version.file_content?.trim() ? version.file_content : null;
+    const source = diffText ?? (fileContent ? truncateForSummary(fileContent) : null);
+    if (!source) {
+      toast.warning({
+        title: '无法生成摘要',
+        description: '该版本既没有 diff 也没有代码内容，无法生成 AI 摘要',
+      });
+      return;
+    }
     set({ regeneratingId: version.id, error: null });
     try {
-      const summary = await window.api.llm.summarize('code', version.diff_text);
+      const summary = await window.api.llm.summarize('code', source);
       // Persist the regenerated summary so it survives restarts.
       await window.api.db.codeVersions.update(version.id, { ai_summary: summary });
       set({

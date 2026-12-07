@@ -9,7 +9,7 @@ const DEFAULT_GIT_CONFIG: Partial<GitConfig> = {
   default_repo_path: '',
 };
 
-export function GitConfigSection(): React.ReactElement {
+export function GitConfigSection(): React.ReactElement | null {
   const [form] = Form.useForm<GitConfig>();
   const [loading, setLoading] = useState(true);
   const [picking, setPicking] = useState(false);

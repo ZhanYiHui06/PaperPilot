@@ -4,7 +4,7 @@ import { useTheme } from 'antd-style';
 import { useEffect, useState } from 'react';
 import { FolderOpen, RotateCcw, FileText } from 'lucide-react';
 
-export function LatexStorageSection(): React.ReactElement {
+export function LatexStorageSection(): React.ReactElement | null {
   const theme = useTheme();
   const [path, setPath] = useState('');
   const [isCustom, setIsCustom] = useState(false);

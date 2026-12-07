@@ -6,6 +6,9 @@ import iconWhite from '@renderer/assets/logo/icon_white.svg';
 import { memo, useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
 
+// Electron frameless-window drag region — not part of csstype's Properties.
+type AppRegionStyle = React.CSSProperties & { WebkitAppRegion: 'drag' | 'no-drag' };
+
 // Window control button — native-feeling, fills the header height.
 // Close button turns red on hover; min/max use a subtle gray.
 // Icons use stroke="currentColor" so the parent `color` CSS controls them.
@@ -53,7 +56,7 @@ function WindowButton({
         background: hoverBg,
         color: iconColor,
         transition: 'background 0.12s ease-out',
-      }}
+      } as AppRegionStyle}
     >
       {children}
     </div>
@@ -107,7 +110,7 @@ function HeaderComp(): React.ReactElement {
         gap: 16,
         // Make the header draggable as the window title bar
         WebkitAppRegion: 'drag' as const,
-      }}
+      } as AppRegionStyle}
       onDoubleClick={() => {
         // Standard title bar behavior: double-click toggles maximize
         window.api.window.maximize();
@@ -121,7 +124,7 @@ function HeaderComp(): React.ReactElement {
           alignItems: 'center',
           gap: 10,
           WebkitAppRegion: 'no-drag' as const,
-        }}
+        } as AppRegionStyle}
         onClick={() => navigate('/')}
         onDoubleClick={(e) => e.stopPropagation()}
       >
@@ -149,7 +152,7 @@ function HeaderComp(): React.ReactElement {
           alignItems: 'center',
           gap: 4,
           WebkitAppRegion: 'no-drag' as const,
-        }}
+        } as AppRegionStyle}
         onDoubleClick={(e) => e.stopPropagation()}
       >
         <Button type="text" size="small" onClick={() => navigate('/settings')}>
@@ -173,7 +176,7 @@ function HeaderComp(): React.ReactElement {
           alignItems: 'center',
           height: '100%',
           WebkitAppRegion: 'no-drag' as const,
-        }}
+        } as AppRegionStyle}
         onDoubleClick={(e) => e.stopPropagation()}
       >
         <WindowButton

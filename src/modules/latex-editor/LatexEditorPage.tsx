@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Button, Empty, toast } from '@lobehub/ui';
-import { AlertTriangle, PanelLeftClose, PanelLeftOpen, RotateCcw, Save, FileWarning } from 'lucide-react';
+import { AlertTriangle, PanelLeftClose, PanelLeftOpen, RotateCcw, Save, FileWarning, FileDiff } from 'lucide-react';
 import { useTheme } from 'antd-style';
 import { useParams } from 'react-router-dom';
 import { useLatexEngineStore } from '@renderer/stores/latexEngineStore';
@@ -13,17 +13,19 @@ import { EditorToolbar } from './EditorToolbar';
 import { PreviewPanel } from './PreviewPanel';
 import type { CompilePhase } from './PreviewPanel';
 import { SaveVersionModal } from './SaveVersionModal';
+import { VersionDiffModal } from './VersionDiffModal';
 import { FileTreePanel } from './FileTreePanel';
 import { useLatexEditorStore } from './store';
 import { pageVariants } from '@renderer/lib/motion';
 import type { LatexFileNode, LatexEngineType } from '@shared/types';
 
-function LatexEditorPageComp(): React.ReactElement {
+function LatexEditorPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const theme = useTheme();
 
   const editorRef = useRef<FileViewerHandle>(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [diffModalOpen, setDiffModalOpen] = useState(false);
 
   const versions = useLatexEditorStore((s) => s.versions);
   const selectedVersionId = useLatexEditorStore((s) => s.selectedVersionId);
@@ -332,14 +334,20 @@ function LatexEditorPageComp(): React.ReactElement {
     }
   }, [installEngine]);
 
-  const handleSaveVersion = (): void => {
+  const handleSaveVersion = async (): Promise<void> => {
     if (!projectId) {
       toast.error({ title: '缺少项目 ID，无法保存' });
       return;
     }
-    if (!editorContent.trim()) {
-      toast.warning({ title: '编辑器内容为空', description: '请先输入 LaTeX 内容' });
-      return;
+    // Flush unsaved edits first — the version snapshots files from disk.
+    if (fileDirty && activeFile && activeFileKind === 'text') {
+      try {
+        await window.api.latex.writeFile(projectId, activeFile, editorContent);
+        setFileDirty(false);
+      } catch (e) {
+        toast.error({ title: '保存失败', description: (e as Error).message });
+        return;
+      }
     }
     setSaveModalOpen(true);
   };
@@ -347,6 +355,29 @@ function LatexEditorPageComp(): React.ReactElement {
   const handleVersionChange = (versionId: string): void => {
     selectVersion(versionId);
   };
+
+  // Reload the file tree and the open file after a version was restored to disk.
+  const handleVersionRestored = useCallback(async () => {
+    if (!projectId) return;
+    setFileDirty(false);
+    try {
+      const result = await window.api.latex.listFiles(projectId);
+      setFiles(result.files);
+      setMainFile(result.mainFile);
+      const stillExists = activeFile ? flattenFilePaths(result.files).includes(activeFile) : false;
+      const next = stillExists
+        ? activeFile
+        : (result.mainFile ?? findFirstTexFile(result.files));
+      setActiveFile(next ?? null);
+      if (next) {
+        await loadFileContent(next);
+      } else {
+        setEditorContent('');
+      }
+    } catch (e) {
+      toast.error({ title: '刷新文件失败', description: (e as Error).message });
+    }
+  }, [projectId, activeFile, loadFileContent, setEditorContent]);
 
   const handleRetry = (): void => {
     if (projectId) void loadVersions(projectId);
@@ -367,6 +398,8 @@ function LatexEditorPageComp(): React.ReactElement {
   // Active file display name (last path segment)
   const activeFileName = activeFile ? activeFile.split('/').pop() : null;
 
+  const selectedVersion = versions.find((v) => v.id === selectedVersionId) ?? null;
+
   return (
     <motion.div
       variants={pageVariants}
@@ -383,9 +416,19 @@ function LatexEditorPageComp(): React.ReactElement {
       <EditorToolbar
         onCompile={handleCompile}
         onSave={() => void handleSaveFile()}
-        onSaveVersion={handleSaveVersion}
+        onSaveVersion={() => void handleSaveVersion()}
         saving={saving}
+        savingVersion={saving}
         compiling={compilePhase === 'compiling' || engineInstalling || importing}
+        extraButtons={
+          <Button
+            icon={<FileDiff size={16} />}
+            disabled={!selectedVersion}
+            onClick={() => setDiffModalOpen(true)}
+          >
+            对比 / 恢复
+          </Button>
+        }
         versionSelector={
           <VersionDropdown
             versions={versions}
@@ -597,6 +640,14 @@ function LatexEditorPageComp(): React.ReactElement {
         open={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
       />
+
+      <VersionDiffModal
+        projectId={projectId}
+        version={selectedVersion}
+        open={diffModalOpen}
+        onClose={() => setDiffModalOpen(false)}
+        onRestored={() => void handleVersionRestored()}
+      />
     </motion.div>
   );
 }
@@ -613,6 +664,19 @@ function findFirstTexFile(nodes: LatexFileNode[]): string | null {
     }
   }
   return null;
+}
+
+// Helper: collect every file path in the tree (depth-first)
+function flattenFilePaths(nodes: LatexFileNode[]): string[] {
+  const paths: string[] = [];
+  for (const node of nodes) {
+    if (node.type === 'directory') {
+      if (node.children) paths.push(...flattenFilePaths(node.children));
+    } else {
+      paths.push(node.path);
+    }
+  }
+  return paths;
 }
 
 export const LatexEditorPage = memo(LatexEditorPageComp);

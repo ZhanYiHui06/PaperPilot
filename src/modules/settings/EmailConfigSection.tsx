@@ -23,7 +23,7 @@ const SYNC_DAYS_OPTIONS: Array<{ label: string; value: EmailSyncDays }> = [
   { label: '最近 1 年', value: 365 },
 ];
 
-export function EmailConfigSection(): React.ReactElement {
+export function EmailConfigSection(): React.ReactElement | null {
   const [form] = Form.useForm<EmailConfig>();
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);

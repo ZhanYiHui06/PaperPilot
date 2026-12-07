@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { useTheme } from 'antd-style';
 import { cardHoverPropsFor, listItemVariants } from '@renderer/lib/motion';
+import { useCodeManagerStore } from './store';
 import type { CodeVersion } from '@shared/types';
 
 interface VersionCardProps {
@@ -25,6 +26,8 @@ function VersionCardComp({
 }: VersionCardProps): React.ReactElement {
   const theme = useTheme();
   const isDark = theme.appearance === 'dark';
+  const regeneratingId = useCodeManagerStore((s) => s.regeneratingId);
+  const isRegenerating = regeneratingId === version.id;
 
   const tags = version.tags ?? [];
   const visibleTags = tags.slice(0, TAG_LIMIT);
@@ -124,7 +127,7 @@ function VersionCardComp({
             margin: '8px 0 0 0',
           }}
         >
-          暂无 AI 摘要
+          {isRegenerating ? '正在生成 AI 摘要…' : '暂无 AI 摘要'}
         </p>
       )}
 

@@ -122,6 +122,17 @@ DEEPSEEK_API_KEY=your-key-here npm run dev
 
 > In production, the API key is never bundled into the app. Users must enter it under **Settings → LLM Config**.
 
+### Sandbox Mode (optional)
+
+If the environment forbids writing to the OS user directory (e.g. a restricted IDE sandbox), opt into sandbox mode explicitly: user data is redirected to `.data/electron/` inside the project, the database is `paperpilot_dev.db`, and the journal mode falls back to MEMORY.
+
+```bash
+npm run dev:sandbox          # same as PAPER_PILOT_SANDBOX=1 npm run dev, works on Windows too
+npm run seed:demo:sandbox    # writes .data/electron/paperpilot_dev.db
+```
+
+Without the variable, development and production behave identically: standard OS user directory and WAL journal mode.
+
 ### Demo Data
 
 To populate demo data and experience the full workflow:

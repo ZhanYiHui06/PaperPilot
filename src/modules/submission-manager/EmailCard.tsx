@@ -84,7 +84,7 @@ function EmailCardComp({ email, index, selected, onSelect }: EmailCardProps): Re
           </Tag>
         )}
         {email.email_type === 'other' && (
-          <Tag variant="outline" color="default" size="small" shape="round">
+          <Tag variant="outlined" color="default" size="small" shape="round">
             {EMAIL_TYPE_LABELS.other}
           </Tag>
         )}

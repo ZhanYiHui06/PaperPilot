@@ -122,3 +122,38 @@ All decisions made during development are logged here per spec Section 0.9.
 7. `phaseConfig.ts` — `writing` phase uses `blue` preset (semantic phase classification, not the theme primary; consistent with the other phase presets like `gray`/`green`/`red`/`purple`).
 8. `database/db.ts` — `as unknown as` type assertions in the empty-fields branches of `updateProgressNode`/`updateExperiment`/`updateEmail` (only triggered when `fields.length === 0`, i.e. a no-op update call; the runtime behavior is correct, the assertion is a type-safety smell only).
 **Rationale:** None of these items block functionality, security, or core spec compliance. Fixing them would expand scope without measurable user benefit. They are documented here for traceability and can be addressed in a future hardening pass.
+
+> **Note (2026-12-07):** `SearchModal.tsx`, referenced in D016 and D017 item 1, is no longer in the codebase. Those two entries are kept for history only.
+
+## Phase 5: Hardening
+
+### D018 — Credentials Encrypted at Rest
+**Date:** 2026-12-07
+**Context:** The LLM API key and the IMAP password were stored as plaintext in SQLite.
+**Decision:** Encrypt both with Electron `safeStorage` (`enc:v1:` prefix + base64). Legacy plaintext rows are upgraded on first read. If decryption fails (DB copied from another machine/user, keychain unavailable), throw a clear error instead of returning an empty string, so the UI never treats an unreadable secret as "not configured" and overwrites the only copy. When `safeStorage` is unavailable the value is stored as plaintext with a one-time warning rather than blocking the user.
+
+### D019 — Explicit Sandbox Mode
+**Date:** 2026-12-07
+**Context:** Dev-only behaviour (userData redirected to `.data/electron`, `paperpilot_dev.db`, MEMORY journal) was keyed off `ELECTRON_RENDERER_URL`, so dev and production took different code paths.
+**Decision:** These are now opt-in via `PAPER_PILOT_SANDBOX=1` (`npm run dev:sandbox`, using `cross-env` so it works on Windows). Plain `npm run dev` uses the standard userData path and WAL, the same as production. Seeding the LLM config from `DEEPSEEK_API_KEY` still happens whenever the app runs unpackaged.
+**Impact:** Data written by earlier dev runs lives in `.data/electron/paperpilot_dev.db`; use `npm run dev:sandbox` to keep using it.
+
+### D020 — LaTeX Versions Are Real Snapshots
+**Date:** 2026-12-07
+**Context:** A LaTeX version only stored a label and an AI summary, so it could not be compared or restored.
+**Decision:** New `latex_version_files` table holds every project source file per version (text as UTF-8, binary as base64), written in the same transaction as the version row. The compiled main PDF is excluded: tectonic writes it into the project root, and including it would bloat every version and let a restore roll back the current PDF. Restoring a version first saves the current project as an automatic backup version, so a restore can always be undone.
+
+### D021 — Save-File Writes Limited to Dialog-Approved Paths
+**Date:** 2026-12-07
+**Context:** `DIALOG_WRITE_FILE` (D012) wrote to any path the renderer passed.
+**Decision:** `DIALOG_SAVE_FILE` records the path the user picked; `DIALOG_WRITE_FILE` accepts only a recorded path, once. Together with `sandbox: true` for the main window (the preload only uses `contextBridge` / `ipcRenderer` / `webUtils` and is bundled to one CommonJS file), a compromised renderer can no longer write arbitrary files.
+
+### D022 — Tests Run Inside Electron's Node
+**Date:** 2026-12-07
+**Context:** `postinstall` rebuilds `better-sqlite3` against Electron's ABI, so vitest under plain Node could not load it and every DB test failed in CI.
+**Decision:** `npm test` runs vitest with `ELECTRON_RUN_AS_NODE=1` through the Electron binary. No rebuild switching is needed, and the tests exercise the same native module the app ships with.
+
+### D023 — Lockfile Resolves to the Public npm Registry
+**Date:** 2026-12-07
+**Context:** The regenerated `package-lock.json` pinned every `resolved` URL to `registry.npmmirror.com`, so installs only worked where that mirror is reachable.
+**Decision:** Keep `resolved` URLs on `registry.npmjs.org`. npm rewrites default-registry URLs to whatever registry the user configures (`replace-registry-host` defaults to `npmjs`), so users who set a mirror locally still download from it; the lockfile itself stays portable. Integrity hashes are unchanged, since the mirror serves identical tarballs.

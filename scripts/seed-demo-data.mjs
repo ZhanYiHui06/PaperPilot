@@ -11,17 +11,48 @@
  *
  * Also creates on-disk LaTeX project files for projects past the writing phase.
  *
- * Usage:  node scripts/seed-demo-data.mjs
+ * Usage:  npm run seed:demo
+ *         PAPER_PILOT_SANDBOX=1 npm run seed:demo   (writes to <cwd>/.data/electron)
  */
 import Database from 'better-sqlite3';
-import { mkdirSync, writeFileSync, existsSync, rmSync } from 'fs';
+import { mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(__dirname, '..');
-const DB_PATH = join(ROOT, '.data', 'electron', 'paperpilot_dev.db');
-const LATEX_STORAGE = join(ROOT, '.data', 'electron', 'latex-projects');
+const require = createRequire(import.meta.url);
+
+// electron/devEnv.ts is TypeScript, so this plain ESM script cannot import it
+// directly. Transpile it on the fly with esbuild instead of duplicating the
+// sandbox rules here — devEnv stays the single source of truth.
+const { code: devEnvCode } = require('esbuild').transformSync(
+  readFileSync(join(__dirname, '..', 'electron', 'devEnv.ts'), 'utf-8'),
+  { loader: 'ts', format: 'cjs', target: 'node18' },
+);
+const devEnvModule = { exports: {} };
+new Function('require', 'module', 'exports', devEnvCode)(
+  require,
+  devEnvModule,
+  devEnvModule.exports,
+);
+const { isSandboxMode, getSandboxUserDataDir, getDbFilename, getJournalMode } =
+  devEnvModule.exports;
+
+// Same rule as electron/index.ts: sandbox mode (PAPER_PILOT_SANDBOX=1) puts
+// userData under <cwd>/.data/electron; otherwise the standard OS userData.
+function getUserDataDir() {
+  if (isSandboxMode()) return getSandboxUserDataDir();
+  const { app } = require('electron');
+  if (!app) {
+    throw new Error('Cannot resolve userData — run the seed via Electron: npm run seed:demo');
+  }
+  return app.getPath('userData');
+}
+
+const USER_DATA = getUserDataDir();
+const DB_PATH = join(USER_DATA, getDbFilename());
+const LATEX_STORAGE = join(USER_DATA, 'latex-projects');
 
 // ============================================================================
 //  PROJECTS
@@ -165,7 +196,7 @@ proj2Nodes.push({
   order_index: 6,
   parent_branch_id: null,
 });
-// 分支节点
+// 分支节点 — parent_branch_id 指向真实节点 id（被拒稿节点），与进度图解析方式一致
 proj2Nodes.push({
   id: 'node-demo-rejected-branch-ideation',
   project_id: 'demo-rejected',
@@ -173,7 +204,7 @@ proj2Nodes.push({
   label: '选题',
   status: 'done',
   order_index: 0,
-  parent_branch_id: 'branch-demo-rejected',
+  parent_branch_id: 'node-demo-rejected-rejected',
 });
 proj2Nodes.push({
   id: 'node-demo-rejected-branch-coding',
@@ -182,7 +213,7 @@ proj2Nodes.push({
   label: '编码',
   status: 'in_progress',
   order_index: 1,
-  parent_branch_id: 'branch-demo-rejected',
+  parent_branch_id: 'node-demo-rejected-rejected',
 });
 
 // Project 3: pending_revise
@@ -212,21 +243,6 @@ const progressNodes = [
   ...proj3Nodes,
   ...proj4Nodes,
   ...proj5Nodes,
-];
-
-// ============================================================================
-//  SUBMISSION BRANCHES (旁生分支)
-// ============================================================================
-
-const submissionBranches = [
-  {
-    id: 'branch-demo-rejected',
-    project_id: 'demo-rejected',
-    label: '转投 ICRA 2026',
-    target_venue: 'ICRA 2026',
-    status: 'active',
-    created_at: '2026-05-20 16:00:00',
-  },
 ];
 
 // ============================================================================
@@ -1973,7 +1989,6 @@ function clearBusinessData(db) {
   db.exec('DELETE FROM experiments');
   db.exec('DELETE FROM code_versions');
   db.exec('DELETE FROM progress_nodes');
-  db.exec('DELETE FROM submission_branches');
   db.exec("DELETE FROM projects WHERE status = 'active'");
   // Clear email config but keep llm_config
   db.exec("DELETE FROM email_config");
@@ -1999,13 +2014,6 @@ function insertProgressNode(db, n) {
     n.id, n.project_id, n.phase, n.label, n.status, n.order_index,
     n.parent_branch_id, n.created_at || '2026-01-01 00:00:00', n.updated_at || '2026-01-01 00:00:00',
   );
-}
-
-function insertSubmissionBranch(db, b) {
-  db.prepare(
-    `INSERT INTO submission_branches (id, project_id, label, target_venue, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(b.id, b.project_id, b.label, b.target_venue, b.status, b.created_at);
 }
 
 function insertCodeVersion(db, v) {
@@ -2093,7 +2101,7 @@ function main() {
   }
 
   const db = new Database(DB_PATH);
-  db.pragma('journal_mode = MEMORY');
+  db.pragma(`journal_mode = ${getJournalMode()}`);
 
   // === Clear and insert data ===
   const seedTransaction = db.transaction(() => {
@@ -2106,10 +2114,6 @@ function main() {
     console.log('  Inserting progress nodes...');
     progressNodes.forEach((n) => insertProgressNode(db, n));
     console.log(`    ${progressNodes.length} progress nodes inserted.`);
-
-    console.log('  Inserting submission branches...');
-    submissionBranches.forEach((b) => insertSubmissionBranch(db, b));
-    console.log(`    ${submissionBranches.length} branches inserted.`);
 
     console.log('  Inserting code versions...');
     codeVersions.forEach((v) => insertCodeVersion(db, v));
@@ -2142,7 +2146,6 @@ function main() {
   console.log('Summary:');
   console.log(`  Projects:          ${projects.length}`);
   console.log(`  Progress nodes:    ${progressNodes.length}`);
-  console.log(`  Submission branches: ${submissionBranches.length}`);
   console.log(`  Code versions:     ${codeVersions.length}`);
   console.log(`  Experiments:       ${experiments.length}`);
   console.log(`  LaTeX versions:    ${latexVersions.length}`);

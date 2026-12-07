@@ -55,6 +55,7 @@ interface SubmissionState {
   fetching: boolean;
   reclassifyingId: string | null;
   togglingReadId: string | null;
+  deletingId: string | null;
   error: string | null;
 
   setPaperTitle: (title: string) => void;
@@ -65,6 +66,7 @@ interface SubmissionState {
   fetchEmails: (projectId: string) => Promise<void>;
   reclassifyEmail: (emailId: string) => Promise<void>;
   toggleRead: (email: Email) => Promise<void>;
+  deleteEmail: (emailId: string) => Promise<void>;
 }
 
 export const useSubmissionStore = create<SubmissionState>((set, get) => ({
@@ -78,6 +80,7 @@ export const useSubmissionStore = create<SubmissionState>((set, get) => ({
   fetching: false,
   reclassifyingId: null,
   togglingReadId: null,
+  deletingId: null,
   error: null,
 
   setPaperTitle: (title) => {
@@ -202,6 +205,23 @@ export const useSubmissionStore = create<SubmissionState>((set, get) => ({
     } catch (e) {
       const error = e as Error;
       set({ error: error.message, togglingReadId: null });
+    }
+  },
+
+  deleteEmail: async (emailId) => {
+    set({ deletingId: emailId, error: null });
+    try {
+      await window.api.db.emails.delete(emailId);
+      const remaining = get().emails.filter((e) => e.id !== emailId);
+      set({
+        emails: remaining,
+        selectedId: resolveSelectedId(remaining, get().selectedId, get().paperTitle),
+        deletingId: null,
+      });
+    } catch (e) {
+      set({ deletingId: null });
+      // Re-throw so the calling component can surface a toast.
+      throw e;
     }
   },
 }));
