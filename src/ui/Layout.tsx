@@ -171,3 +171,33 @@ export function Stat({ label, value, hint, icon, className, onClick }: StatProps
     </Comp>
   );
 }
+
+// ─── Page scroll ───────────────────────────────────────────────────────
+// The single scroll container of a content page, with the standard
+// measure and gutters. Full-height tools (editors, master-detail) skip it.
+
+export function PageScroll({
+  children,
+  width = 'default',
+  className,
+}: {
+  children: React.ReactNode;
+  width?: 'narrow' | 'default' | 'wide';
+  className?: string;
+}): React.ReactElement {
+  return (
+    <div className="h-full overflow-y-auto">
+      <div
+        className={cn(
+          'mx-auto flex flex-col px-8 pt-7 pb-12',
+          width === 'narrow' && 'max-w-[840px]',
+          width === 'default' && 'max-w-[1120px]',
+          width === 'wide' && 'max-w-[1320px]',
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}

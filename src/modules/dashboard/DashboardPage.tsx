@@ -4,7 +4,7 @@ import { FolderX } from 'lucide-react';
 import { useNavigate, useParams, Outlet, useLocation } from 'react-router-dom';
 import { useProjectStore } from '@renderer/stores/projectStore';
 import { pageVariants } from '@renderer/lib/motion';
-import { Button, EmptyState } from '@renderer/ui';
+import { Button, EmptyState, PageScroll } from '@renderer/ui';
 import { ProjectSidebar } from './ProjectSidebar';
 import { ProgressGraph } from './ProgressGraph';
 import { OverviewDashboard } from './OverviewDashboard';
@@ -60,21 +60,17 @@ function DashboardPageComp(): React.ReactElement {
         variants={pageVariants}
         initial="hidden"
         animate="visible"
-        className={
-          isOverview
-            ? 'min-w-0 flex-1 overflow-y-auto'
-            : 'flex min-w-0 flex-1 flex-col overflow-hidden p-6'
-        }
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         {isOverview ? (
-          <div className="mx-auto flex max-w-[1120px] flex-col gap-4 px-8 py-7">
+          <PageScroll className="gap-4">
             {currentProject && (
               <>
                 <ProgressGraph projectId={id} targetVenue={currentProject.target_venue ?? null} />
                 <OverviewDashboard projectId={id} />
               </>
             )}
-          </div>
+          </PageScroll>
         ) : (
           <Outlet />
         )}

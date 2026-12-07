@@ -8,5 +8,6 @@ export { Checkbox, Switch, Segmented, Tabs, RadioCards } from './Controls';
 export { Dialog, ConfirmHost, confirm } from './Dialog';
 export { Menu, Tooltip, TooltipProvider, Popover, type MenuItemSpec } from './Overlay';
 export { toast, ToastHost } from './Toast';
-export { Panel, Card, PageHeader, EmptyState, Stat } from './Layout';
+export { Panel, Card, PageHeader, EmptyState, Stat, PageScroll } from './Layout';
 export { Badge, StatusDot, Kbd, Spinner, Skeleton, Markdown, type Tone } from './Display';
+export { Table, type Column } from './Table';
