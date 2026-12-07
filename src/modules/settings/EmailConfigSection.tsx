@@ -126,7 +126,7 @@ export function EmailConfigSection(): React.ReactElement {
       id="email"
       title="投稿邮箱"
       icon={<Mail />}
-      description="通过 IMAP 同步审稿意见和录用通知，并按项目归类。"
+      description="通过 IMAP 同步审稿意见和录用通知。"
       loading={!values}
       footer={
         <>
@@ -202,11 +202,7 @@ export function EmailConfigSection(): React.ReactElement {
               />
             )}
           </Field>
-          <Field
-            label="同步范围"
-            hint="只拉取这段时间内的邮件；已入库的邮件不会重复下载和分类。"
-            className="col-span-2"
-          >
+          <Field label="同步范围" hint="只拉取这段时间内的邮件，已同步的不会重复下载。" className="col-span-2">
             {(id) => (
               <Select
                 id={id}

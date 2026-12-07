@@ -116,8 +116,8 @@ function ExperimentDetailComp({ experiment, open, onClose }: ExperimentDetailPro
 
   const handleDelete = (): void => {
     void confirm({
-      title: '删除实验',
-      description: `确定要删除「${exp.name}」吗？此操作不可撤销。`,
+      title: `删除实验「${exp.name}」？`,
+      description: '此操作不可撤销。',
       confirmText: '删除',
       danger: true,
       onConfirm: async () => {
@@ -198,7 +198,7 @@ function ExperimentDetailComp({ experiment, open, onClose }: ExperimentDetailPro
               <Markdown>{summary}</Markdown>
             </div>
           ) : (
-            <p className="m-0 text-body text-fg-subtle">让 AI 整理本次实验的设置与结果，只做归纳，不给优化建议。</p>
+            <p className="m-0 text-body text-fg-subtle">AI 归纳实验设置与结果</p>
           )}
         </section>
       </div>

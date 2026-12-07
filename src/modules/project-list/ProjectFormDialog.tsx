@@ -86,7 +86,7 @@ export function ProjectFormDialog({ open, onClose, project }: ProjectFormDialogP
       open={open}
       onClose={onClose}
       title={isEdit ? '编辑项目信息' : '新建项目'}
-      description={isEdit ? undefined : '一个项目对应一篇论文，之后的代码、实验、写作和投稿都归在它下面。'}
+      description={isEdit ? undefined : undefined}
       size="md"
       footer={
         <>
@@ -111,7 +111,7 @@ export function ProjectFormDialog({ open, onClose, project }: ProjectFormDialogP
             />
           )}
         </Field>
-        <Field label="简介" hint="研究方向、创新点或摘要，显示在项目卡片上。">
+        <Field label="简介" hint="显示在项目卡片上。">
           {(id) => (
             <Textarea
               id={id}

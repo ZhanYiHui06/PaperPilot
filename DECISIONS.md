@@ -190,3 +190,14 @@ All decisions made during development are logged here per spec Section 0.9.
 **Context:** Issue #1 asked for a place to keep ideas during the ideation phase. Notes could live in SQLite like everything else, or as files.
 **Decision:** Each project gets a folder `<userData>/notes/<projectId>/` of `.md` files (plus `.markdown`/`.txt`), with pasted or dropped images saved under `assets/` and linked by relative path. The Notes tab reuses the writing tab's frame: file tree and editor in one Panel, live preview in another, and saves itself ~600 ms after typing stops. Notes appear in the overview's recent activity (by file mtime) and as an optional scope in data export. No backlinks, tags or full-text search for now.
 **Rationale:** Researchers already keep notes in Obsidian or Typora; plain files with relative image links open there unchanged and survive without PaperPilot. Every path from the renderer is resolved inside the project's notes folder and rejected if it escapes; files from disk come in only through the main-process open dialog, and dropped files are read in the renderer and written as content, so no absolute paths cross IPC.
+
+### D030 — Interface Copy and Empty States
+**Date:** 2026-12-07
+**Context:** Most pages carried a one-line pitch under the title, and empty states explained how features work in two long sentences. The text read like a demo, and narrow panels wrapped it edge to edge.
+**Decision:**
+- Page headers carry a title only. The subtitle slot is for real content (the project abstract on the overview); counts go next to the title in `meta`.
+- An empty state has a title and at most one short sentence, with an action when there is one. It does not explain mechanisms ("AI 会…", "按标题匹配…").
+- Delete confirmations: the title asks the question with the item's name ("删除「X」？"); the description states only the consequence.
+- `EmptyState` has inner padding and balanced line breaks. `size="page"` fills and centres in its container.
+- List + detail pages: with nothing to list, one empty state fills the page instead of an empty list next to an empty detail. With items, the first is selected, so the detail pane is never blank.
+- The page title row is always button height, so titles sit at the same place with or without actions.

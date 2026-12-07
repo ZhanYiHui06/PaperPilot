@@ -46,8 +46,8 @@ function ProjectCardComp({ project, index, onEdit }: ProjectCardProps): React.Re
 
   const handleDelete = (): void => {
     void confirm({
-      title: '删除项目',
-      description: `确定要删除「${project.title}」吗？项目内的实验、版本和邮件都会一并删除，且不可撤销。`,
+      title: `删除「${project.title}」？`,
+      description: '项目内的实验、版本和邮件会一并删除，不可撤销。',
       confirmText: '删除',
       danger: true,
       onConfirm: async () => {
@@ -100,7 +100,14 @@ function ProjectCardComp({ project, index, onEdit }: ProjectCardProps): React.Re
             items={[
               { key: 'edit', label: '编辑信息', icon: <Pencil />, onSelect: () => onEdit?.(project) },
               { key: 'archive', label: '归档', icon: <Archive />, onSelect: () => void handleArchive() },
-              { key: 'delete', label: '删除', icon: <Trash2 />, danger: true, separatorBefore: true, onSelect: handleDelete },
+              {
+                key: 'delete',
+                label: '删除',
+                icon: <Trash2 />,
+                danger: true,
+                separatorBefore: true,
+                onSelect: handleDelete,
+              },
             ]}
           />
         </div>
@@ -109,11 +116,11 @@ function ProjectCardComp({ project, index, onEdit }: ProjectCardProps): React.Re
       <h3 className="m-0 mt-3 line-clamp-2 text-title font-semibold leading-snug tracking-[-0.01em] text-fg-strong">
         {project.title}
       </h3>
-      {project.description && (
-        <p className="m-0 mt-1 line-clamp-2 text-body text-fg-muted">{project.description}</p>
-      )}
+      {project.description && <p className="m-0 mt-1 line-clamp-2 text-body text-fg-muted">{project.description}</p>}
 
-      <footer className="mt-auto flex items-center gap-1.5 border-t border-hairline pt-2.5 text-caption text-fg-subtle">
+      {/* Grows to align footers across a row, but never closer than 12px. */}
+      <div className="min-h-3 flex-1" />
+      <footer className="flex items-center gap-1.5 border-t border-hairline pt-2.5 text-caption text-fg-subtle">
         {tags.slice(0, TAG_LIMIT).map((tag) => (
           <span key={tag} className="max-w-[120px] truncate rounded-xs bg-recessed px-1.5 py-px text-fg-muted">
             {tag}

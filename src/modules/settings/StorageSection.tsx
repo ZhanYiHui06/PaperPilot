@@ -25,10 +25,7 @@ function PathRow({ label, hint, path, badge, busy, onPick, onReset }: PathRowPro
           {label}
           {badge}
         </div>
-        <div
-          className="mt-1 truncate rounded-xs font-mono text-caption text-fg-strong"
-          title={path || undefined}
-        >
+        <div className="mt-1 truncate rounded-xs font-mono text-caption text-fg-strong" title={path || undefined}>
           {path || <span className="font-sans text-fg-subtle">未设置</span>}
         </div>
         <p className="m-0 mt-1 text-caption text-fg-muted">{hint}</p>
@@ -111,7 +108,7 @@ export function StorageSection(): React.ReactElement {
         <div className="divide-y divide-hairline">
           <PathRow
             label="默认代码仓库"
-            hint="记录代码版本时默认读取这个 Git 仓库。"
+            hint="记录代码版本时默认读取的仓库。"
             path={gitPath}
             busy={busy === 'git'}
             onPick={() => void pickGit()}
@@ -119,7 +116,7 @@ export function StorageSection(): React.ReactElement {
           <PathRow
             label="LaTeX 项目"
             badge={<Badge>{latex.isCustom ? '自定义' : '默认'}</Badge>}
-            hint="导入的 LaTeX 模板会解压到这里，每个项目一个子目录。"
+            hint="每个项目一个子目录。"
             path={latex.path}
             busy={busy === 'latex'}
             onPick={() => void pickLatex()}

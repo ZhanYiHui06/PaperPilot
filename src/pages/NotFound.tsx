@@ -10,7 +10,7 @@ function NotFoundComp(): React.ReactElement {
       className="h-full"
       icon={<Compass />}
       title="页面不存在"
-      description="这个地址没有对应的页面，可能是链接已失效。"
+      description="链接可能已失效。"
       action={
         <Button variant="primary" icon={<Home />} onClick={() => void navigate('/')}>
           返回项目列表

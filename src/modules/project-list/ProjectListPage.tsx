@@ -23,13 +23,9 @@ function sortProjects(projects: Project[], sortKey: SortKey): Project[] {
   const arr = [...projects];
   switch (sortKey) {
     case 'updated':
-      return arr.sort((a, b) =>
-        new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-      );
+      return arr.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     case 'created':
-      return arr.sort((a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      );
+      return arr.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     case 'title':
       return arr.sort((a, b) => a.title.localeCompare(b.title, 'zh-Hans'));
     default:
@@ -40,12 +36,7 @@ function sortProjects(projects: Project[], sortKey: SortKey): Project[] {
 function matchesSearch(project: Project, query: string): boolean {
   if (!query) return true;
   const q = query.toLowerCase();
-  const haystack = [
-    project.title,
-    project.description ?? '',
-    project.target_venue ?? '',
-    ...(project.tags ?? []),
-  ]
+  const haystack = [project.title, project.description ?? '', project.target_venue ?? '', ...(project.tags ?? [])]
     .join(' ')
     .toLowerCase();
   return haystack.includes(q);
@@ -73,7 +64,11 @@ function ProjectListPageComp(): React.ReactElement {
   }, [query]);
 
   const sortedProjects = useMemo(
-    () => sortProjects(projects.filter((p) => matchesSearch(p, debouncedQuery)), sortKey),
+    () =>
+      sortProjects(
+        projects.filter((p) => matchesSearch(p, debouncedQuery)),
+        sortKey,
+      ),
     [projects, debouncedQuery, sortKey],
   );
 
@@ -115,8 +110,8 @@ function ProjectListPageComp(): React.ReactElement {
         <EmptyState
           size="page"
           icon={<FolderPlus />}
-          title="开始第一个研究项目"
-          description="一个项目对应一篇论文：从选题、代码、实验到写作和投稿，都在这里跟进。"
+          title="还没有项目"
+          description="一个项目对应一篇论文。"
           action={newProjectButton}
         />
       );
@@ -126,8 +121,7 @@ function ProjectListPageComp(): React.ReactElement {
         <EmptyState
           size="page"
           icon={<SearchX />}
-          title="没有匹配的项目"
-          description={`标题、简介、目标会议和关键词中都不包含“${debouncedQuery}”。`}
+          title={`没有匹配“${debouncedQuery}”的项目`}
           action={<Button onClick={() => setQuery('')}>清除搜索</Button>}
         />
       );
@@ -150,7 +144,7 @@ function ProjectListPageComp(): React.ReactElement {
       <div className="mx-auto max-w-[1040px] px-8 pt-8 pb-12">
         <PageHeader
           title="研究项目"
-          description={count > 0 ? `${count} 个进行中的项目，已归档的项目在「归档」中查看。` : '还没有项目。'}
+          meta={count > 0 && <span className="pp-num text-body text-fg-subtle">{count}</span>}
           actions={count > 0 ? newProjectButton : undefined}
         />
 
@@ -168,13 +162,7 @@ function ProjectListPageComp(): React.ReactElement {
                   {sortedProjects.length} / {count}
                 </span>
               )}
-              <Select
-                appearance="ghost"
-                size="sm"
-                value={sortKey}
-                onChange={setSortKey}
-                options={SORT_OPTIONS}
-              />
+              <Select appearance="ghost" size="sm" value={sortKey} onChange={setSortKey} options={SORT_OPTIONS} />
             </div>
           </div>
         )}

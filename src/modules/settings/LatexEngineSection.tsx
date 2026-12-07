@@ -8,7 +8,7 @@ const ENGINES: Array<{ value: LatexEngineType; label: string; hint: string }> = 
   {
     value: 'tectonic',
     label: 'Tectonic',
-    hint: '内置，首次编译时自动下载，无需安装 TeX 发行版。不支持显式要求 pdfTeX 的模板（如 AAAI）。',
+    hint: '内置，无需安装 TeX。不支持要求 pdfTeX 的模板（如 AAAI）。',
   },
   { value: 'pdflatex', label: 'pdfLaTeX', hint: '兼容绝大多数会议模板。' },
   { value: 'xelatex', label: 'XeLaTeX', hint: '支持 Unicode 和系统字体，适合中文排版。' },
@@ -49,7 +49,8 @@ export function LatexEngineSection(): React.ReactElement {
       setSystemEngines(detected);
       const n = detected.filter((e) => e.available).length;
       if (n > 0) toast.success({ title: '检测完成', description: `发现 ${n} 个可用的系统引擎` });
-      else toast.warning({ title: '未检测到系统 TeX 引擎', description: '请安装 TeX Live / MiKTeX / MacTeX 并加入 PATH' });
+      else
+        toast.warning({ title: '未检测到系统 TeX 引擎', description: '请安装 TeX Live / MiKTeX / MacTeX 并加入 PATH' });
     } catch (e) {
       toast.error({ title: '检测失败', description: errorText(e) });
     } finally {
@@ -76,7 +77,7 @@ export function LatexEngineSection(): React.ReactElement {
       id="latex"
       title="LaTeX 编译"
       icon={<Cpu />}
-      description="系统引擎需要安装 TeX 发行版并加入 PATH。遇到「pdfTeX is required」报错时，请切换到 pdfLaTeX。"
+      description="系统引擎需要已安装的 TeX 发行版。模板报「pdfTeX is required」时请选 pdfLaTeX。"
       loading={!engine}
       footer={
         <Button size="sm" icon={<RefreshCw />} loading={detecting} onClick={() => void handleDetect()}>

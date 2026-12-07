@@ -46,7 +46,21 @@ export function Panel({
       )}
     >
       {(title || extra) && (
-        <header className="flex min-h-9 items-center gap-2 px-3 py-1.5">
+        // The section's 4px padding sits above the header but not below it,
+        // so the header pads 4px less on top: a 26px button ends up 8px from
+        // the top border, the body and the right border (pb is 9px: the
+        // body's 1px ring is drawn outside it), and a title is
+        // centred between the top border and the body.
+        // Plain-text extras (counts, status) add their own `pr-2` to line up
+        // with the title's 16px inset on the left.
+        // A title that starts with a button (e.g. a sidebar toggle) gets the
+        // same 8px on the left.
+        <header
+          className={cn(
+            'flex min-h-[39px] items-center gap-2 pt-1 pr-1 pb-[9px] pl-3',
+            '[&:has(>h2>button:first-child)]:pl-1 [&:has(>h2>span:first-child>button:first-child)]:pl-1',
+          )}
+        >
           {icon && <span className="flex text-fg-subtle [&_svg]:size-4">{icon}</span>}
           {title && <h2 className="m-0 min-w-0 truncate text-body font-medium text-fg-muted">{title}</h2>}
           {extra && <div className="ml-auto flex items-center gap-2">{extra}</div>}
@@ -54,7 +68,14 @@ export function Panel({
       )}
       {footer ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-surface ring-1 ring-hairline">
-          <div className={cn('min-h-0 flex-1', scroll && 'overflow-y-auto', !flush && 'p-4', bodyClassName)}>
+          <div
+            className={cn(
+              'min-h-0 flex-1',
+              scroll ? 'overflow-y-auto' : 'overflow-hidden',
+              !flush && 'p-4',
+              bodyClassName,
+            )}
+          >
             {children}
           </div>
           <div className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">{footer}</div>
@@ -62,8 +83,10 @@ export function Panel({
       ) : (
         <div
           className={cn(
+            // Clip to the rounded corners, so row hovers and selections
+            // at the edges do not cover them.
             'min-h-0 flex-1 rounded-md bg-surface ring-1 ring-hairline',
-            scroll && 'overflow-y-auto',
+            scroll ? 'overflow-y-auto' : 'overflow-hidden',
             !flush && 'p-4',
             bodyClassName,
           )}
@@ -121,16 +144,18 @@ export function PageHeader({
   className,
 }: PageHeaderProps): React.ReactElement {
   return (
-    <header className={cn('flex items-end justify-between gap-6', className)}>
-      <div className="min-w-0">
-        {eyebrow && <div className="mb-1 text-caption font-medium text-fg-muted">{eyebrow}</div>}
+    // The title row is always as tall as a button, so the title sits at the
+    // same height on every page whether or not it has actions.
+    <header className={cn('min-w-0', className)}>
+      {eyebrow && <div className="mb-1 text-caption font-medium text-fg-muted">{eyebrow}</div>}
+      <div className="flex min-h-8 items-center justify-between gap-6">
         <div className="flex min-w-0 items-center gap-2.5">
           <h1 className="m-0 truncate text-heading font-semibold tracking-[-0.01em] text-fg-strong">{title}</h1>
           {meta}
         </div>
-        {description && <p className="m-0 mt-1 max-w-[72ch] text-body text-fg-muted">{description}</p>}
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {description && <p className="m-0 mt-1 max-w-[72ch] text-body text-fg-muted">{description}</p>}
     </header>
   );
 }
@@ -142,7 +167,8 @@ export interface EmptyStateProps {
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
-  /** `page` fills the available area; `inline` sits inside a panel. */
+  /** `page` fills and centres in its container (a whole panel body or
+   *  pane); `inline` is a compact block inside other content. */
   size?: 'page' | 'inline';
   className?: string;
 }
@@ -158,8 +184,8 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center text-center',
-        size === 'page' ? 'min-h-[360px] flex-1 py-16' : 'py-10',
+        'flex flex-col items-center justify-center px-6 text-center',
+        size === 'page' ? 'min-h-[320px] flex-1 py-12' : 'py-10',
         className,
       )}
     >
@@ -168,8 +194,8 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <h3 className="m-0 text-title font-semibold text-fg-strong">{title}</h3>
-      {description && <p className="m-0 mt-1 max-w-[42ch] text-body text-fg-muted">{description}</p>}
+      <h3 className="m-0 text-title font-semibold text-balance text-fg-strong">{title}</h3>
+      {description && <p className="m-0 mt-1.5 max-w-[36ch] text-body text-balance text-fg-muted">{description}</p>}
       {action && <div className="mt-4 flex gap-2">{action}</div>}
     </div>
   );

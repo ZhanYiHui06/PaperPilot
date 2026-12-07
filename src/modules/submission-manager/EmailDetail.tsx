@@ -19,8 +19,8 @@ function EmailDetailContent({ email }: { email: Email }): React.ReactElement {
 
   const handleDelete = (): void => {
     void confirm({
-      title: '删除邮件',
-      description: `确定要删除「${email.subject || '（无主题）'}」吗？此操作只删除本地记录，不影响邮箱。`,
+      title: '删除这封邮件？',
+      description: '只删除本地记录，不影响邮箱。',
       confirmText: '删除',
       danger: true,
       onConfirm: async () => {
@@ -114,14 +114,7 @@ function EmailDetailComp({ loading }: { loading: boolean }): React.ReactElement 
   if (!selected) {
     return (
       <Panel className="flex-1" bodyClassName="flex">
-        {!loading && (
-          <EmptyState
-            className="flex-1"
-            icon={<MousePointerClick />}
-            title="选择一封邮件"
-            description="在左侧列表中选择邮件，查看 AI 摘要和正文。"
-          />
-        )}
+        {!loading && <EmptyState size="page" icon={<MousePointerClick />} title="未选择邮件" />}
       </Panel>
     );
   }

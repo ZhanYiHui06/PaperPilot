@@ -76,8 +76,8 @@ function ExperimentManagerPageComp(): React.ReactElement {
         <Panel>
           <EmptyState
             icon={<FlaskConical />}
-            title="记录第一个实验"
-            description="对比、消融、敏感性分析……把每次实验的数据集、方法和指标记下来，写论文时直接导出成表格。"
+            title="还没有实验"
+            description="记下数据集、方法和指标，写论文时直接导出表格。"
             action={
               <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
                 新建实验
@@ -130,9 +130,7 @@ function ExperimentManagerPageComp(): React.ReactElement {
   return (
     <Page
       title="实验"
-      description={
-        experiments.length > 0 ? `${experiments.length} 个实验记录，点击查看结果与备注。` : '记录实验设置与结果。'
-      }
+      meta={experiments.length > 0 && <span className="pp-num text-body text-fg-subtle">{experiments.length}</span>}
       actions={
         experiments.length > 0 && (
           <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>

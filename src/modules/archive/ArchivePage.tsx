@@ -30,8 +30,8 @@ function ArchiveRow({ project, index }: { project: Project; index: number }): Re
 
   const handleDelete = (): void => {
     void confirm({
-      title: '永久删除项目',
-      description: `「${project.title}」及其全部实验、版本和邮件将被删除，且不可撤销。`,
+      title: `永久删除「${project.title}」？`,
+      description: '项目内的实验、版本和邮件会一并删除，不可撤销。',
       confirmText: '永久删除',
       danger: true,
       onConfirm: async () => {
@@ -100,12 +100,7 @@ function ArchivePageComp(): React.ReactElement {
     }
     if (archivedProjects.length === 0) {
       return (
-        <EmptyState
-          size="page"
-          icon={<Archive />}
-          title="没有归档的项目"
-          description="在项目卡片的菜单里选择「归档」，项目会移到这里，可随时恢复。"
-        />
+        <EmptyState size="page" icon={<Archive />} title="没有归档的项目" description="归档的项目可以随时恢复。" />
       );
     }
     return (
@@ -126,10 +121,10 @@ function ArchivePageComp(): React.ReactElement {
       <div className="mx-auto max-w-[840px] px-8 pt-8 pb-12">
         <PageHeader
           title="归档"
-          description={
-            archivedProjects.length > 0
-              ? `${archivedProjects.length} 个已归档的项目。恢复后会回到项目列表。`
-              : '归档的项目不会出现在项目列表中。'
+          meta={
+            archivedProjects.length > 0 && (
+              <span className="pp-num text-body text-fg-subtle">{archivedProjects.length}</span>
+            )
           }
           className="mb-6"
         />

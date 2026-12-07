@@ -136,7 +136,7 @@ function FileViewerComp(props: FileViewerProps, ref: React.Ref<FileViewerHandle>
   }
 
   if (!filePath) {
-    return <Centered>从左侧文件树选择文件，或导入 LaTeX 模板</Centered>;
+    return <Centered>从左侧选择文件</Centered>;
   }
 
   if (fileKind === 'text') {

@@ -15,9 +15,8 @@ export interface ExperimentResultTable {
 }
 
 export interface ExperimentResultsEditorProps {
-  
   value?: ExperimentResultTable | null;
-  
+
   onChange?: (value: ExperimentResultTable | null) => void;
 }
 
@@ -76,13 +75,12 @@ function ExperimentResultsEditorComp({ value, onChange }: ExperimentResultsEdito
         i === ri ? { ...m, values: ensureValues(m.values, colCount).map((x, j) => (j === ci ? v : x)) } : m,
       ),
     });
-  const deleteMethod = (ri: number): void =>
-    emit({ ...table, methods: table.methods.filter((_, i) => i !== ri) });
+  const deleteMethod = (ri: number): void => emit({ ...table, methods: table.methods.filter((_, i) => i !== ri) });
 
   if (colCount === 0 && table.methods.length === 0) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-line-strong px-3 py-2.5">
-        <span className="text-body text-fg-subtle">先添加评估指标（列），再添加方法（行）。</span>
+        <span className="text-body text-fg-subtle">先加指标（列），再加方法（行）。</span>
         <Button size="sm" icon={<Plus />} onClick={addMetric}>
           添加指标
         </Button>

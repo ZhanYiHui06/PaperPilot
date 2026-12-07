@@ -131,8 +131,8 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
         ) : (
           <EmptyState
             icon={<Download />}
-            title="尚未安装 LaTeX 引擎"
-            description="编译需要 Tectonic 引擎（约 30 MB），首次编译时按需下载宏包。也可以在设置里改用系统已安装的 TeX。"
+            title="未安装 LaTeX 引擎"
+            description="Tectonic 约 30 MB，宏包按需下载。"
             action={
               <Button variant="primary" icon={<Download />} onClick={onInstallEngine}>
                 安装 Tectonic
@@ -233,7 +233,7 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
 
   return (
     <div className="flex h-full items-center justify-center p-6">
-      <EmptyState icon={<FileText />} title="尚未编译" description="点击工具栏的「编译」生成 PDF 预览。" />
+      <EmptyState icon={<FileText />} title="还没有编译" />
     </div>
   );
 }

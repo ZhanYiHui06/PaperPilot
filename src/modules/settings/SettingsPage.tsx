@@ -37,7 +37,9 @@ function SettingsPageComp(): React.ReactElement {
     if (!root) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) setActive(visible[0].target.id);
       },
       { root, rootMargin: '0px 0px -70% 0px' },
@@ -71,7 +73,9 @@ function SettingsPageComp(): React.ReactElement {
               aria-current={active === id ? 'true' : undefined}
               className={cn(
                 'flex h-8 cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2.5 text-left text-body transition-colors duration-100',
-                active === id ? 'bg-tint font-medium text-fg-strong' : 'text-fg-muted hover:bg-tint hover:text-fg-strong',
+                active === id
+                  ? 'bg-tint font-medium text-fg-strong'
+                  : 'text-fg-muted hover:bg-tint hover:text-fg-strong',
               )}
             >
               <Icon className={cn('size-4', active === id ? 'text-accent' : 'text-fg-subtle')} />
@@ -81,7 +85,7 @@ function SettingsPageComp(): React.ReactElement {
         </nav>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <PageHeader title="设置" description="这些设置对所有项目生效。" className="mb-2" />
+          <PageHeader title="设置" className="mb-2" />
           <LLMConfigSection />
           <EmailConfigSection />
           <LatexEngineSection />

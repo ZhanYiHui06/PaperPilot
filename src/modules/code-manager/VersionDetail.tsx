@@ -18,8 +18,8 @@ function VersionDetailComp({ version }: { version: CodeVersion }): React.ReactEl
 
   const handleDelete = (): void => {
     void confirm({
-      title: '删除版本',
-      description: `确定要删除「${version.version_label}」吗？此操作不可撤销。`,
+      title: `删除版本「${version.version_label}」？`,
+      description: '此操作不可撤销。',
       confirmText: '删除',
       danger: true,
       onConfirm: async () => {
@@ -87,11 +87,7 @@ function VersionDetailComp({ version }: { version: CodeVersion }): React.ReactEl
             <p className="m-0 text-body-lg leading-7 whitespace-pre-wrap text-fg">{version.ai_summary}</p>
           ) : (
             <p className="m-0 text-body text-fg-subtle">
-              {isRegenerating
-                ? '正在生成 AI 摘要…'
-                : canRegenerate
-                  ? '还没有摘要，点击「重新生成」创建。'
-                  : '没有 diff 或代码内容，无法自动生成摘要。'}
+              {isRegenerating ? '正在生成 AI 摘要…' : canRegenerate ? '还没有摘要。' : '没有代码变更，无法生成摘要。'}
             </p>
           )}
         </section>

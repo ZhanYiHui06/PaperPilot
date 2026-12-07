@@ -258,11 +258,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
       await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
       const pathNodes = getPathNodes(nodes, currentNode);
       const afterCurrent = pendingNodesAfter(pathNodes, currentNode);
-      await Promise.all(
-        afterCurrent.map((n) =>
-          window.api.db.progressNodes.update(n.id, { status: 'skipped' }),
-        ),
-      );
+      await Promise.all(afterCurrent.map((n) => window.api.db.progressNodes.update(n.id, { status: 'skipped' })));
       await updateProject(projectId, { phase: currentNode.phase });
       await fetchNodes();
       toast.success({ title: '流程已结束' });
@@ -285,9 +281,8 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
       const belowLabel = isBranch ? phaseLabel : n.label;
       const tooltipTitle = isBranch ? `${n.label} · ${phaseLabel}` : n.label;
       const updatedDate = n.updated_at ? new Date(n.updated_at) : null;
-      const updatedLabel = updatedDate && !isNaN(updatedDate.getTime())
-        ? format(updatedDate, 'yyyy-MM-dd HH:mm', { locale: zhCN })
-        : '—';
+      const updatedLabel =
+        updatedDate && !isNaN(updatedDate.getTime()) ? format(updatedDate, 'yyyy-MM-dd HH:mm', { locale: zhCN }) : '—';
 
       return {
         id: n.id,
@@ -305,12 +300,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
       };
     });
 
-    const buildEdge = (
-      src: ProgressNode,
-      tgt: ProgressNode,
-      sourceHandle: string,
-      targetHandle: string,
-    ): Edge => {
+    const buildEdge = (src: ProgressNode, tgt: ProgressNode, sourceHandle: string, targetHandle: string): Edge => {
       const lineDone = src.status === 'done' && tgt.status !== 'pending';
       const color = lineDone ? 'var(--pp-text-subtle)' : 'var(--pp-line-strong)';
       return {
@@ -367,7 +357,13 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
               </span>
             )}
             <Tooltip content="退回上一阶段">
-              <Button size="sm" icon={<ChevronLeft />} aria-label="上一阶段" onClick={handleGoBack} disabled={!canGoBack} />
+              <Button
+                size="sm"
+                icon={<ChevronLeft />}
+                aria-label="上一阶段"
+                onClick={handleGoBack}
+                disabled={!canGoBack}
+              />
             </Tooltip>
             <Button
               size="sm"
@@ -434,13 +430,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
         </div>
       </Panel>
 
-      <Dialog
-        open={choiceModalOpen}
-        onClose={() => setChoiceModalOpen(false)}
-        title="选择下一阶段"
-        description="投稿后的结果决定接下来的流程。"
-        size="sm"
-      >
+      <Dialog open={choiceModalOpen} onClose={() => setChoiceModalOpen(false)} title="选择下一阶段" size="sm">
         <div className="flex flex-col gap-2">
           {choiceOptions.map((phase) => (
             <button
@@ -465,7 +455,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
         open={branchModalOpen}
         onClose={() => setBranchModalOpen(false)}
         title="旁生分支"
-        description="被拒稿后转投其他会议或期刊，会从当前节点分出一条新路径。"
+        description="从当前节点分出一条新的投稿路径。"
         size="sm"
         footer={
           <>
