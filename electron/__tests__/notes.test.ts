@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -75,7 +75,11 @@ describe('notes storage', () => {
     writeFileSync(join(src, 'tool.exe'), 'exe');
     notes.createNoteEntry(root, 'reading.md', false);
 
-    const imported = notes.importNoteFiles(root, [join(src, 'reading.md'), join(src, 'pic.jpg'), join(src, 'tool.exe')]);
+    const imported = notes.importNoteFiles(root, [
+      join(src, 'reading.md'),
+      join(src, 'pic.jpg'),
+      join(src, 'tool.exe'),
+    ]);
     expect(imported).toEqual(['reading 2.md', 'assets/pic.jpg']);
     expect(readFileSync(join(root, 'reading 2.md'), 'utf-8')).toBe('# Reading');
     rmSync(src, { recursive: true, force: true });
@@ -87,5 +91,40 @@ describe('notes storage', () => {
     const snap = notes.snapshotNotes(root);
     expect(snap.map((n) => n.path)).toEqual(['a.md']);
     expect(snap[0].content).toBe('# a\n\n');
+  });
+});
+
+// Creating symlinks on Windows needs extra privileges; the logic is the same.
+const describeLinks = process.platform === 'win32' ? describe.skip : describe;
+
+describeLinks('notes and symlinks', () => {
+  let outside = '';
+
+  beforeEach(() => {
+    outside = join(userData, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'secret.md'), 'secret');
+    symlinkSync(outside, join(root, 'linked-dir'));
+    symlinkSync(join(outside, 'secret.md'), join(root, 'linked.md'));
+  });
+
+  it('refuses paths that leave the folder through a link', () => {
+    expect(() => notes.resolveNotePath(root, 'linked-dir/secret.md')).toThrow();
+    expect(() => notes.resolveNotePath(root, 'linked.md')).toThrow();
+  });
+
+  it('leaves links out of the tree and the export', () => {
+    writeFileSync(join(root, 'real.md'), '# real');
+    expect(notes.buildNoteTree(root).map((n) => n.path)).toEqual(['real.md']);
+    expect(notes.snapshotNotes(root).map((n) => n.path)).toEqual(['real.md']);
+  });
+
+  it('does not write images through a linked assets folder', () => {
+    symlinkSync(outside, join(root, 'assets'));
+    expect(() => notes.saveNoteImage(root, 'a.png', Buffer.from('x').toString('base64'))).toThrow();
+  });
+
+  it('can still delete a link itself without touching its target', () => {
+    expect(() => notes.resolveNotePath(root, 'linked.md', true)).not.toThrow();
   });
 });

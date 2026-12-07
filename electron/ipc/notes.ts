@@ -1,8 +1,9 @@
 import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'path';
+import { basename, dirname, extname, join, relative, sep } from 'path';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -13,6 +14,7 @@ import {
 } from 'fs';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LatexFileNode, NoteSnapshot } from '../../shared/types';
+import { assertSafeId, resolveInside } from './safePath';
 
 // Project notes are plain Markdown files on disk, one folder per project
 // (<userData>/notes/<projectId>), so they can also be opened in Obsidian,
@@ -20,7 +22,9 @@ import type { LatexFileNode, NoteSnapshot } from '../../shared/types';
 // and are referenced by relative path.
 //
 // Every path from the renderer is relative to the project's notes folder and
-// is resolved through `resolveNotePath`, which refuses anything outside it.
+// is resolved through `resolveNotePath` (safePath.resolveInside), which
+// refuses anything that leaves it, by `..` or through a symlink. Symlinks are
+// also left out of the tree, so they are never listed or exported.
 
 const NOTES_DIRNAME = 'notes';
 const NOTE_EXTENSIONS = new Set(['.md', '.markdown', '.txt']);
@@ -28,18 +32,16 @@ const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.sv
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export function getNotesDir(projectId: string): string {
-  if (!/^[\w-]+$/.test(projectId)) throw new Error('无效的项目 ID');
+  assertSafeId(projectId);
   const dir = join(app.getPath('userData'), NOTES_DIRNAME, projectId);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   return dir;
 }
 
-/** Resolve a renderer-supplied relative path inside `root`, or throw. */
-export function resolveNotePath(root: string, relativePath: string): string {
-  if (typeof relativePath !== 'string' || relativePath.trim() === '') throw new Error('路径为空');
-  const full = resolve(root, relativePath);
-  if (full === root || !full.startsWith(root + sep)) throw new Error(`路径超出笔记目录: ${relativePath}`);
-  return full;
+/** Resolve a renderer-supplied relative path inside `root`, or throw.
+ *  `noFollow` is for operations on the entry itself (rename, delete). */
+export function resolveNotePath(root: string, relativePath: string, noFollow = false): string {
+  return resolveInside(root, relativePath, { outsideMessage: '路径超出笔记目录', noFollow });
 }
 
 function toRelative(root: string, full: string): string {
@@ -64,10 +66,15 @@ export function buildNoteTree(root: string, dir = root): LatexFileNode[] {
   }
   const nodes: LatexFileNode[] = [];
   for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('.') || entry.isSymbolicLink()) continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      nodes.push({ name: entry.name, path: toRelative(root, full), type: 'directory', children: buildNoteTree(root, full) });
+      nodes.push({
+        name: entry.name,
+        path: toRelative(root, full),
+        type: 'directory',
+        children: buildNoteTree(root, full),
+      });
     } else if (isNoteFile(entry.name) || isImageFile(entry.name)) {
       nodes.push({
         name: entry.name,
@@ -120,9 +127,9 @@ export function importNoteFiles(root: string, sourcePaths: string[]): string[] {
     const name = basename(source);
     if (!isNoteFile(name) && !isImageFile(name)) continue;
     if (!existsSync(source) || !statSync(source).isFile()) continue;
-    const destDir = isImageFile(name) ? join(root, 'assets') : root;
+    const destDir = isImageFile(name) ? resolveNotePath(root, 'assets') : root;
     mkdirSync(destDir, { recursive: true });
-    const dest = join(destDir, uniqueName(destDir, name));
+    const dest = resolveNotePath(root, toRelative(root, join(destDir, uniqueName(destDir, name))));
     copyFileSync(source, dest);
     imported.push(toRelative(root, dest));
   }
@@ -135,11 +142,14 @@ export function saveNoteImage(root: string, fileName: string, base64: string): s
   if (!IMAGE_EXTENSIONS.has(ext)) throw new Error('不支持的图片格式');
   const data = Buffer.from(base64, 'base64');
   if (data.length > MAX_IMAGE_BYTES) throw new Error('图片超过 20 MB');
-  const assets = join(root, 'assets');
+  const assets = resolveNotePath(root, 'assets');
   mkdirSync(assets, { recursive: true });
-  const stem = basename(fileName, extname(fileName)).replace(/[^\w一-龥-]+/g, '-').slice(0, 60) || 'image';
+  const stem =
+    basename(fileName, extname(fileName))
+      .replace(/[^\w一-龥-]+/g, '-')
+      .slice(0, 60) || 'image';
   const name = uniqueName(assets, `${stem}${ext}`);
-  writeFileSync(join(assets, name), data);
+  writeFileSync(resolveNotePath(root, `assets/${name}`), data);
   return `assets/${name}`;
 }
 
@@ -149,7 +159,11 @@ export function snapshotNotes(root: string): NoteSnapshot[] {
     for (const n of nodes) {
       if (n.type === 'directory') walk(n.children ?? []);
       else if (isNoteFile(n.name)) {
-        out.push({ path: n.path, content: readFileSync(join(root, n.path), 'utf-8'), modifiedAt: n.modifiedAt ?? '' });
+        out.push({
+          path: n.path,
+          content: readFileSync(resolveNotePath(root, n.path), 'utf-8'),
+          modifiedAt: n.modifiedAt ?? '',
+        });
       }
     }
   };
@@ -159,7 +173,9 @@ export function snapshotNotes(root: string): NoteSnapshot[] {
 
 export function registerNotesIpc(): void {
   const handle = <A extends unknown[], R>(channel: string, fn: (root: string, ...args: A) => R): void => {
-    ipcMain.handle(channel, (_e: IpcMainInvokeEvent, projectId: string, ...args: A) => fn(getNotesDir(projectId), ...args));
+    ipcMain.handle(channel, (_e: IpcMainInvokeEvent, projectId: string, ...args: A) =>
+      fn(getNotesDir(projectId), ...args),
+    );
   };
 
   handle(IPC_CHANNELS.NOTES_LIST, (root) => buildNoteTree(root));
@@ -188,17 +204,17 @@ export function registerNotesIpc(): void {
   );
 
   handle(IPC_CHANNELS.NOTES_RENAME, (root, oldPath: string, newPath: string) => {
-    const from = resolveNotePath(root, oldPath);
+    const from = resolveNotePath(root, oldPath, true);
     const to = resolveNotePath(root, newPath);
     if (!existsSync(from)) throw new Error(`不存在: ${oldPath}`);
     if (existsSync(to)) throw new Error(`已存在: ${newPath}`);
-    if (statSync(from).isFile() && isNoteFile(from) !== isNoteFile(to)) throw new Error('不能修改笔记的文件类型');
+    if (lstatSync(from).isFile() && isNoteFile(from) !== isNoteFile(to)) throw new Error('不能修改笔记的文件类型');
     mkdirSync(dirname(to), { recursive: true });
     renameSync(from, to);
   });
 
   handle(IPC_CHANNELS.NOTES_DELETE, (root, path: string) => {
-    rmSync(resolveNotePath(root, path), { recursive: true, force: true });
+    rmSync(resolveNotePath(root, path, true), { recursive: true, force: true });
   });
 
   ipcMain.handle(IPC_CHANNELS.NOTES_IMPORT_DIALOG, async (e: IpcMainInvokeEvent, projectId: string) => {
@@ -216,7 +232,9 @@ export function registerNotesIpc(): void {
     return importNoteFiles(getNotesDir(projectId), result.filePaths);
   });
 
-  handle(IPC_CHANNELS.NOTES_SAVE_IMAGE, (root, fileName: string, base64: string) => saveNoteImage(root, fileName, base64));
+  handle(IPC_CHANNELS.NOTES_SAVE_IMAGE, (root, fileName: string, base64: string) =>
+    saveNoteImage(root, fileName, base64),
+  );
 
   handle(IPC_CHANNELS.NOTES_SNAPSHOT, (root) => snapshotNotes(root));
 
