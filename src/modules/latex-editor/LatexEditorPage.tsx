@@ -513,7 +513,6 @@ function LatexEditorPageComp(): React.ReactElement | null {
               <FileTreePanel
                 projectId={projectId}
                 files={files}
-                mainFile={mainFile}
                 activeFile={activeFile}
                 onFileSelect={(p) => void handleFileSelect(p)}
                 onRefresh={() => void refreshFiles()}

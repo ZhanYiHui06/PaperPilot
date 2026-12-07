@@ -1,4 +1,4 @@
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Loader2 } from 'lucide-react';
 import { cn } from './cn';
@@ -70,7 +70,16 @@ export function Skeleton({ className }: { className?: string }): React.ReactElem
 
 // ─── Markdown ──────────────────────────────────────────────────────────
 
-export function Markdown({ children, className }: { children: string; className?: string }): React.ReactElement {
+export function Markdown({
+  children,
+  className,
+  components,
+}: {
+  children: string;
+  className?: string;
+  /** Override how elements render (e.g. images from local storage, link handling). */
+  components?: Components;
+}): React.ReactElement {
   return (
     <div
       className={cn(
@@ -87,7 +96,9 @@ export function Markdown({ children, className }: { children: string; className?
         className,
       )}
     >
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {children}
+      </ReactMarkdown>
     </div>
   );
 }

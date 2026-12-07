@@ -48,6 +48,9 @@ declare module 'codemirror' {
     ): void;
     getSelection(): string;
     replaceSelection(replacement: string, select?: string): void;
+    coordsChar(coords: { left: number; top: number }): { line: number; ch: number };
+    on(event: 'paste', handler: (editor: Editor, event: ClipboardEvent) => void): void;
+    on(event: 'drop', handler: (editor: Editor, event: DragEvent) => void): void;
     on(event: string, handler: (...args: unknown[]) => void): void;
     off(event: string, handler: (...args: unknown[]) => void): void;
     refresh(): void;
