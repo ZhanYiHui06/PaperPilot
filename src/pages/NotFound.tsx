@@ -1,45 +1,22 @@
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Result, Button } from 'antd';
-import { Home } from 'lucide-react';
-import { useTheme } from 'antd-style';
-import { pageVariants } from '@renderer/lib/motion';
+import { Compass, Home } from 'lucide-react';
+import { Button, EmptyState } from '@renderer/ui';
 
 function NotFoundComp(): React.ReactElement {
   const navigate = useNavigate();
-  const theme = useTheme();
-
-  const handleGoHome = (): void => {
-    navigate('/');
-  };
-
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: theme.colorBgLayout,
-      }}
-    >
-      <motion.div variants={pageVariants} initial="hidden" animate="visible">
-        <Result
-          status="404"
-          title="404"
-          subTitle="页面不存在"
-          extra={
-            <Button
-              type="primary"
-              icon={<Home size={16} />}
-              onClick={handleGoHome}
-            >
-              返回首页
-            </Button>
-          }
-        />
-      </motion.div>
-    </div>
+    <EmptyState
+      size="page"
+      className="h-full"
+      icon={<Compass />}
+      title="页面不存在"
+      description="这个地址没有对应的页面，可能是链接已失效。"
+      action={
+        <Button variant="primary" icon={<Home />} onClick={() => void navigate('/')}>
+          返回项目列表
+        </Button>
+      }
+    />
   );
 }
 

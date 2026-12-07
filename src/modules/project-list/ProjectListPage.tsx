@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { CircleAlert, FolderPlus, Plus, SearchX } from 'lucide-react';
 import { ProjectCard } from './ProjectCard';
-import { CreateProjectModal } from './CreateProjectModal';
-import { EditProjectModal } from './EditProjectModal';
+import { ProjectFormDialog } from './ProjectFormDialog';
 import { useProjectStore } from '@renderer/stores/projectStore';
 import { useUIStore } from '@renderer/stores/uiStore';
 import { Button, EmptyState, PageHeader, SearchInput, Select, Skeleton, Tooltip } from '@renderer/ui';
@@ -183,8 +182,8 @@ function ProjectListPageComp(): React.ReactElement {
         {renderContent()}
       </div>
 
-      <CreateProjectModal open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
-      <EditProjectModal
+      <ProjectFormDialog open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
+      <ProjectFormDialog
         open={editingProject !== null}
         onClose={() => setEditingProject(null)}
         project={editingProject}

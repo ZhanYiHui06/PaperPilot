@@ -3,6 +3,8 @@ import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toggle } from '@base-ui/react/toggle';
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup as BaseRadioGroup } from '@base-ui/react/radio-group';
 import { Check, Minus } from 'lucide-react';
 import { cn } from './cn';
 
@@ -167,5 +169,69 @@ export function Tabs<V extends string>({ value, onChange, tabs, className }: Tab
         <BaseTabs.Indicator className="absolute bottom-[-1px] left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] rounded-full bg-accent transition-[left,width] duration-200 ease-out" />
       </BaseTabs.List>
     </BaseTabs.Root>
+  );
+}
+
+// ─── Radio cards ───────────────────────────────────────────────────────
+
+export interface RadioCardOption<V extends string> {
+  value: V;
+  label: React.ReactNode;
+  description?: React.ReactNode;
+  /** Right side of the row, e.g. an availability badge. */
+  extra?: React.ReactNode;
+  disabled?: boolean;
+}
+
+export interface RadioCardsProps<V extends string> {
+  value: V;
+  onChange: (value: V) => void;
+  options: ReadonlyArray<RadioCardOption<V>>;
+  className?: string;
+  'aria-label'?: string;
+}
+
+/** A stacked list of choices where each needs a sentence of explanation. */
+export function RadioCards<V extends string>({
+  value,
+  onChange,
+  options,
+  className,
+  ...aria
+}: RadioCardsProps<V>): React.ReactElement {
+  return (
+    <BaseRadioGroup
+      value={value}
+      onValueChange={(v) => onChange(v as V)}
+      aria-label={aria['aria-label']}
+      className={cn('flex flex-col overflow-hidden rounded-md ring-1 ring-line', className)}
+    >
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className={cn(
+            'flex cursor-pointer items-start gap-3 border-b border-hairline px-3.5 py-3 transition-colors duration-100 last:border-b-0',
+            o.value === value ? 'bg-elevated' : 'hover:bg-elevated',
+            o.disabled && 'cursor-not-allowed opacity-50',
+          )}
+        >
+          <Radio.Root
+            value={o.value}
+            disabled={o.disabled}
+            className={cn(
+              'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-surface ring-1 ring-line-strong',
+              'data-[checked]:bg-ink data-[checked]:ring-ink',
+            )}
+          >
+            <Radio.Indicator className="size-1.5 rounded-full bg-surface" />
+          </Radio.Root>
+          <span className="min-w-0 flex-1">
+            <span className="block text-body font-medium text-fg-strong">{o.label}</span>
+            {o.description && <span className="mt-0.5 block text-caption text-fg-muted">{o.description}</span>}
+          </span>
+          {o.extra && <span className="shrink-0">{o.extra}</span>}
+        </label>
+      ))}
+    </BaseRadioGroup>
   );
 }

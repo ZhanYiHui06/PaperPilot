@@ -1,7 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
-import { Result, Button, Collapse } from 'antd';
-import { RefreshCw, Home } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { Home, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Button } from '@renderer/ui';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -19,63 +18,28 @@ interface ErrorFallbackProps {
 }
 
 function ErrorFallback({ error, onReload, onHome }: ErrorFallbackProps): React.ReactElement {
-  const theme = useTheme();
-
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: theme.colorBgLayout,
-        padding: 24,
-      }}
-    >
-      <Result
-        status="error"
-        title="页面出错了"
-        subTitle={error?.message ?? '发生未知错误'}
-        extra={[
-          <Button
-            key="reload"
-            type="primary"
-            icon={<RefreshCw size={16} />}
-            onClick={onReload}
-          >
-            刷新页面
-          </Button>,
-          <Button key="home" icon={<Home size={16} />} onClick={onHome}>
-            返回首页
-          </Button>,
-        ]}
-      />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-6">
+      <div className="pp-raised mb-4 flex size-10 items-center justify-center rounded-md text-danger">
+        <TriangleAlert className="size-5" />
+      </div>
+      <h1 className="m-0 text-heading font-semibold text-fg-strong">页面出错了</h1>
+      <p className="m-0 mt-1 max-w-[56ch] text-center text-body text-fg-muted">{error?.message ?? '发生未知错误'}</p>
+      <div className="mt-5 flex gap-2">
+        <Button variant="primary" icon={<RefreshCw />} onClick={onReload}>
+          刷新页面
+        </Button>
+        <Button icon={<Home />} onClick={onHome}>
+          返回首页
+        </Button>
+      </div>
       {error?.stack && (
-        <div style={{ width: '100%', maxWidth: 800 }}>
-          <Collapse
-            items={[
-              {
-                key: 'stack',
-                label: '错误堆栈',
-                children: (
-                  <pre
-                    style={{
-                      margin: 0,
-                      overflow: 'auto',
-                      fontSize: 12,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      color: theme.colorTextSecondary,
-                    }}
-                  >
-                    {error.stack}
-                  </pre>
-                ),
-              },
-            ]}
-          />
-        </div>
+        <details className="mt-8 w-full max-w-[800px] rounded-md bg-surface ring-1 ring-line">
+          <summary className="cursor-pointer px-4 py-2.5 text-body text-fg-muted select-none">错误堆栈</summary>
+          <pre className="m-0 max-h-[320px] overflow-auto border-t border-hairline px-4 py-3 font-mono text-caption break-words whitespace-pre-wrap text-fg-muted">
+            {error.stack}
+          </pre>
+        </details>
       )}
     </div>
   );
@@ -100,7 +64,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   private handleGoHome = (): void => {
-    window.location.href = '/';
+    // HashRouter: change the route, then reload to reset the broken tree.
+    window.location.hash = '#/';
+    window.location.reload();
   };
 
   render(): ReactNode {

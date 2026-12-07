@@ -2,9 +2,9 @@
 // Import UI building blocks from here, not from @base-ui directly.
 export { cn } from './cn';
 export { Button, buttonVariants, type ButtonProps } from './Button';
-export { Input, SearchInput, PasswordInput, Textarea, Field } from './Input';
+export { Input, SearchInput, PasswordInput, Textarea, Field, TagInput } from './Input';
 export { Select, type SelectOption } from './Select';
-export { Checkbox, Switch, Segmented, Tabs } from './Controls';
+export { Checkbox, Switch, Segmented, Tabs, RadioCards } from './Controls';
 export { Dialog, ConfirmHost, confirm } from './Dialog';
 export { Menu, Tooltip, TooltipProvider, Popover, type MenuItemSpec } from './Overlay';
 export { toast, ToastHost } from './Toast';

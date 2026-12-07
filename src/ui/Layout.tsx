@@ -14,14 +14,17 @@ export interface PanelProps {
   extra?: React.ReactNode;
   /** Remove the inner padding (tables, lists that run edge to edge). */
   flush?: boolean;
+  /** Actions row at the bottom of the inner surface (e.g. Save). */
+  footer?: React.ReactNode;
+  id?: string;
   className?: string;
   bodyClassName?: string;
   children?: React.ReactNode;
 }
 
-export function Panel({ title, icon, extra, flush, className, bodyClassName, children }: PanelProps): React.ReactElement {
+export function Panel({ title, icon, extra, flush, footer, id, className, bodyClassName, children }: PanelProps): React.ReactElement {
   return (
-    <section className={cn('flex min-w-0 flex-col rounded-lg bg-elevated p-1 shadow-xs ring-1 ring-line', className)}>
+    <section id={id} className={cn('flex min-w-0 flex-col rounded-lg bg-elevated p-1 shadow-xs ring-1 ring-line', className)}>
       {(title || extra) && (
         <header className="flex min-h-9 items-center gap-2 px-3 py-1.5">
           {icon && <span className="flex text-fg-subtle [&_svg]:size-4">{icon}</span>}
@@ -29,15 +32,22 @@ export function Panel({ title, icon, extra, flush, className, bodyClassName, chi
           {extra && <div className="ml-auto flex items-center gap-2">{extra}</div>}
         </header>
       )}
-      <div
-        className={cn(
-          'min-h-0 flex-1 rounded-md bg-surface ring-1 ring-hairline',
-          !flush && 'p-4',
-          bodyClassName,
-        )}
-      >
-        {children}
-      </div>
+      {footer ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-surface ring-1 ring-hairline">
+          <div className={cn('min-h-0 flex-1', !flush && 'p-4', bodyClassName)}>{children}</div>
+          <div className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">{footer}</div>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'min-h-0 flex-1 rounded-md bg-surface ring-1 ring-hairline',
+            !flush && 'p-4',
+            bodyClassName,
+          )}
+        >
+          {children}
+        </div>
+      )}
     </section>
   );
 }

@@ -172,3 +172,85 @@ export function Field({ label, hint, error, required, extra, className, children
     </div>
   );
 }
+
+// ─── Tag input ─────────────────────────────────────────────────────────
+
+export interface TagInputProps {
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder?: string;
+  id?: string;
+  /** Characters that commit the current text as a tag (Enter always does). */
+  separators?: string[];
+  className?: string;
+}
+
+/** Free-form tags: type, press Enter or comma; Backspace on empty removes the last. */
+export function TagInput({
+  value,
+  onChange,
+  placeholder,
+  id,
+  separators = [',', '，'],
+  className,
+}: TagInputProps): React.ReactElement {
+  const [draft, setDraft] = useState('');
+
+  const commit = (text: string): void => {
+    const parts = text
+      .split(new RegExp(`[${separators.join('')}]`))
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const next = [...value];
+    for (const p of parts) if (!next.includes(p)) next.push(p);
+    if (next.length !== value.length) onChange(next);
+    setDraft('');
+  };
+
+  return (
+    <div
+      className={cn(
+        'pp-field flex min-h-8 flex-wrap items-center gap-1 rounded-sm px-1.5 py-1 text-body text-fg-strong',
+        className,
+      )}
+      onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}
+    >
+      {value.map((tag) => (
+        <span key={tag} className="flex h-[22px] items-center gap-0.5 rounded-xs bg-recessed pr-0.5 pl-1.5 text-caption text-fg ring-1 ring-line">
+          {tag}
+          <button
+            type="button"
+            aria-label={`移除 ${tag}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange(value.filter((t) => t !== tag));
+            }}
+            className="flex size-4 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent p-0 text-fg-subtle hover:bg-fill hover:text-fg-strong"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <input
+        id={id}
+        value={draft}
+        placeholder={value.length === 0 ? placeholder : undefined}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (separators.some((s) => v.includes(s))) commit(v);
+          else setDraft(v);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            commit(draft);
+          } else if (e.key === 'Backspace' && !draft && value.length > 0) {
+            onChange(value.slice(0, -1));
+          }
+        }}
+        onBlur={() => draft && commit(draft)}
+        className="h-[22px] min-w-[120px] flex-1 bg-transparent px-1 outline-none placeholder:text-fg-subtle"
+      />
+    </div>
+  );
+}
