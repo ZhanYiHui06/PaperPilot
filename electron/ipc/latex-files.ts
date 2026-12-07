@@ -1,7 +1,9 @@
 import { ipcMain, app, type IpcMainInvokeEvent } from 'electron';
-import { join, dirname, basename, extname, relative, resolve, sep } from 'path';
+import { join, dirname, basename, extname, relative } from 'path';
 import {
+  createWriteStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   rmSync,
   writeFileSync,
@@ -9,10 +11,12 @@ import {
   readdirSync,
   renameSync,
 } from 'fs';
-import { spawn, execFile } from 'child_process';
+import { pipeline } from 'stream/promises';
+import * as yauzl from 'yauzl';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LatexFileNode, LatexEngineType, LatexVersionFileInput } from '../../shared/types';
 import { createLatexVersion, listLatexVersionFiles } from '../../database/db';
+import { assertSafeId, resolveInside } from './safePath';
 
 // --- Config ---------------------------------------------------------------
 
@@ -63,6 +67,7 @@ function getStoragePath(): string {
 
 // Exported so latex.ts can resolve project directories for compileProject.
 export function getProjectDir(projectId: string): string {
+  assertSafeId(projectId);
   const dir = join(getStoragePath(), projectId);
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
@@ -104,6 +109,15 @@ function loadProjectConfig(projectId: string): ProjectConfig {
 
 function saveProjectConfig(projectId: string, config: ProjectConfig): void {
   writeFileSync(getProjectConfigPath(projectId), JSON.stringify(config, null, 2), 'utf-8');
+}
+
+function lexists(p: string): boolean {
+  try {
+    lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // --- File tree ------------------------------------------------------------
@@ -192,12 +206,29 @@ function flattenFileTree(nodes: LatexFileNode[]): string[] {
   return paths;
 }
 
-// Resolve a snapshot path inside the project directory; rejects paths that
-// would escape it (e.g. "../" entries).
-function resolveInsideProject(projectDir: string, relativePath: string): string | null {
-  const fullPath = resolve(projectDir, relativePath);
-  if (fullPath !== projectDir && !fullPath.startsWith(projectDir + sep)) return null;
-  return fullPath;
+/**
+ * Resolve a renderer-supplied path inside the project directory, or throw.
+ * Every handler that takes a file path from the renderer goes through this.
+ */
+export function resolveProjectPath(
+  projectDir: string,
+  relativePath: unknown,
+  options: { noFollow?: boolean } = {},
+): string {
+  return resolveInside(projectDir, relativePath, { outsideMessage: '路径超出项目目录', ...options });
+}
+
+// Snapshot variant: entries that would escape the project are skipped, not fatal.
+function resolveInsideProject(
+  projectDir: string,
+  relativePath: string,
+  options: { noFollow?: boolean } = {},
+): string | null {
+  try {
+    return resolveProjectPath(projectDir, relativePath, options);
+  } catch {
+    return null;
+  }
 }
 
 // The PDF produced by compiling the main file. It is a build artifact, not a
@@ -220,7 +251,9 @@ export function snapshotProjectFiles(projectId: string): LatexVersionFileInput[]
   );
   const snapshot: LatexVersionFileInput[] = [];
   for (const relativePath of paths) {
-    const fullPath = join(projectDir, relativePath);
+    // Symlinks that lead out of the project are skipped, not read.
+    const fullPath = resolveInsideProject(projectDir, relativePath);
+    if (!fullPath) continue;
     try {
       if (isTextSnapshotFile(relativePath)) {
         snapshot.push({
@@ -277,7 +310,7 @@ export function restoreVersionFiles(
   let removed = 0;
   for (const relativePath of flattenFileTree(buildFileTree(projectDir, projectDir, null))) {
     if (snapshotPaths.has(relativePath) || compiledOutputs.has(relativePath)) continue;
-    const fullPath = resolveInsideProject(projectDir, relativePath);
+    const fullPath = resolveInsideProject(projectDir, relativePath, { noFollow: true });
     if (!fullPath) continue;
     try {
       rmSync(fullPath, { force: true });
@@ -315,36 +348,89 @@ export function restoreVersionFiles(
 
 // --- Zip extraction -------------------------------------------------------
 
-function extractZip(zipPath: string, destDir: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (process.platform === 'win32') {
-      const ps = spawn('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force`,
-      ]);
-      let stderr = '';
-      ps.stderr.on('data', (d) => (stderr += d.toString()));
-      ps.on('error', reject);
-      ps.on('close', (code) => {
-        if (code === 0) resolve();
-        else reject(new Error(`PowerShell Expand-Archive failed (exit ${code}): ${stderr}`));
-      });
-    } else {
-      // macOS/Linux: try unzip first, fall back to tar
-      execFile('unzip', ['-o', zipPath, '-d', destDir], (err) => {
-        if (err) {
-          execFile('tar', ['-xf', zipPath, '-C', destDir], (err2) => {
-            if (err2) reject(new Error(`Extraction failed: ${err2.message}`));
-            else resolve();
-          });
-        } else {
-          resolve();
-        }
-      });
-    }
+// Extraction runs in-process (no unzip / tar / PowerShell), so every entry is
+// checked before anything is written: names must resolve inside the project,
+// symlink entries are dropped, and size limits guard against zip bombs.
+
+export const MAX_ZIP_ENTRIES = 50_000;
+export const MAX_ZIP_TOTAL_BYTES = 4 * 1024 ** 3; // 4 GiB uncompressed
+
+const S_IFMT = 0o170000;
+const S_IFLNK = 0o120000;
+
+// Unix zip tools store the file mode in the high 16 bits of the external attributes.
+function isSymlinkEntry(entry: yauzl.Entry): boolean {
+  return ((entry.externalFileAttributes >>> 16) & S_IFMT) === S_IFLNK;
+}
+
+function readAllEntries(zip: yauzl.ZipFile): Promise<yauzl.Entry[]> {
+  return new Promise((resolvePromise, reject) => {
+    const entries: yauzl.Entry[] = [];
+    zip.on('entry', (entry: yauzl.Entry) => {
+      entries.push(entry);
+      if (entries.length > MAX_ZIP_ENTRIES) {
+        reject(new Error(`压缩包文件数超过上限 (${MAX_ZIP_ENTRIES})`));
+        return;
+      }
+      zip.readEntry();
+    });
+    zip.on('end', () => resolvePromise(entries));
+    zip.on('error', (err: Error) => reject(new Error(`压缩包无效或包含非法路径: ${err.message}`)));
+    zip.readEntry();
   });
+}
+
+/**
+ * Extract `zipPath` into `destDir`, overwriting existing files. The whole
+ * archive is validated first, so a bad entry aborts the import before any
+ * file is written. Returns the names of skipped symlink entries.
+ */
+export async function extractZip(zipPath: string, destDir: string): Promise<{ written: number; skippedLinks: string[] }> {
+  if (typeof zipPath !== 'string' || zipPath === '') throw new Error('压缩包路径为空');
+  let zip: yauzl.ZipFile;
+  try {
+    zip = await yauzl.openPromise(zipPath, { lazyEntries: true, autoClose: false });
+  } catch (err) {
+    throw new Error(`无法打开压缩包: ${(err as Error).message}`);
+  }
+
+  try {
+    const entries = await readAllEntries(zip);
+
+    const plan: Array<{ entry: yauzl.Entry; target: string; isDir: boolean }> = [];
+    const skippedLinks: string[] = [];
+    let totalBytes = 0;
+    for (const entry of entries) {
+      if (isSymlinkEntry(entry)) {
+        skippedLinks.push(entry.fileName);
+        continue;
+      }
+      const isDir = entry.fileName.endsWith('/');
+      const target = resolveInside(destDir, isDir ? entry.fileName.replace(/\/+$/, '') : entry.fileName, {
+        outsideMessage: '压缩包包含超出项目目录的路径',
+      });
+      if (!isDir && entry.isEncrypted()) throw new Error(`不支持加密的压缩包: ${entry.fileName}`);
+      totalBytes += entry.uncompressedSize;
+      if (totalBytes > MAX_ZIP_TOTAL_BYTES) throw new Error('压缩包解压后体积超过上限 (4 GiB)');
+      plan.push({ entry, target, isDir });
+    }
+
+    let written = 0;
+    for (const { entry, target, isDir } of plan) {
+      if (isDir) {
+        mkdirSync(target, { recursive: true });
+        continue;
+      }
+      mkdirSync(dirname(target), { recursive: true });
+      // yauzl checks the actual inflated size against the header while streaming.
+      const stream = await zip.openReadStreamPromise(entry);
+      await pipeline(stream, createWriteStream(target));
+      written++;
+    }
+    return { written, skippedLinks };
+  } finally {
+    zip.close();
+  }
 }
 
 // --- Main file auto-detection --------------------------------------------
@@ -437,7 +523,7 @@ export function registerLatexFileIpc(): void {
   ipcMain.handle(
     IPC_CHANNELS.LATEX_IMPORT_ZIP,
     async (_e: IpcMainInvokeEvent, projectId: string, zipPath: string): Promise<{ files: LatexFileNode[]; mainFile: string | null }> => {
-      if (!existsSync(zipPath)) {
+      if (typeof zipPath !== 'string' || !existsSync(zipPath)) {
         throw new Error(`压缩包文件不存在: ${zipPath}`);
       }
       const projectDir = getProjectDir(projectId);
@@ -474,7 +560,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_READ_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<string> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (!existsSync(fullPath)) {
         throw new Error(`文件不存在: ${filePath}`);
       }
@@ -487,7 +573,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_READ_BINARY_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<string> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (!existsSync(fullPath)) {
         throw new Error(`文件不存在: ${filePath}`);
       }
@@ -501,7 +587,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_WRITE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string, content: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       const dir = dirname(fullPath);
       if (!existsSync(dir)) {
         mkdirSync(dir, { recursive: true });
@@ -515,8 +601,9 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_DELETE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
-      if (!existsSync(fullPath)) return;
+      // rmSync removes a symlink itself, never its target.
+      const fullPath = resolveProjectPath(projectDir, filePath, { noFollow: true });
+      if (!lexists(fullPath)) return;
       rmSync(fullPath, { recursive: true, force: true });
 
       // Clear main file if it was deleted
@@ -533,7 +620,7 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_CREATE_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string, isDirectory: boolean): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullPath = join(projectDir, filePath);
+      const fullPath = resolveProjectPath(projectDir, filePath);
       if (existsSync(fullPath)) {
         throw new Error(`文件已存在: ${filePath}`);
       }
@@ -554,9 +641,10 @@ export function registerLatexFileIpc(): void {
     IPC_CHANNELS.LATEX_RENAME_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, oldPath: string, newPath: string): Promise<void> => {
       const projectDir = getProjectDir(projectId);
-      const fullOld = join(projectDir, oldPath);
-      const fullNew = join(projectDir, newPath);
-      if (!existsSync(fullOld)) {
+      // renameSync moves a symlink itself, never its target.
+      const fullOld = resolveProjectPath(projectDir, oldPath, { noFollow: true });
+      const fullNew = resolveProjectPath(projectDir, newPath, { noFollow: true });
+      if (!lexists(fullOld)) {
         throw new Error(`源文件不存在: ${oldPath}`);
       }
       const dir = dirname(fullNew);
@@ -586,6 +674,7 @@ export function registerLatexFileIpc(): void {
   ipcMain.handle(
     IPC_CHANNELS.LATEX_SET_MAIN_FILE,
     async (_e: IpcMainInvokeEvent, projectId: string, filePath: string): Promise<void> => {
+      resolveProjectPath(getProjectDir(projectId), filePath);
       const config = loadProjectConfig(projectId);
       config.mainFile = filePath;
       saveProjectConfig(projectId, config);
