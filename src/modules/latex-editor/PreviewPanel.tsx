@@ -1,23 +1,11 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  FileText,
-  Lightbulb,
-  RefreshCw,
-  Terminal,
-} from "lucide-react";
-import { Button, EmptyState, Markdown, Spinner, cn } from "@renderer/ui";
-import { TRANSITIONS } from "@renderer/lib/motion";
-import type {
-  LatexEngineProgress,
-  LatexEngineStatus,
-  LatexEngineType,
-} from "@shared/types";
+import { memo, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AlertTriangle, CheckCircle2, Download, FileText, Lightbulb, RefreshCw, Terminal } from 'lucide-react';
+import { Button, EmptyState, Markdown, Spinner, cn } from '@renderer/ui';
+import { TRANSITIONS } from '@renderer/lib/motion';
+import type { LatexEngineProgress, LatexEngineStatus, LatexEngineType } from '@shared/types';
 
-export type CompilePhase = "idle" | "compiling" | "success" | "error";
+export type CompilePhase = 'idle' | 'compiling' | 'success' | 'error';
 
 export interface PreviewPanelProps {
   engineStatus: LatexEngineStatus | null;
@@ -38,32 +26,19 @@ export interface PreviewPanelProps {
 /** Keep the tail of long logs: LaTeX reports the fatal error last. */
 const LOG_TAIL = 400;
 
-function LogPane({
-  log,
-  follow,
-}: {
-  log: string;
-  follow?: boolean;
-}): React.ReactElement {
+function LogPane({ log, follow }: { log: string; follow?: boolean }): React.ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const lines = log ? log.split("\n") : [];
+  const lines = log ? log.split('\n') : [];
   const hidden = Math.max(0, lines.length - LOG_TAIL);
-  const text = hidden ? lines.slice(hidden).join("\n") : log;
+  const text = hidden ? lines.slice(hidden).join('\n') : log;
 
   useEffect(() => {
     if (follow && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [text, follow]);
 
   return (
-    <div
-      ref={ref}
-      className="min-h-0 flex-1 overflow-auto bg-recessed font-mono text-caption leading-5 text-fg"
-    >
-      {hidden > 0 && (
-        <div className="border-b border-hairline px-4 py-1.5 text-fg-subtle">
-          … 省略前 {hidden} 行
-        </div>
-      )}
+    <div ref={ref} className="min-h-0 flex-1 overflow-auto bg-recessed font-mono text-caption leading-5 text-fg">
+      {hidden > 0 && <div className="border-b border-hairline px-4 py-1.5 text-fg-subtle">… 省略前 {hidden} 行</div>}
       {log ? (
         <pre className="px-4 py-3 break-words whitespace-pre-wrap">{text}</pre>
       ) : (
@@ -81,17 +56,17 @@ function StatusBar({
 }: {
   icon: React.ReactNode;
   label: React.ReactNode;
-  tone?: "success" | "danger" | "muted";
+  tone?: 'success' | 'danger' | 'muted';
   children?: React.ReactNode;
 }): React.ReactElement {
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-b border-hairline bg-canvas pr-1.5 pl-3 [&>svg]:size-3.5">
       <span
         className={cn(
-          "flex [&_svg]:size-3.5",
-          tone === "success" && "text-success",
-          tone === "danger" && "text-danger",
-          (!tone || tone === "muted") && "text-fg-subtle",
+          'flex [&_svg]:size-3.5',
+          tone === 'success' && 'text-success',
+          tone === 'danger' && 'text-danger',
+          (!tone || tone === 'muted') && 'text-fg-subtle',
         )}
       >
         {icon}
@@ -102,22 +77,10 @@ function StatusBar({
   );
 }
 
-function LogToggle({
-  open,
-  onToggle,
-}: {
-  open: boolean;
-  onToggle: () => void;
-}): React.ReactElement {
+function LogToggle({ open, onToggle }: { open: boolean; onToggle: () => void }): React.ReactElement {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={<Terminal />}
-      aria-pressed={open}
-      onClick={onToggle}
-    >
-      {open ? "隐藏日志" : "日志"}
+    <Button variant="ghost" size="sm" icon={<Terminal />} aria-pressed={open} onClick={onToggle}>
+      {open ? '隐藏日志' : '日志'}
     </Button>
   );
 }
@@ -142,23 +105,15 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
   const toggleLog = () => setShowLog((v) => !v);
 
   // Only Tectonic is managed by the app; system engines need no install step.
-  if (
-    engineType === "tectonic" &&
-    (engineStatus?.installed !== true || engineInstalling)
-  ) {
+  if (engineType === 'tectonic' && (engineStatus?.installed !== true || engineInstalling)) {
     const last = engineProgress[engineProgress.length - 1];
-    const percent =
-      last?.stage === "download" && typeof last.percent === "number"
-        ? last.percent
-        : null;
+    const percent = last?.stage === 'download' && typeof last.percent === 'number' ? last.percent : null;
     return (
       <div className="flex h-full flex-col items-center justify-center p-6">
         {engineInstalling ? (
           <div className="flex w-full max-w-[280px] flex-col items-center gap-3 text-center">
             <Spinner className="size-5" />
-            <p className="text-body text-fg">
-              {last?.message ?? "正在准备 LaTeX 引擎…"}
-            </p>
+            <p className="text-body text-fg">{last?.message ?? '正在准备 LaTeX 引擎…'}</p>
             {percent !== null && (
               <div className="h-1 w-full overflow-hidden rounded-full bg-recessed">
                 <div
@@ -179,11 +134,7 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
             title="尚未安装 LaTeX 引擎"
             description="编译需要 Tectonic 引擎（约 30 MB），首次编译时按需下载宏包。也可以在设置里改用系统已安装的 TeX。"
             action={
-              <Button
-                variant="primary"
-                icon={<Download />}
-                onClick={onInstallEngine}
-              >
+              <Button variant="primary" icon={<Download />} onClick={onInstallEngine}>
                 安装 Tectonic
               </Button>
             }
@@ -193,30 +144,23 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
     );
   }
 
-  if (compilePhase === "compiling") {
+  if (compilePhase === 'compiling') {
     return (
       <div className="flex h-full flex-col">
         <StatusBar icon={<Spinner />} label="正在编译…">
-          <span className="text-caption text-fg-subtle">
-            首次编译会下载宏包
-          </span>
+          <span className="text-caption text-fg-subtle">首次编译会下载宏包</span>
         </StatusBar>
         <LogPane log={compileLog} follow />
       </div>
     );
   }
 
-  if (compilePhase === "error") {
+  if (compilePhase === 'error') {
     return (
       <div className="flex h-full flex-col">
         <StatusBar icon={<AlertTriangle />} tone="danger" label="编译失败">
           <LogToggle open={showLog} onToggle={toggleLog} />
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<RefreshCw />}
-            onClick={onRetryCompile}
-          >
+          <Button variant="ghost" size="sm" icon={<RefreshCw />} onClick={onRetryCompile}>
             重试
           </Button>
         </StatusBar>
@@ -244,26 +188,20 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
                     <Spinner /> 正在分析失败原因…
                   </span>
                 ) : (
-                  <Markdown className="min-w-0 flex-1">
-                    {errorAnalysis ?? ""}
-                  </Markdown>
+                  <Markdown className="min-w-0 flex-1">{errorAnalysis ?? ''}</Markdown>
                 )}
               </div>
             )}
-            {compileErrors.length === 0 &&
-              !analyzingError &&
-              !errorAnalysis && (
-                <p className="text-body text-fg-muted">
-                  没有解析到具体错误，查看日志了解详情。
-                </p>
-              )}
+            {compileErrors.length === 0 && !analyzingError && !errorAnalysis && (
+              <p className="text-body text-fg-muted">没有解析到具体错误，查看日志了解详情。</p>
+            )}
           </div>
         )}
       </div>
     );
   }
 
-  if (compilePhase === "success" && pdfBase64) {
+  if (compilePhase === 'success' && pdfBase64) {
     return (
       <div className="flex h-full flex-col">
         <StatusBar icon={<CheckCircle2 />} tone="success" label="编译成功">
@@ -295,11 +233,7 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
 
   return (
     <div className="flex h-full items-center justify-center p-6">
-      <EmptyState
-        icon={<FileText />}
-        title="尚未编译"
-        description="点击工具栏的「编译」生成 PDF 预览。"
-      />
+      <EmptyState icon={<FileText />} title="尚未编译" description="点击工具栏的「编译」生成 PDF 预览。" />
     </div>
   );
 }

@@ -1,45 +1,48 @@
-import { ipcMain, BrowserWindow } from 'electron';
+import { BrowserWindow, ipcMain, nativeTheme } from 'electron';
+import type { BrowserWindowConstructorOptions } from 'electron';
 import { IPC_CHANNELS } from '../../shared/types';
 
-// Window control IPC handlers.
-// Uses ipcMain.on (fire-and-forget) for minimize/maximize/close,
-// and ipcMain.handle for querying maximized state.
-// Also broadcasts maximize/unmaximize events so the renderer can
-// toggle its icon without polling.
-const MAXIMIZE_EVENT = 'window:maximized';
-const UNMAXIMIZE_EVENT = 'window:unmaximized';
+// Native window chrome. The app draws its own 44px title bar, but window
+// controls stay native on every platform:
+//   macOS          — traffic lights, inset into the title bar.
+//   Windows/Linux  — the OS draws min/max/close over the title bar
+//                    (Window Controls Overlay) in colours we pass in.
+// Overlay colours mirror `canvas` / `textMuted` in src/theme/tokens.ts.
+
+export const TITLE_BAR_HEIGHT = 44;
+
+type Mode = 'light' | 'dark';
+
+const OVERLAY: Record<Mode, { color: string; symbolColor: string }> = {
+  light: { color: '#f6f5f2', symbolColor: '#6f6a64' },
+  dark: { color: '#121110', symbolColor: '#9d978f' },
+};
+
+export function titleBarOptions(): BrowserWindowConstructorOptions {
+  if (process.platform === 'darwin') {
+    return {
+      titleBarStyle: 'hiddenInset',
+      trafficLightPosition: { x: 16, y: 15 },
+    };
+  }
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { ...OVERLAY.light, height: TITLE_BAR_HEIGHT - 1 },
+  };
+}
 
 export function registerWindowIpc(): void {
-  ipcMain.on(IPC_CHANNELS.WINDOW_MINIMIZE, (e) => {
-    BrowserWindow.fromWebContents(e.sender)?.minimize();
-  });
-
-  ipcMain.on(IPC_CHANNELS.WINDOW_MAXIMIZE, (e) => {
+  // The renderer reports its theme so native chrome (overlay buttons, menus,
+  // scrollbars) matches it.
+  ipcMain.on(IPC_CHANNELS.WINDOW_SET_THEME, (e, mode: unknown) => {
+    if (mode !== 'light' && mode !== 'dark') return;
+    nativeTheme.themeSource = mode;
     const win = BrowserWindow.fromWebContents(e.sender);
-    if (!win) return;
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
-  });
-
-  ipcMain.on(IPC_CHANNELS.WINDOW_CLOSE, (e) => {
-    BrowserWindow.fromWebContents(e.sender)?.close();
-  });
-
-  ipcMain.handle(IPC_CHANNELS.WINDOW_IS_MAXIMIZED, (e): boolean => {
-    return BrowserWindow.fromWebContents(e.sender)?.isMaximized() ?? false;
+    if (win && process.platform !== 'darwin') {
+      win.setTitleBarOverlay({
+        ...OVERLAY[mode],
+        height: TITLE_BAR_HEIGHT - 1,
+      });
+    }
   });
 }
-
-// Attach maximize/unmaximize event listeners to a window so the renderer
-// receives state changes without polling. Call this right after creating
-// the BrowserWindow.
-export function attachWindowEvents(win: BrowserWindow): void {
-  win.on('maximize', () => {
-    win.webContents.send(MAXIMIZE_EVENT);
-  });
-  win.on('unmaximize', () => {
-    win.webContents.send(UNMAXIMIZE_EVENT);
-  });
-}
-
-export { MAXIMIZE_EVENT, UNMAXIMIZE_EVENT };

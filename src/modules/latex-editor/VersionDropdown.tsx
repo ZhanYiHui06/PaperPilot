@@ -1,7 +1,7 @@
-import { memo, useMemo } from "react";
-import { format } from "date-fns";
-import type { LatexVersion } from "@shared/types";
-import { Select } from "@renderer/ui";
+import { memo, useMemo } from 'react';
+import { format } from 'date-fns';
+import type { LatexVersion } from '@shared/types';
+import { Select } from '@renderer/ui';
 
 interface VersionDropdownProps {
   versions: LatexVersion[];
@@ -12,15 +12,10 @@ interface VersionDropdownProps {
 
 function formatTimestamp(timestamp: string): string {
   const d = new Date(timestamp);
-  return Number.isNaN(d.getTime()) ? timestamp : format(d, "MM-dd HH:mm");
+  return Number.isNaN(d.getTime()) ? timestamp : format(d, 'MM-dd HH:mm');
 }
 
-function VersionDropdownComp({
-  versions,
-  selectedId,
-  loading,
-  onChange,
-}: VersionDropdownProps): React.ReactElement {
+function VersionDropdownComp({ versions, selectedId, loading, onChange }: VersionDropdownProps): React.ReactElement {
   const options = useMemo(
     () =>
       versions.map((v) => ({
@@ -28,9 +23,7 @@ function VersionDropdownComp({
         label: (
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">{v.version_label}</span>
-            <span className="pp-num shrink-0 text-caption text-fg-subtle">
-              {formatTimestamp(v.timestamp)}
-            </span>
+            <span className="pp-num shrink-0 text-caption text-fg-subtle">{formatTimestamp(v.timestamp)}</span>
           </span>
         ),
       })),
@@ -41,9 +34,7 @@ function VersionDropdownComp({
       aria-label="版本"
       size="sm"
       className="w-[240px]"
-      placeholder={
-        loading ? "加载中…" : versions.length ? "选择版本" : "还没有版本"
-      }
+      placeholder={loading ? '加载中…' : versions.length ? '选择版本' : '还没有版本'}
       disabled={versions.length === 0}
       value={selectedId}
       options={options}

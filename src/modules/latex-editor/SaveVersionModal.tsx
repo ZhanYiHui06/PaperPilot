@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Button, Dialog, Field, Input, toast } from "@renderer/ui";
-import { useLatexEditorStore } from "./store";
+import { useEffect, useState } from 'react';
+import { Button, Dialog, Field, Input, toast } from '@renderer/ui';
+import { useLatexEditorStore } from './store';
 
 interface SaveVersionModalProps {
   projectId: string;
@@ -8,18 +8,14 @@ interface SaveVersionModalProps {
   onClose: () => void;
 }
 
-export function SaveVersionModal({
-  projectId,
-  open,
-  onClose,
-}: SaveVersionModalProps): React.ReactElement {
-  const [label, setLabel] = useState("");
+export function SaveVersionModal({ projectId, open, onClose }: SaveVersionModalProps): React.ReactElement {
+  const [label, setLabel] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const saveVersion = useLatexEditorStore((s) => s.saveVersion);
   const editorContent = useLatexEditorStore((s) => s.editorContent);
 
   useEffect(() => {
-    if (open) setLabel("");
+    if (open) setLabel('');
   }, [open]);
 
   const submit = async (): Promise<void> => {
@@ -29,13 +25,13 @@ export function SaveVersionModal({
     try {
       await saveVersion(projectId, value, editorContent);
       toast.success({
-        title: "版本已记录",
-        description: "AI 摘要将在后台生成",
+        title: '版本已记录',
+        description: 'AI 摘要将在后台生成',
       });
       onClose();
     } catch (e: unknown) {
       toast.error({
-        title: "记录版本失败",
+        title: '记录版本失败',
         description: e instanceof Error ? e.message : String(e),
       });
     } finally {
@@ -56,22 +52,13 @@ export function SaveVersionModal({
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             取消
           </Button>
-          <Button
-            variant="primary"
-            loading={submitting}
-            disabled={!label.trim()}
-            onClick={() => void submit()}
-          >
+          <Button variant="primary" loading={submitting} disabled={!label.trim()} onClick={() => void submit()}>
             记录版本
           </Button>
         </>
       }
     >
-      <Field
-        label="版本名称"
-        required
-        hint="记录后会调用 AI 模型生成本次改动摘要。"
-      >
+      <Field label="版本名称" required hint="记录后会调用 AI 模型生成本次改动摘要。">
         {(id) => (
           <Input
             id={id}
@@ -81,7 +68,7 @@ export function SaveVersionModal({
             placeholder="如：初稿 / 投稿前修订 / camera-ready"
             onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void submit();
+              if (e.key === 'Enter') void submit();
             }}
           />
         )}

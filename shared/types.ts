@@ -337,8 +337,5 @@ export const IPC_CHANNELS = {
   LATEX_SNAPSHOT_PROJECT: 'latex:snapshotProject',
   LATEX_RESTORE_VERSION: 'latex:restoreVersion',
 
-  WINDOW_MINIMIZE: 'window:minimize',
-  WINDOW_MAXIMIZE: 'window:maximize',
-  WINDOW_CLOSE: 'window:close',
-  WINDOW_IS_MAXIMIZED: 'window:isMaximized',
+  WINDOW_SET_THEME: 'window:setTheme',
 } as const;

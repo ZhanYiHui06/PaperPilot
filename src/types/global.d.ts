@@ -160,11 +160,9 @@ interface PaperPilotAPI {
     getFilePath: (file: File) => string;
   };
   window: {
-    minimize: () => void;
-    maximize: () => void;
-    close: () => void;
-    isMaximized: () => Promise<boolean>;
-    onMaximizeChange: (cb: (maximized: boolean) => void) => () => void;
+    /** process.platform in Electron; 'web' in the browser preview. */
+    platform: string;
+    setTheme: (mode: 'light' | 'dark') => void;
   };
 }
 

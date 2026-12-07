@@ -1,28 +1,22 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
-import {
-  AlertTriangle,
-  FileDiff,
-  PanelLeftClose,
-  PanelLeftOpen,
-  RotateCcw,
-} from "lucide-react";
-import { Badge, Button, EmptyState, Tooltip, cn, toast } from "@renderer/ui";
-import { useParams } from "react-router-dom";
-import { useLatexEngineStore } from "@renderer/stores/latexEngineStore";
-import { FileViewer } from "./FileViewer";
-import type { FileViewerHandle, FileKind } from "./FileViewer";
-import { getFileKind } from "./FileViewer";
-import { VersionDropdown } from "./VersionDropdown";
-import { EditorToolbar } from "./EditorToolbar";
-import { PreviewPanel } from "./PreviewPanel";
-import type { CompilePhase } from "./PreviewPanel";
-import { SaveVersionModal } from "./SaveVersionModal";
-import { VersionDiffModal } from "./VersionDiffModal";
-import { FileTreePanel } from "./FileTreePanel";
-import { useLatexEditorStore } from "./store";
-import { TRANSITIONS } from "@renderer/lib/motion";
-import type { LatexFileNode, LatexEngineType } from "@shared/types";
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { AlertTriangle, FileDiff, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
+import { Badge, Button, EmptyState, Tooltip, cn, toast } from '@renderer/ui';
+import { useParams } from 'react-router-dom';
+import { useLatexEngineStore } from '@renderer/stores/latexEngineStore';
+import { FileViewer } from './FileViewer';
+import type { FileViewerHandle, FileKind } from './FileViewer';
+import { getFileKind } from './FileViewer';
+import { VersionDropdown } from './VersionDropdown';
+import { EditorToolbar } from './EditorToolbar';
+import { PreviewPanel } from './PreviewPanel';
+import type { CompilePhase } from './PreviewPanel';
+import { SaveVersionModal } from './SaveVersionModal';
+import { VersionDiffModal } from './VersionDiffModal';
+import { FileTreePanel } from './FileTreePanel';
+import { useLatexEditorStore } from './store';
+import { TRANSITIONS } from '@renderer/lib/motion';
+import type { LatexFileNode, LatexEngineType } from '@shared/types';
 
 function LatexEditorPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
@@ -42,13 +36,13 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const selectVersion = useLatexEditorStore((s) => s.selectVersion);
   const setEditorContent = useLatexEditorStore((s) => s.setEditorContent);
 
-  const projectId = id ?? "";
+  const projectId = id ?? '';
 
   // ---- File management state ----
   const [files, setFiles] = useState<LatexFileNode[]>([]);
   const [mainFile, setMainFile] = useState<string | null>(null);
   const [activeFile, setActiveFile] = useState<string | null>(null);
-  const [activeFileKind, setActiveFileKind] = useState<FileKind>("text");
+  const [activeFileKind, setActiveFileKind] = useState<FileKind>('text');
   const [binaryContent, setBinaryContent] = useState<string | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileDirty, setFileDirty] = useState(false);
@@ -64,7 +58,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
 
   // Selected engine type — loaded from config; 'tectonic' by default.
   // System engines (pdflatex/xelatex/lualatex) don't require Tectonic to be installed.
-  const [engineType, setEngineType] = useState<LatexEngineType>("tectonic");
+  const [engineType, setEngineType] = useState<LatexEngineType>('tectonic');
   useEffect(() => {
     void window.api.latex
       .getEngineConfig()
@@ -75,16 +69,16 @@ function LatexEditorPageComp(): React.ReactElement | null {
   }, []);
 
   // ---- Compile state (local — per-page, not persisted) ----
-  const [compilePhase, setCompilePhase] = useState<CompilePhase>("idle");
-  const [compileLog, setCompileLog] = useState("");
+  const [compilePhase, setCompilePhase] = useState<CompilePhase>('idle');
+  const [compileLog, setCompileLog] = useState('');
   const [compileErrors, setCompileErrors] = useState<string[]>([]);
   const [pdfBase64, setPdfBase64] = useState<string | null>(null);
-  const [errorAnalysis, setErrorAnalysis] = useState("");
+  const [errorAnalysis, setErrorAnalysis] = useState('');
   const [analyzingError, setAnalyzingError] = useState(false);
 
   // Subscribe to compile log stream while compiling.
   useEffect(() => {
-    if (compilePhase !== "compiling") return;
+    if (compilePhase !== 'compiling') return;
     const unsubscribe = window.api.latex.onCompileLog((entry) => {
       setCompileLog((prev) => prev + entry.text);
     });
@@ -105,25 +99,22 @@ function LatexEditorPageComp(): React.ReactElement | null {
       setFileLoading(true);
       setBinaryContent(null);
       // Clear text content immediately for non-text files to avoid stale display
-      if (kind !== "text") {
-        setEditorContent("");
+      if (kind !== 'text') {
+        setEditorContent('');
       }
       try {
-        if (kind === "text") {
+        if (kind === 'text') {
           const content = await window.api.latex.readFile(projectId, filePath);
           setEditorContent(content);
         } else {
           // PDF, image, or other binary file
-          const base64 = await window.api.latex.readBinaryFile(
-            projectId,
-            filePath,
-          );
+          const base64 = await window.api.latex.readBinaryFile(projectId, filePath);
           setBinaryContent(base64);
         }
         setFileDirty(false);
       } catch (e) {
         toast.error({
-          title: "打开文件失败",
+          title: '打开文件失败',
           description: (e as Error).message,
         });
       } finally {
@@ -165,17 +156,13 @@ function LatexEditorPageComp(): React.ReactElement | null {
     async (filePath: string) => {
       if (!projectId) return;
       // Auto-save previous file if dirty (only for text files)
-      if (fileDirty && activeFile && activeFileKind === "text") {
+      if (fileDirty && activeFile && activeFileKind === 'text') {
         try {
-          await window.api.latex.writeFile(
-            projectId,
-            activeFile,
-            editorContent,
-          );
+          await window.api.latex.writeFile(projectId, activeFile, editorContent);
           setFileDirty(false);
         } catch (e) {
           toast.error({
-            title: "自动保存失败",
+            title: '自动保存失败',
             description: (e as Error).message,
           });
         }
@@ -183,14 +170,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       setActiveFile(filePath);
       await loadFileContent(filePath);
     },
-    [
-      projectId,
-      fileDirty,
-      activeFile,
-      activeFileKind,
-      editorContent,
-      loadFileContent,
-    ],
+    [projectId, fileDirty, activeFile, activeFileKind, editorContent, loadFileContent],
   );
 
   const handleImportZip = useCallback(
@@ -207,13 +187,11 @@ function LatexEditorPageComp(): React.ReactElement | null {
           await loadFileContent(result.mainFile);
         }
         toast.success({
-          title: "模板导入成功",
-          description: result.mainFile
-            ? `主文件: ${result.mainFile}`
-            : "未找到 .tex 文件",
+          title: '模板导入成功',
+          description: result.mainFile ? `主文件: ${result.mainFile}` : '未找到 .tex 文件',
         });
       } catch (e) {
-        toast.error({ title: "导入失败", description: (e as Error).message });
+        toast.error({ title: '导入失败', description: (e as Error).message });
       } finally {
         setImporting(false);
       }
@@ -224,21 +202,21 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const handleSaveFile = useCallback(async () => {
     if (!projectId || !activeFile) {
       toast.info({
-        title: "没有可保存的文件",
-        description: "请先选择或导入一个文件",
+        title: '没有可保存的文件',
+        description: '请先选择或导入一个文件',
       });
       return;
     }
-    if (activeFileKind !== "text") {
-      toast.info({ title: "无法保存", description: "仅支持编辑文本文件" });
+    if (activeFileKind !== 'text') {
+      toast.info({ title: '无法保存', description: '仅支持编辑文本文件' });
       return;
     }
     try {
       await window.api.latex.writeFile(projectId, activeFile, editorContent);
       setFileDirty(false);
-      toast.success({ title: "已保存", description: activeFile });
+      toast.success({ title: '已保存', description: activeFile });
     } catch (e) {
-      toast.error({ title: "保存失败", description: (e as Error).message });
+      toast.error({ title: '保存失败', description: (e as Error).message });
     }
   }, [projectId, activeFile, activeFileKind, editorContent]);
 
@@ -251,22 +229,22 @@ function LatexEditorPageComp(): React.ReactElement | null {
   // Ctrl+S / Cmd+S to save file
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         void handleSaveFile();
       }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
   }, [handleSaveFile]);
 
   // Ask LLM to analyze a failed compile log and surface the likely root cause.
   const analyzeCompileError = useCallback(async (log: string) => {
     if (!log.trim()) return;
     setAnalyzingError(true);
-    setErrorAnalysis("");
+    setErrorAnalysis('');
     try {
-      const analysis = await window.api.llm.summarize("latex_error", log);
+      const analysis = await window.api.llm.summarize('latex_error', log);
       if (analysis.trim()) {
         setErrorAnalysis(analysis.trim());
       }
@@ -281,13 +259,13 @@ function LatexEditorPageComp(): React.ReactElement | null {
     if (!projectId) return;
 
     // Auto-save before compile if there's an active text file
-    if (fileDirty && activeFile && activeFileKind === "text") {
+    if (fileDirty && activeFile && activeFileKind === 'text') {
       try {
         await window.api.latex.writeFile(projectId, activeFile, editorContent);
         setFileDirty(false);
       } catch (e) {
         toast.error({
-          title: "编译前自动保存失败",
+          title: '编译前自动保存失败',
           description: (e as Error).message,
         });
         return;
@@ -295,11 +273,11 @@ function LatexEditorPageComp(): React.ReactElement | null {
     }
 
     // Reset compile state for a fresh run.
-    setCompilePhase("compiling");
-    setCompileLog("");
+    setCompilePhase('compiling');
+    setCompileLog('');
     setCompileErrors([]);
     setPdfBase64(null);
-    setErrorAnalysis("");
+    setErrorAnalysis('');
     setAnalyzingError(false);
     try {
       // Prefer project-based compilation when files exist on disk
@@ -310,10 +288,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
       } else {
         if (!editorContent.trim()) {
           toast.warning({
-            title: "编辑器内容为空",
-            description: "请先导入 LaTeX 模板或输入内容",
+            title: '编辑器内容为空',
+            description: '请先导入 LaTeX 模板或输入内容',
           });
-          setCompilePhase("idle");
+          setCompilePhase('idle');
           return;
         }
         result = await window.api.latex.compile(editorContent);
@@ -323,15 +301,15 @@ function LatexEditorPageComp(): React.ReactElement | null {
       if (result.success && result.pdfBase64) {
         setPdfBase64(result.pdfBase64);
         setCompileErrors([]);
-        setCompilePhase("success");
-        toast.success({ title: "编译成功" });
+        setCompilePhase('success');
+        toast.success({ title: '编译成功' });
       } else {
         setCompileErrors(result.errors);
-        setCompilePhase("error");
+        setCompilePhase('error');
         if (result.errors.length === 0) {
-          toast.error({ title: "编译失败", description: "请查看日志了解详情" });
+          toast.error({ title: '编译失败', description: '请查看日志了解详情' });
         } else {
-          toast.error({ title: "编译失败", description: result.errors[0] });
+          toast.error({ title: '编译失败', description: result.errors[0] });
         }
         // Ask LLM to analyze the failure reason
         void analyzeCompileError(result.log);
@@ -339,27 +317,18 @@ function LatexEditorPageComp(): React.ReactElement | null {
     } catch (e) {
       const msg = (e as Error).message;
       setCompileErrors([msg]);
-      setCompilePhase("error");
-      toast.error({ title: "编译失败", description: msg });
+      setCompilePhase('error');
+      toast.error({ title: '编译失败', description: msg });
       // Analyze the exception message as well
       void analyzeCompileError(msg);
     }
-  }, [
-    projectId,
-    fileDirty,
-    activeFile,
-    activeFileKind,
-    editorContent,
-    files,
-    mainFile,
-    analyzeCompileError,
-  ]);
+  }, [projectId, fileDirty, activeFile, activeFileKind, editorContent, files, mainFile, analyzeCompileError]);
 
   const handleCompile = (): void => {
     // Only block compilation when using Tectonic and it's not installed.
     // System engines (pdflatex/xelatex/lualatex) are validated in the main process.
-    if (engineType === "tectonic" && engineStatus?.installed !== true) {
-      toast.info({ title: "请先安装 LaTeX 引擎" });
+    if (engineType === 'tectonic' && engineStatus?.installed !== true) {
+      toast.info({ title: '请先安装 LaTeX 引擎' });
       return;
     }
     void runCompile();
@@ -370,26 +339,26 @@ function LatexEditorPageComp(): React.ReactElement | null {
       await installEngine();
       const status = useLatexEngineStore.getState().engineStatus;
       toast.success({
-        title: "Tectonic 引擎安装完成",
-        description: `版本 ${status?.version ?? ""}`,
+        title: 'Tectonic 引擎安装完成',
+        description: `版本 ${status?.version ?? ''}`,
       });
     } catch (e) {
-      toast.error({ title: "引擎安装失败", description: (e as Error).message });
+      toast.error({ title: '引擎安装失败', description: (e as Error).message });
     }
   }, [installEngine]);
 
   const handleSaveVersion = async (): Promise<void> => {
     if (!projectId) {
-      toast.error({ title: "缺少项目 ID，无法保存" });
+      toast.error({ title: '缺少项目 ID，无法保存' });
       return;
     }
     // Flush unsaved edits first — the version snapshots files from disk.
-    if (fileDirty && activeFile && activeFileKind === "text") {
+    if (fileDirty && activeFile && activeFileKind === 'text') {
       try {
         await window.api.latex.writeFile(projectId, activeFile, editorContent);
         setFileDirty(false);
       } catch (e) {
-        toast.error({ title: "保存失败", description: (e as Error).message });
+        toast.error({ title: '保存失败', description: (e as Error).message });
         return;
       }
     }
@@ -408,20 +377,16 @@ function LatexEditorPageComp(): React.ReactElement | null {
       const result = await window.api.latex.listFiles(projectId);
       setFiles(result.files);
       setMainFile(result.mainFile);
-      const stillExists = activeFile
-        ? flattenFilePaths(result.files).includes(activeFile)
-        : false;
-      const next = stillExists
-        ? activeFile
-        : (result.mainFile ?? findFirstTexFile(result.files));
+      const stillExists = activeFile ? flattenFilePaths(result.files).includes(activeFile) : false;
+      const next = stillExists ? activeFile : (result.mainFile ?? findFirstTexFile(result.files));
       setActiveFile(next ?? null);
       if (next) {
         await loadFileContent(next);
       } else {
-        setEditorContent("");
+        setEditorContent('');
       }
     } catch (e) {
-      toast.error({ title: "刷新文件失败", description: (e as Error).message });
+      toast.error({ title: '刷新文件失败', description: (e as Error).message });
     }
   }, [projectId, activeFile, loadFileContent, setEditorContent]);
 
@@ -430,52 +395,35 @@ function LatexEditorPageComp(): React.ReactElement | null {
   };
 
   if (!projectId) {
-    return (
-      <EmptyState size="page" title="参数错误" description="未提供项目 ID" />
-    );
+    return <EmptyState size="page" title="参数错误" description="未提供项目 ID" />;
   }
 
   if (loading && versions.length === 0) {
     return null;
   }
 
-  const activeFileName = activeFile ? activeFile.split("/").pop() : null;
-  const activeDir =
-    activeFile && activeFile.includes("/")
-      ? activeFile.slice(0, activeFile.lastIndexOf("/") + 1)
-      : "";
-  const selectedVersion =
-    versions.find((v) => v.id === selectedVersionId) ?? null;
+  const activeFileName = activeFile ? activeFile.split('/').pop() : null;
+  const activeDir = activeFile && activeFile.includes('/') ? activeFile.slice(0, activeFile.lastIndexOf('/') + 1) : '';
+  const selectedVersion = versions.find((v) => v.id === selectedVersionId) ?? null;
 
   const leading = (
     <>
-      <Tooltip content={fileTreeCollapsed ? "显示文件" : "隐藏文件"}>
+      <Tooltip content={fileTreeCollapsed ? '显示文件' : '隐藏文件'}>
         <Button
           size="sm"
           variant="ghost"
-          aria-label={fileTreeCollapsed ? "显示文件" : "隐藏文件"}
+          aria-label={fileTreeCollapsed ? '显示文件' : '隐藏文件'}
           icon={fileTreeCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           onClick={() => setFileTreeCollapsed((v) => !v)}
         />
       </Tooltip>
       {activeFile ? (
-        <span
-          className="flex min-w-0 items-center gap-1.5 text-body"
-          title={activeFile}
-        >
-          {activeDir && (
-            <span className="truncate text-fg-subtle">{activeDir}</span>
-          )}
-          <span className="shrink-0 font-medium text-fg-strong">
-            {activeFileName}
-          </span>
-          {activeFileKind !== "text" && <Badge>只读</Badge>}
-          {fileDirty && activeFileKind === "text" && (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-accent"
-              title="有未保存的修改"
-              aria-label="未保存"
-            />
+        <span className="flex min-w-0 items-center gap-1.5 text-body" title={activeFile}>
+          {activeDir && <span className="truncate text-fg-subtle">{activeDir}</span>}
+          <span className="shrink-0 font-medium text-fg-strong">{activeFileName}</span>
+          {activeFileKind !== 'text' && <Badge>只读</Badge>}
+          {fileDirty && activeFileKind === 'text' && (
+            <span className="size-1.5 shrink-0 rounded-full bg-accent" title="有未保存的修改" aria-label="未保存" />
           )}
         </span>
       ) : (
@@ -493,9 +441,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
         onSaveVersion={() => void handleSaveVersion()}
         saving={saving}
         savingVersion={saving}
-        compiling={
-          compilePhase === "compiling" || engineInstalling || importing
-        }
+        compiling={compilePhase === 'compiling' || engineInstalling || importing}
         extraButtons={
           <Tooltip content="与当前文件对比，或恢复到这个版本">
             <Button
@@ -534,10 +480,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
           initial={false}
           animate={{ width: fileTreeCollapsed ? 0 : 240 }}
           transition={TRANSITIONS.move}
-          className={cn(
-            "shrink-0 overflow-hidden bg-canvas",
-            !fileTreeCollapsed && "border-r border-hairline",
-          )}
+          className={cn('shrink-0 overflow-hidden bg-canvas', !fileTreeCollapsed && 'border-r border-hairline')}
         >
           <div className="h-full w-[240px]">
             <FileTreePanel
@@ -592,11 +535,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
         </section>
       </div>
 
-      <SaveVersionModal
-        projectId={projectId}
-        open={saveModalOpen}
-        onClose={() => setSaveModalOpen(false)}
-      />
+      <SaveVersionModal projectId={projectId} open={saveModalOpen} onClose={() => setSaveModalOpen(false)} />
       <VersionDiffModal
         projectId={projectId}
         version={selectedVersion}
@@ -611,10 +550,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
 // Helper: find the first .tex file in the tree (depth-first)
 function findFirstTexFile(nodes: LatexFileNode[]): string | null {
   for (const node of nodes) {
-    if (node.type === "file" && node.name.toLowerCase().endsWith(".tex")) {
+    if (node.type === 'file' && node.name.toLowerCase().endsWith('.tex')) {
       return node.path;
     }
-    if (node.type === "directory" && node.children) {
+    if (node.type === 'directory' && node.children) {
       const found = findFirstTexFile(node.children);
       if (found) return found;
     }
@@ -626,7 +565,7 @@ function findFirstTexFile(nodes: LatexFileNode[]): string | null {
 function flattenFilePaths(nodes: LatexFileNode[]): string[] {
   const paths: string[] = [];
   for (const node of nodes) {
-    if (node.type === "directory") {
+    if (node.type === 'directory') {
       if (node.children) paths.push(...flattenFilePaths(node.children));
     } else {
       paths.push(node.path);

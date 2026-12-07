@@ -1,6 +1,6 @@
-import { memo, type ReactNode } from "react";
-import { History, Play, Save } from "lucide-react";
-import { Button, Tooltip } from "@renderer/ui";
+import { memo, type ReactNode } from 'react';
+import { History, Play, Save } from 'lucide-react';
+import { Button, Tooltip } from '@renderer/ui';
 
 interface EditorToolbarProps {
   onCompile: () => void;
@@ -15,7 +15,7 @@ interface EditorToolbarProps {
   extraButtons?: ReactNode;
 }
 
-const IS_MAC = navigator.platform.toLowerCase().includes("mac");
+const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 
 /** One row of chrome: what's open on the left, versions in the middle, actions on the right. */
 function EditorToolbarComp({
@@ -36,33 +36,16 @@ function EditorToolbarComp({
         {versionSelector}
         {extraButtons}
         <Tooltip content="把当前所有文件存为一个版本快照">
-          <Button
-            size="sm"
-            icon={<History />}
-            loading={savingVersion}
-            onClick={onSaveVersion}
-          >
+          <Button size="sm" icon={<History />} loading={savingVersion} onClick={onSaveVersion}>
             记录版本
           </Button>
         </Tooltip>
       </div>
       <span className="mx-1 h-4 w-px bg-line" />
-      <Tooltip content="保存文件" shortcut={IS_MAC ? "⌘S" : "Ctrl+S"}>
-        <Button
-          size="sm"
-          icon={<Save />}
-          aria-label="保存文件"
-          loading={saving}
-          onClick={onSave}
-        />
+      <Tooltip content="保存文件" shortcut={IS_MAC ? '⌘S' : 'Ctrl+S'}>
+        <Button size="sm" icon={<Save />} aria-label="保存文件" loading={saving} onClick={onSave} />
       </Tooltip>
-      <Button
-        size="sm"
-        variant="primary"
-        icon={<Play />}
-        loading={compiling}
-        onClick={onCompile}
-      >
+      <Button size="sm" variant="primary" icon={<Play />} loading={compiling} onClick={onCompile}>
         编译
       </Button>
     </div>

@@ -239,27 +239,10 @@ const api = {
     getFilePath: (file: File): string => webUtils.getPathForFile(file),
   },
   window: {
-    minimize: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_MINIMIZE);
-    },
-    maximize: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_MAXIMIZE);
-    },
-    close: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_CLOSE);
-    },
-    isMaximized: (): Promise<boolean> =>
-      ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_MAXIMIZED),
-    // Subscribe to maximize/unmaximize state changes. Returns an unsubscribe fn.
-    onMaximizeChange: (cb: (maximized: boolean) => void): (() => void) => {
-      const maxHandler = (): void => cb(true);
-      const unmaxHandler = (): void => cb(false);
-      ipcRenderer.on('window:maximized', maxHandler);
-      ipcRenderer.on('window:unmaximized', unmaxHandler);
-      return () => {
-        ipcRenderer.removeListener('window:maximized', maxHandler);
-        ipcRenderer.removeListener('window:unmaximized', unmaxHandler);
-      };
+    /** 'darwin' | 'win32' | 'linux' — the title bar reserves room for native controls. */
+    platform: process.platform as string,
+    setTheme: (mode: 'light' | 'dark'): void => {
+      ipcRenderer.send(IPC_CHANNELS.WINDOW_SET_THEME, mode);
     },
   },
 };

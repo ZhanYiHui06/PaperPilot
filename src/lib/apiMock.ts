@@ -680,11 +680,8 @@ export function injectApiMockIfMissing(): void {
         getFilePath: () => '',
       },
       window: {
-        minimize: () => undefined,
-        maximize: () => undefined,
-        close: () => undefined,
-        isMaximized: async () => false,
-        onMaximizeChange: () => () => undefined,
+        platform: 'web',
+        setTheme: () => undefined,
       },
     };
 

@@ -48,6 +48,7 @@ function AppThemeProvider({ children }: { children: React.ReactNode }): React.Re
   // Design tokens → CSS variables on <html>. Runs before paint on mode change.
   React.useLayoutEffect(() => {
     applyCssVariables(themeMode);
+    window.api.window.setTheme(themeMode);
   }, [themeMode]);
 
   return <TooltipProvider delay={400}>{children}</TooltipProvider>;
