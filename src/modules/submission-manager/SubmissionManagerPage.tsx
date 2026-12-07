@@ -1,11 +1,8 @@
 import { memo, useEffect, useMemo } from 'react';
-import { motion } from 'motion/react';
-import { Empty, Button } from '@lobehub/ui';
 import { Mail, Settings } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useTheme } from 'antd-style';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import { pageVariants } from '@renderer/lib/motion';
+import { Button, EmptyState } from '@renderer/ui';
 import { EmailList } from './EmailList';
 import { EmailDetail } from './EmailDetail';
 import { matchesPaperTitle, useSubmissionStore } from './store';
@@ -16,7 +13,6 @@ const EMAIL_POLL_INTERVAL_MS = 5 * 60 * 1000;
 function SubmissionManagerPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const theme = useTheme();
   const projectId = id ?? '';
 
   const imapConfigured = useSubmissionStore((s) => s.imapConfigured);
@@ -77,90 +73,32 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   // Loading state — config check in progress
   if (!configChecked) return null;
 
-  // F22 — IMAP not configured: show guidance card with "前往设置" button
-  if (!imapConfigured) {
+  if (!imapConfigured || !projectId) {
     return (
-      <div
-        style={{
-          height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: theme.colorBgLayout,
-        }}
-      >
-        <div>
-          <Empty
-            icon={Mail}
-            title="邮件功能未配置"
-            description="请先在设置页面配置 IMAP 邮箱，配置完成后即可自动接收投稿相关邮件"
-            type="page"
-            action={
-              <Button type="primary" icon={<Settings size={16} />} onClick={() => navigate('/settings')}>
-                前往设置
-              </Button>
-            }
-          />
-        </div>
-      </div>
+      <EmptyState
+        size="page"
+        className="h-full"
+        icon={<Mail />}
+        title="连接投稿邮箱"
+        description="配置 IMAP 邮箱后，审稿意见、录用通知会按论文标题自动归到这里，并由 AI 分类和摘要。"
+        action={
+          <Button variant="primary" icon={<Settings />} onClick={() => void navigate('/settings')}>
+            前往设置
+          </Button>
+        }
+      />
     );
   }
 
-  if (!projectId) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Empty title="项目不存在" description="未提供有效的项目 ID" type="page" />
-      </div>
-    );
-  }
-
-  // Configured — split view: list (left) + detail (right)
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      style={{
-        display: 'flex',
-        height: '100%',
-        overflow: 'hidden',
-        background: theme.colorBgLayout,
-        gap: 16,
-        boxSizing: 'border-box',
-      }}
-    >
-      <div
-        style={{
-          width: 360,
-          flexShrink: 0,
-          height: '100%',
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          background: theme.colorBgContainer,
-          overflow: 'hidden',
-        }}
-      >
+    <div className="flex h-full min-h-0">
+      <section className="w-[340px] shrink-0 border-r border-hairline bg-canvas">
         <EmailList projectId={projectId} projectTitle={projectTitle} />
-      </div>
-      <div
-        style={{
-          flex: 1,
-          height: '100%',
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          background: theme.colorBgContainer,
-          overflow: 'hidden',
-        }}
-      >
+      </section>
+      <section className="min-w-0 flex-1 overflow-y-auto">
         <EmailDetail loading={loading} />
-      </div>
-    </motion.div>
+      </section>
+    </div>
   );
 }
 
