@@ -111,7 +111,7 @@ function CodeManagerPageComp(): React.ReactElement {
             flush
             title="版本"
             icon={<History />}
-            extra={<span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
+            extra={<span className="pp-num pr-2 text-caption text-fg-subtle">{versions.length}</span>}
             className="w-[320px] shrink-0"
           >
             <div className="flex flex-col gap-0.5 p-2">

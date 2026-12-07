@@ -260,6 +260,8 @@ function NotesPageComp(): React.ReactElement | null {
           size="sm"
           variant="ghost"
           aria-label={treeOpen ? '隐藏文件' : '显示文件'}
+          // Leading button: same 8px from the border as trailing ones.
+          className="-ml-2"
           icon={treeOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
           onClick={() => setTreeOpen((v) => !v)}
         />
@@ -279,7 +281,7 @@ function NotesPageComp(): React.ReactElement | null {
     active && !isImage ? (
       <span
         className={cn(
-          'flex items-center gap-1.5 pr-1 text-caption',
+          'flex items-center gap-1.5 pr-2 text-caption',
           saveState === 'error' ? 'text-danger' : 'text-fg-subtle',
         )}
         aria-live="polite"

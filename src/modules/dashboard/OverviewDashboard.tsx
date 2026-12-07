@@ -311,7 +311,7 @@ function OverviewDashboardComp({ projectId }: { projectId: string }): React.Reac
         <Panel
           title="最近活动"
           icon={<History />}
-          extra={<span className="pp-num text-caption text-fg-subtle">{activity.length} 条</span>}
+          extra={<span className="pp-num pr-2 text-caption text-fg-subtle">{activity.length} 条</span>}
           flush
         >
           <ActivityList items={activity} onOpen={open} />

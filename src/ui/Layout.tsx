@@ -46,7 +46,14 @@ export function Panel({
       )}
     >
       {(title || extra) && (
-        <header className="flex min-h-9 items-center gap-2 px-3 py-1.5">
+        // The section's 4px padding sits above the header but not below it,
+        // so the header pads 4px less on top: a 26px button ends up 8px from
+        // the top border, the body and the right border (pb is 9px: the
+        // body's 1px ring is drawn outside it), and a title is
+        // centred between the top border and the body.
+        // Plain-text extras (counts, status) add their own `pr-2` to line up
+        // with the title's 16px inset on the left.
+        <header className="flex min-h-[39px] items-center gap-2 pt-1 pr-1 pb-[9px] pl-3">
           {icon && <span className="flex text-fg-subtle [&_svg]:size-4">{icon}</span>}
           {title && <h2 className="m-0 min-w-0 truncate text-body font-medium text-fg-muted">{title}</h2>}
           {extra && <div className="ml-auto flex items-center gap-2">{extra}</div>}
