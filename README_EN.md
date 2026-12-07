@@ -35,6 +35,7 @@ PaperPilot brings the entire lifecycle of a paper onto a single desktop: **topic
 | Module | Description |
 | --- | --- |
 | **Project Management** | Create, edit, and archive paper projects; card-based homepage with tag organization |
+| **Notes** | Per-project Markdown notes for ideas, reading notes and meeting records; plain `.md` files with images in `assets/`, openable in Obsidian or Typora |
 | **Progress Graph** | Visual progress nodes (topic → coding → experiment → writing → pending submission → submitted), with rejection-resubmission branches |
 | **Code Versioning** | Snapshot every code version with auto-generated diffs and AI summaries; compare and trace back by version |
 | **Experiment Logging** | Structured logging of parameters, datasets, metrics, and notes; supports table and key-value editing |
@@ -62,12 +63,13 @@ PaperPilot_3/
 ├── electron/              # Electron main process
 │   ├── index.ts           # Main entry
 │   ├── preload.ts         # Preload script (IPC bridge)
-│   └── ipc/               # IPC handlers (db/email/git/latex/llm/window)
+│   └── ipc/               # IPC handlers (db/email/git/latex/llm/notes/window)
 ├── src/                   # Renderer process (React)
 │   ├── components/        # Layout & shared components
 │   ├── modules/           # Feature modules (domain-organized)
 │   │   ├── project-list/  # Homepage project list
 │   │   ├── dashboard/     # Project detail & progress graph
+│   │   ├── notes/         # Markdown notes
 │   │   ├── code-manager/  # Code version management
 │   │   ├── experiment-manager/  # Experiment logging
 │   │   ├── latex-editor/  # LaTeX editor
@@ -171,6 +173,7 @@ System engines run 3 passes for cross-references, outputting to a `.build/` subd
 ## Data & Privacy
 
 - All data is stored in a local SQLite database and **never uploaded to any server**.
+- Notes are plain `.md` files under `notes/<project id>/` in the app data folder; images sit in `assets/` next to them.
 - Emails are fetched directly from your mail server via IMAP; credentials are stored only in the local database.
 - LLM calls are made directly from your device, communicating only with the configured LLM provider.
 
