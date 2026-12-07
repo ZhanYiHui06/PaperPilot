@@ -1,0 +1,152 @@
+/* Raised / recessed surface treatments for the src/ui kit.
+   Kept as plain CSS because gradients + layered inset shadows read better
+   here than as utility soup. Everything else in the kit is Tailwind. */
+
+@layer components {
+  /* ─── Tactile buttons ─────────────────────────────────────────────── */
+  .pp-btn {
+    transition:
+      background-color var(--pp-duration-fast) var(--pp-ease-out),
+      border-color var(--pp-duration-fast) var(--pp-ease-out),
+      box-shadow var(--pp-duration-fast) var(--pp-ease-out),
+      color var(--pp-duration-fast) var(--pp-ease-out),
+      transform var(--pp-duration-instant) var(--pp-ease-out);
+  }
+  .pp-btn:not(:disabled):active,
+  .pp-btn[data-pressed]:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .pp-btn-primary {
+    color: var(--pp-text-on-ink);
+    border-color: var(--pp-btn-primary-edge);
+    background-image: linear-gradient(180deg, var(--pp-btn-primary-top), var(--pp-btn-primary-bottom));
+    box-shadow:
+      inset 0 1px 0 var(--pp-btn-primary-inset),
+      0 1px 2px var(--pp-shadow-edge);
+  }
+  .pp-btn-primary:not(:disabled):hover {
+    background-image: linear-gradient(180deg, var(--pp-btn-primary-top), var(--pp-btn-primary-top));
+  }
+  .pp-btn-primary:not(:disabled):active {
+    background-image: none;
+    background-color: var(--pp-btn-primary-bottom);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  }
+
+  .pp-btn-danger {
+    color: #fff;
+    border-color: var(--pp-btn-danger-edge);
+    background-image: linear-gradient(180deg, var(--pp-btn-danger-top), var(--pp-btn-danger-bottom));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px var(--pp-shadow-edge);
+  }
+  .pp-btn-danger:not(:disabled):active {
+    background-image: none;
+    background-color: var(--pp-btn-danger-bottom);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+
+  .pp-btn-secondary {
+    color: var(--pp-text-strong);
+    border-color: var(--pp-line);
+    background-image: linear-gradient(180deg, var(--pp-btn-secondary-top), var(--pp-btn-secondary-bottom));
+    box-shadow:
+      inset 0 1px 0 var(--pp-highlight),
+      0 1px 2px var(--pp-shadow-drop);
+  }
+  .pp-btn-secondary:not(:disabled):hover {
+    border-color: var(--pp-line-strong);
+    background-image: linear-gradient(180deg, var(--pp-btn-secondary-top), var(--pp-btn-secondary-top));
+  }
+  .pp-btn-secondary:not(:disabled):active,
+  .pp-btn-secondary[data-popup-open] {
+    background-image: none;
+    background-color: var(--pp-recessed);
+    box-shadow: inset 0 1px 2px var(--pp-shadow-drop);
+  }
+
+  /* ─── Recessed fields (inputs, selects, textareas) ────────────────── */
+  .pp-field {
+    background-color: var(--pp-surface);
+    border: 1px solid var(--pp-line);
+    box-shadow: inset 0 1px 1px var(--pp-shadow-drop);
+    transition:
+      border-color var(--pp-duration-fast) var(--pp-ease-out),
+      box-shadow var(--pp-duration-fast) var(--pp-ease-out);
+  }
+  .pp-field:hover {
+    border-color: var(--pp-line-strong);
+  }
+  .pp-field:focus-within,
+  .pp-field:focus,
+  .pp-field[data-popup-open] {
+    border-color: var(--pp-text-muted);
+    box-shadow:
+      inset 0 1px 1px var(--pp-shadow-drop),
+      0 0 0 3px var(--pp-selection);
+    outline: none;
+  }
+  .pp-field[data-invalid],
+  .pp-field[aria-invalid='true'] {
+    border-color: var(--pp-danger);
+  }
+
+  /* ─── Overlays ────────────────────────────────────────────────────── */
+  .pp-popup {
+    background-color: var(--pp-surface);
+    border-radius: var(--pp-radius-md);
+    box-shadow: var(--pp-shadow-md);
+    transform-origin: var(--transform-origin);
+    transition:
+      opacity var(--pp-duration-fast) var(--pp-ease-out),
+      transform var(--pp-duration-fast) var(--pp-ease-out);
+  }
+  .pp-popup[data-starting-style],
+  .pp-popup[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  .pp-popup[data-ending-style] {
+    transition-duration: var(--pp-duration-instant);
+    transition-timing-function: var(--pp-ease-in);
+  }
+
+  .pp-backdrop {
+    background-color: var(--pp-scrim);
+    transition: opacity var(--pp-duration-base) var(--pp-ease-out);
+  }
+  .pp-backdrop[data-starting-style],
+  .pp-backdrop[data-ending-style] {
+    opacity: 0;
+  }
+
+  .pp-dialog {
+    background-color: var(--pp-surface);
+    border-radius: var(--pp-radius-lg);
+    box-shadow: var(--pp-shadow-lg);
+    transition:
+      opacity var(--pp-duration-base) var(--pp-ease-out),
+      transform var(--pp-duration-base) var(--pp-ease-out);
+  }
+  .pp-dialog[data-starting-style],
+  .pp-dialog[data-ending-style] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  .pp-dialog[data-ending-style] {
+    transition-duration: var(--pp-duration-fast);
+    transition-timing-function: var(--pp-ease-in);
+  }
+}
+
+/* Raised chip (selected segment, switch thumb). A Tailwind @utility so it
+   composes with variants, e.g. data-[pressed]:pp-raised. */
+@utility pp-raised {
+  background-color: var(--pp-surface);
+  box-shadow:
+    0 0 0 1px var(--pp-line),
+    0 1px 2px var(--pp-shadow-drop),
+    inset 0 1px 0 var(--pp-highlight);
+}

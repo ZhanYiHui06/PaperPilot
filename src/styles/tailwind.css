@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+
+/* Tailwind is configured to speak only the design system's vocabulary.
+   The default colour palette, radii, font sizes and shadows are removed and
+   replaced with the --pp-* tokens from src/theme/tokens.ts, so an off-spec
+   class (bg-blue-500, rounded-xl, text-[11px]…) simply does not exist. */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-canvas: var(--pp-canvas);
+  --color-surface: var(--pp-surface);
+  --color-elevated: var(--pp-elevated);
+  --color-recessed: var(--pp-recessed);
+  --color-tint: var(--pp-tint);
+  --color-fill: var(--pp-fill);
+
+  --color-line: var(--pp-line);
+  --color-hairline: var(--pp-hairline);
+  --color-line-strong: var(--pp-line-strong);
+
+  --color-fg-strong: var(--pp-text-strong);
+  --color-fg: var(--pp-text);
+  --color-fg-muted: var(--pp-text-muted);
+  --color-fg-subtle: var(--pp-text-subtle);
+  --color-fg-on-ink: var(--pp-text-on-ink);
+
+  --color-ink: var(--pp-ink);
+  --color-ink-hover: var(--pp-ink-hover);
+  --color-ink-active: var(--pp-ink-active);
+
+  --color-accent: var(--pp-accent);
+  --color-accent-hover: var(--pp-accent-hover);
+  --color-accent-soft: var(--pp-accent-soft);
+  --color-accent-line: var(--pp-accent-line);
+  --color-accent-fg: var(--pp-accent-text);
+
+  --color-success: var(--pp-success);
+  --color-success-soft: var(--pp-success-soft);
+  --color-warning: var(--pp-warning);
+  --color-warning-soft: var(--pp-warning-soft);
+  --color-danger: var(--pp-danger);
+  --color-danger-soft: var(--pp-danger-soft);
+  --color-info: var(--pp-info);
+  --color-info-soft: var(--pp-info-soft);
+
+  --color-series-1: var(--pp-series-1);
+  --color-series-2: var(--pp-series-2);
+  --color-series-3: var(--pp-series-3);
+  --color-series-4: var(--pp-series-4);
+  --color-series-5: var(--pp-series-5);
+  --color-series-6: var(--pp-series-6);
+
+  --font-*: initial;
+  --font-sans: var(--pp-font-sans);
+  --font-mono: var(--pp-font-mono);
+
+  --text-*: initial;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-body-lg: 14px;
+  --text-body-lg--line-height: 22px;
+  --text-title: 15px;
+  --text-title--line-height: 22px;
+  --text-heading: 18px;
+  --text-heading--line-height: 26px;
+  --text-display: 22px;
+  --text-display--line-height: 30px;
+
+  --radius-*: initial;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-xs: var(--pp-shadow-xs);
+  --shadow-sm: var(--pp-shadow-sm);
+  --shadow-md: var(--pp-shadow-md);
+  --shadow-lg: var(--pp-shadow-lg);
+
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --animate-*: initial;
+  --animate-spin: pp-spin 0.9s linear infinite;
+  --animate-pulse: pp-pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-ping: pp-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+
+  @keyframes pp-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes pp-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+  @keyframes pp-ping {
+    75%,
+    100% {
+      transform: scale(2);
+      opacity: 0;
+    }
+  }
+}

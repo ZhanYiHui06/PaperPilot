@@ -1,180 +1,139 @@
-// Motion & Animation System
-// All animation constants MUST be imported from this file.
-// No magic numbers allowed in components.
+// Motion system. Every animated value in the app comes from here or from the
+// CSS duration/easing variables (--pp-duration-*, --pp-ease-*), which share
+// the same numbers (src/theme/tokens.ts).
+//
+// Principles
+//  - Content moves, chrome does not: the title bar and sidebar stay still;
+//    only the area that changed animates.
+//  - Enter = fade + a short 6px rise, decelerating. Exit = a quicker fade.
+//  - No overshoot, no bounce, no looping decoration. Motion explains a change;
+//    it never performs.
+//  - Lists stagger briefly (30ms) and only the first few items, so long lists
+//    never feel slow.
+//  - prefers-reduced-motion collapses everything to opacity only.
 
 import { useReducedMotion } from 'motion/react';
+import { DURATION_MS, EASE } from '@renderer/theme/tokens';
+
+const s = (ms: number): number => ms / 1000;
 
 export const EASING = {
-  soft: [0.32, 0.72, 0, 1] as const,
-  exit: [0.4, 0, 1, 1] as const,
-  easeOut: [0.215, 0.61, 0.355, 1] as const,
-  toast: [0.22, 1, 0.36, 1] as const,
-  spring: { type: 'spring' as const, stiffness: 360, damping: 24 },
+  out: EASE.out,
+  in: EASE.in,
+  inOut: EASE.inOut,
+  // Legacy names — same curves.
+  soft: EASE.out,
+  exit: EASE.in,
+  easeOut: EASE.out,
+  toast: EASE.out,
 };
 
 export const DURATION = {
-  instant: 0.1,
-  fast: 0.14,
-  normal: 0.22,
-  slow: 0.3,
-  entrance: 0.4,
+  instant: s(DURATION_MS.instant),
+  fast: s(DURATION_MS.fast),
+  normal: s(DURATION_MS.base),
+  slow: s(DURATION_MS.slow),
+  entrance: s(DURATION_MS.slow),
 };
 
+const enter = { duration: DURATION.normal, ease: EASING.out };
+const leave = { duration: DURATION.instant, ease: EASING.in };
+
 export const TRANSITIONS = {
-  cardHover: { duration: DURATION.fast, ease: EASING.easeOut },
-  modalEnter: { duration: DURATION.normal, ease: EASING.soft },
-  modalExit: { duration: DURATION.instant, ease: EASING.exit },
-  listEnter: { duration: DURATION.normal, ease: EASING.soft },
-  buttonPress: { type: 'spring' as const, stiffness: 400, damping: 25 },
-  sidebar: { duration: DURATION.slow, ease: EASING.soft },
-  pageEnter: { duration: DURATION.normal, ease: EASING.soft },
+  enter,
+  leave,
+  move: { duration: DURATION.normal, ease: EASING.out },
+  cardHover: { duration: DURATION.fast, ease: EASING.out },
+  modalEnter: enter,
+  modalExit: leave,
+  listEnter: enter,
+  buttonPress: { duration: DURATION.instant, ease: EASING.out },
+  sidebar: { duration: DURATION.normal, ease: EASING.out },
+  pageEnter: enter,
+};
+
+const STAGGER_STEP = 0.03;
+const STAGGER_MAX_ITEMS = 8;
+
+/** Delay for the i-th item of a list; items past the cap appear together. */
+export function staggerDelay(i: number): number {
+  return Math.min(i, STAGGER_MAX_ITEMS) * STAGGER_STEP;
+}
+
+export const fadeVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: enter },
+  exit: { opacity: 0, transition: leave },
+};
+
+/** Page / content region entering. */
+export const pageVariants = {
+  hidden: { opacity: 0, y: 6 },
+  visible: { opacity: 1, y: 0, transition: enter },
+  exit: { opacity: 0, transition: leave },
 };
 
 export const listItemVariants = {
-  hidden: { opacity: 0, y: 12, scale: 0.98 },
+  hidden: { opacity: 0, y: 6 },
   visible: (i: number = 0) => ({
     opacity: 1,
     y: 0,
-    scale: 1,
-    transition: { ...TRANSITIONS.listEnter, delay: i * 0.04 },
+    transition: { ...enter, delay: staggerDelay(i) },
   }),
-  exit: {
-    opacity: 0,
-    y: -4,
-    scale: 0.98,
-    transition: { duration: DURATION.instant, ease: EASING.exit },
-  },
+  exit: { opacity: 0, transition: leave },
 };
 
-export const pageVariants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      y: { type: 'spring' as const, stiffness: 260, damping: 26, mass: 0.8 },
-      opacity: { duration: 0.2, ease: [0.4, 0, 0.2, 1] as const },
-    },
-  },
-  exit: { opacity: 0, transition: { duration: DURATION.instant, ease: EASING.exit } },
-};
-
-/** Top header bar: float down from above (opposite of page content). */
-export const headerVariants = {
-  hidden: { opacity: 0, y: -12 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      y: { type: 'spring' as const, stiffness: 260, damping: 26, mass: 0.8 },
-      opacity: { duration: 0.2, ease: [0.4, 0, 0.2, 1] as const },
-    },
-  },
-  exit: { opacity: 0, transition: { duration: DURATION.instant, ease: EASING.exit } },
-};
-
-/** Project sidebar: slide in from the left. */
-export const sidebarVariants = {
-  hidden: { opacity: 0, x: -16 },
-  visible: {
-    opacity: 1,
-    x: 0,
-    transition: {
-      x: { type: 'spring' as const, stiffness: 260, damping: 26, mass: 0.8 },
-      opacity: { duration: 0.2, ease: [0.4, 0, 0.2, 1] as const },
-    },
-  },
-  exit: { opacity: 0, transition: { duration: DURATION.instant, ease: EASING.exit } },
-};
-
-/**
- * Dashboard main pane mounts after chrome (header + sidebar) entrance
- * so ReactFlow / overview widgets don't contend for the first frames.
- */
-export const DASHBOARD_MAIN_ENTER_DELAY_MS = 160;
-
-export const cardHoverProps = {
-  whileHover: {
-    y: -2,
-    boxShadow: '0 8px 30px rgba(0,0,0,0.08)',
-    transition: TRANSITIONS.cardHover,
-  },
-  whileTap: { scale: 0.99 },
-  transition: { duration: DURATION.fast, ease: EASING.easeOut },
-};
-
-/**
- * Theme-aware variant of `cardHoverProps`. In dark mode the hover shadow is
- * strengthened so the lift remains perceptible on dark surfaces.
- */
-export function cardHoverPropsFor(isDark: boolean) {
-  return {
-    whileHover: {
-      y: -2,
-      boxShadow: isDark ? '0 8px 30px rgba(0,0,0,0.45)' : '0 8px 30px rgba(0,0,0,0.08)',
-      transition: TRANSITIONS.cardHover,
-    },
-    whileTap: { scale: 0.99 },
-    transition: { duration: DURATION.fast, ease: EASING.easeOut },
-  };
-}
+/** Chrome is static: these exist so older call sites keep working. */
+export const headerVariants = fadeVariants;
+export const sidebarVariants = fadeVariants;
 
 export const modalVariants = {
-  hidden: { opacity: 0, scale: 0.96, y: 8 },
-  visible: { opacity: 1, scale: 1, y: 0, transition: TRANSITIONS.modalEnter },
-  exit: { opacity: 0, scale: 0.96, y: 8, transition: TRANSITIONS.modalExit },
+  hidden: { opacity: 0, y: 8, scale: 0.98 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: enter },
+  exit: { opacity: 0, transition: leave },
 };
 
-export const breathingDotAnimation = {
-  pending: {
-    scale: [1, 1.15, 1],
-    opacity: [0.4, 0.6, 0.4],
-    transition: { duration: 3, repeat: Infinity, ease: 'easeInOut' as const },
-  },
-  in_progress: {
-    scale: [1, 1.3, 1],
-    opacity: [0.7, 1, 0.7],
-    transition: { duration: 1.5, repeat: Infinity, ease: 'easeInOut' as const },
-  },
-  done: { scale: 1, opacity: 1 },
-  skipped: { scale: 0.8, opacity: 0.3 },
-};
-
-export const dotColors: Record<'pending' | 'in_progress' | 'done' | 'skipped', string> = {
-  pending: '#d4d4d4',
-  // Use the theme primary color (#171717) for in-progress to avoid antd default blue.
-  in_progress: '#171717',
-  done: '#22c55e',
-  skipped: '#a3a3a3',
-};
+/** Dashboard main pane mounts one frame after the shell. */
+export const DASHBOARD_MAIN_ENTER_DELAY_MS = 16;
 
 /**
- * Theme-aware variant of `dotColors`. In dark mode the in-progress dot is white
- * (matching the inverted primary color) so it stays visible on dark surfaces.
- * Other status colors remain identical across modes for semantic consistency.
+ * Card hover is handled in CSS (ring + shadow change, no lift), so motion
+ * props are intentionally empty. Kept for call sites not yet migrated.
  */
-export function dotColorsFor(isDark: boolean): Record<'pending' | 'in_progress' | 'done' | 'skipped', string> {
-  return {
-    pending: isDark ? '#525252' : '#d4d4d4',
-    in_progress: isDark ? '#ffffff' : '#171717',
-    done: '#22c55e',
-    skipped: isDark ? '#737373' : '#a3a3a3',
-  };
+export function cardHoverPropsFor(_isDark?: boolean): Record<string, never> {
+  return {};
 }
+export const cardHoverProps = {};
 
-export const heroFloatingAnimation = {
-  y: [0, -4, 0],
-  transition: { duration: 3, repeat: Infinity, ease: 'easeInOut' as const },
+type NodeStatus = 'pending' | 'in_progress' | 'done' | 'skipped';
+
+/** Progress-node colours, as CSS variables so they follow the theme. */
+export const dotColors: Record<NodeStatus, string> = {
+  pending: 'var(--pp-fill)',
+  in_progress: 'var(--pp-accent)',
+  done: 'var(--pp-success)',
+  skipped: 'var(--pp-text-subtle)',
 };
 
-export function useSafeMotion() {
+export function dotColorsFor(_isDark?: boolean): Record<NodeStatus, string> {
+  return dotColors;
+}
+
+/** Only the current step breathes; everything else is still. */
+export const breathingDotAnimation = {
+  pending: { scale: 1, opacity: 1 },
+  in_progress: {
+    opacity: [1, 0.55, 1],
+    transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' as const },
+  },
+  done: { scale: 1, opacity: 1 },
+  skipped: { scale: 1, opacity: 0.6 },
+};
+
+export function useSafeMotion(): { transition: { duration: number }; animate: { opacity: number }; initial: { opacity: number } } | null {
   const shouldReduceMotion = useReducedMotion();
   if (shouldReduceMotion) {
-    return {
-      transition: { duration: 0 },
-      animate: { opacity: 1 },
-      initial: { opacity: 0 },
-    };
+    return { transition: { duration: 0 }, animate: { opacity: 1 }, initial: { opacity: 0 } };
   }
   return null;
 }
