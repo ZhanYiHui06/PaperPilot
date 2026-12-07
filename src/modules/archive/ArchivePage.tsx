@@ -1,139 +1,139 @@
 import { memo, useEffect } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { motion } from 'motion/react';
-import { Button, Empty } from '@lobehub/ui';
-import { ArrowLeft, Archive } from 'lucide-react';
-import { useTheme } from 'antd-style';
-import { useNavigate } from 'react-router-dom';
-import { headerVariants } from '@renderer/lib/motion';
+import { AnimatePresence, motion } from 'motion/react';
+import { Archive, ArchiveRestore, CircleAlert, Trash2 } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
+import { listItemVariants } from '@renderer/lib/motion';
+import { phaseConfig, phaseTone } from '@renderer/lib/phaseConfig';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import { ArchiveCard } from './ArchiveCard';
+import { Badge, Button, EmptyState, PageHeader, Panel, Skeleton, Tooltip, confirm, toast } from '@renderer/ui';
+import type { Project } from '@shared/types';
+
+function ago(ts: string): string {
+  const d = new Date(ts.replace(' ', 'T'));
+  return Number.isNaN(d.getTime()) ? '' : formatDistanceToNow(d, { locale: zhCN, addSuffix: true });
+}
+
+function ArchiveRow({ project, index }: { project: Project; index: number }): React.ReactElement {
+  const restoreProject = useProjectStore((s) => s.restoreProject);
+  const deleteProject = useProjectStore((s) => s.deleteProject);
+  const phase = project.phase ?? 'ideation';
+
+  const handleRestore = async (): Promise<void> => {
+    try {
+      await restoreProject(project.id);
+      toast.success({ title: '项目已恢复', description: '已移回项目列表' });
+    } catch (e) {
+      toast.error({ title: '恢复失败', description: (e as Error).message });
+    }
+  };
+
+  const handleDelete = (): void => {
+    void confirm({
+      title: '永久删除项目',
+      description: `「${project.title}」及其全部实验、版本和邮件将被删除，且不可撤销。`,
+      confirmText: '永久删除',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await deleteProject(project.id);
+          toast.success({ title: '项目已删除' });
+        } catch (e) {
+          toast.error({ title: '删除失败', description: (e as Error).message });
+        }
+      },
+    });
+  };
+
+  return (
+    <motion.li
+      layout="position"
+      variants={listItemVariants}
+      initial="hidden"
+      animate="visible"
+      exit="exit"
+      custom={index}
+      className="flex items-center gap-4 border-b border-hairline px-4 py-3 last:border-b-0"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-body-lg font-medium text-fg-strong">{project.title}</div>
+        <div className="mt-1 flex items-center gap-1.5 text-caption text-fg-subtle">
+          <Badge tone={phaseTone[phase]} dot>
+            {phaseConfig[phase]?.label ?? phase}
+          </Badge>
+          {project.target_venue && <Badge variant="outline">{project.target_venue}</Badge>}
+          <span className="ml-1">归档于 {ago(project.updated_at)}</span>
+        </div>
+      </div>
+      <Button size="sm" icon={<ArchiveRestore />} onClick={() => void handleRestore()}>
+        恢复
+      </Button>
+      <Tooltip content="永久删除">
+        <Button size="sm" variant="ghost-danger" icon={<Trash2 />} aria-label="永久删除" onClick={handleDelete} />
+      </Tooltip>
+    </motion.li>
+  );
+}
 
 function ArchivePageComp(): React.ReactElement {
-  const theme = useTheme();
-  const navigate = useNavigate();
   const archivedProjects = useProjectStore((s) => s.archivedProjects);
-  const archivedLoading = useProjectStore((s) => s.archivedLoading);
+  const loading = useProjectStore((s) => s.archivedLoading);
   const error = useProjectStore((s) => s.error);
   const fetchArchivedProjects = useProjectStore((s) => s.fetchArchivedProjects);
 
   useEffect(() => {
-    fetchArchivedProjects();
+    void fetchArchivedProjects();
   }, [fetchArchivedProjects]);
 
-  const handleRetry = (): void => {
-    fetchArchivedProjects();
-  };
-
   const renderContent = (): React.ReactNode => {
-    if (archivedLoading) {
-      return null;
-    }
-
+    if (loading && archivedProjects.length === 0) return <Skeleton className="h-[180px] rounded-lg" />;
     if (error) {
       return (
-        <Empty
+        <EmptyState
+          size="page"
+          icon={<CircleAlert />}
           title="加载失败"
           description={error}
-          type="page"
-          action={<Button onClick={handleRetry}>重试</Button>}
+          action={<Button onClick={() => void fetchArchivedProjects()}>重试</Button>}
         />
       );
     }
-
     if (archivedProjects.length === 0) {
       return (
-        <Empty
-          icon={Archive}
-          title="暂无归档项目"
-          description="归档后的项目会显示在这里，可随时恢复"
-          type="page"
+        <EmptyState
+          size="page"
+          icon={<Archive />}
+          title="没有归档的项目"
+          description="在项目卡片的菜单里选择「归档」，项目会移到这里，可随时恢复。"
         />
       );
     }
-
     return (
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {/* initial 默认 true：进入归档页时播放卡片入场动效；删除/恢复时仍走 exit */}
-        <AnimatePresence>
-          {archivedProjects.map((project, index) => (
-            <ArchiveCard key={project.id} project={project} index={index} />
-          ))}
-        </AnimatePresence>
-      </div>
+      <Panel flush>
+        <ul className="m-0 list-none p-0">
+          <AnimatePresence initial={false}>
+            {archivedProjects.map((project, index) => (
+              <ArchiveRow key={project.id} project={project} index={index} />
+            ))}
+          </AnimatePresence>
+        </ul>
+      </Panel>
     );
   };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        background: theme.colorBgLayout,
-        overflow: 'hidden',
-      }}
-    >
-      {/* Header bar — float down */}
-      <motion.div
-        variants={headerVariants}
-        initial="hidden"
-        animate="visible"
-        style={{
-          flexShrink: 0,
-          height: 56,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '0 24px',
-          borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-      >
-        <Button size="small" icon={<ArrowLeft size={16} />} onClick={() => navigate('/')}>
-          返回首页
-        </Button>
-        <div style={{ width: 1, height: 20, background: theme.colorBorderSecondary, flexShrink: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Archive size={18} style={{ color: theme.colorText }} />
-          <span
-            style={{
-              fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              fontSize: 15,
-              fontWeight: 700,
-              color: theme.colorText,
-              letterSpacing: '-0.01em',
-              lineHeight: 1,
-              display: 'inline-block',
-              transform: 'translateY(-1px)',
-            }}
-          >
-            归档
-          </span>
-          {archivedProjects.length > 0 && (
-            <span
-              style={{
-                fontSize: 12,
-                color: theme.colorTextTertiary,
-                fontWeight: 500,
-                marginLeft: 4,
-              }}
-            >
-              ({archivedProjects.length})
-            </span>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Scrollable content */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px 24px 32px',
-        }}
-      >
-        <div style={{ maxWidth: 960, margin: '0 auto' }}>{renderContent()}</div>
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[840px] px-8 pt-8 pb-12">
+        <PageHeader
+          title="归档"
+          description={
+            archivedProjects.length > 0
+              ? `${archivedProjects.length} 个已归档的项目。恢复后会回到项目列表。`
+              : '归档的项目不会出现在项目列表中。'
+          }
+          className="mb-6"
+        />
+        {renderContent()}
       </div>
     </div>
   );

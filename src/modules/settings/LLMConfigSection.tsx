@@ -1,9 +1,8 @@
-import { Form, FormItem, Input, InputPassword, Button, Select, toast } from '@lobehub/ui';
-import { Card } from 'antd';
-import { useTheme } from 'antd-style';
 import { useEffect, useState } from 'react';
-import { Zap } from 'lucide-react';
+import { Sparkles, Zap } from 'lucide-react';
 import type { LLMConfig } from '@shared/types';
+import { Button, Field, Input, PasswordInput, Select, toast } from '@renderer/ui';
+import { SettingsSection } from './SettingsSection';
 
 // ============ Provider 预设 ============
 // Base URL 已全网核实，参见各 provider 官方文档
@@ -158,181 +157,139 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
 
 const CUSTOM_PROVIDER_VALUE = 'openai-compatible';
 
-// 分组的 Select options
-const PROVIDER_OPTION_GROUPS = [
-  {
-    label: '国际',
-    options: PROVIDER_PRESETS.filter((p) => p.group === 'international'),
-  },
-  {
-    label: '国内',
-    options: PROVIDER_PRESETS.filter((p) => p.group === 'china'),
-  },
-  {
-    label: '本地',
-    options: PROVIDER_PRESETS.filter((p) => p.group === 'local'),
-  },
-  {
-    label: '自定义',
-    options: PROVIDER_PRESETS.filter((p) => p.group === 'custom'),
-  },
-].map((group) => ({
-  label: group.label,
-  options: group.options.map((p) => ({ label: p.label, value: p.value })),
-}));
+const GROUP_LABEL: Record<ProviderPreset['group'], string> = {
+  international: '国际',
+  china: '国内',
+  local: '本地',
+  custom: '自定义',
+};
 
-// Defaults used when no config exists in DB yet (per spec Section 4.9.1)
-// API key is NOT hardcoded here — it's seeded by the main process (database/db.ts)
-// and loaded via IPC. Renderer must never bundle real credentials.
-const DEFAULT_LLM_CONFIG: Partial<LLMConfig> = {
+const PROVIDER_OPTIONS = PROVIDER_PRESETS.map((p) => ({ value: p.value, label: p.label, group: GROUP_LABEL[p.group] }));
+
+// API key is never bundled — the main process seeds it and the renderer loads it via IPC.
+const DEFAULT_LLM_CONFIG: LLMConfig = {
   provider: 'deepseek',
   api_key: '',
   model: 'deepseek-chat',
   base_url: 'https://api.deepseek.com/v1',
 };
 
-export function LLMConfigSection(): React.ReactElement | null {
-  const [form] = Form.useForm<LLMConfig>();
-  const [loading, setLoading] = useState(true);
+export function LLMConfigSection(): React.ReactElement {
+  const [values, setValues] = useState<LLMConfig | null>(null);
+  const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  // 同步当前选中的 provider，用于决定是否显示 Base URL 输入框
-  const [selectedProvider, setSelectedProvider] = useState<string>('');
-  const isCustomProvider = selectedProvider === CUSTOM_PROVIDER_VALUE;
-  const theme = useTheme();
 
-  // Load config from DB on mount — pre-fill form via setFieldsValue (NOT initialValue)
   useEffect(() => {
     let cancelled = false;
     window.api.db.llmConfig
       .get()
       .then((config) => {
-        if (cancelled) return;
-        const merged = config ?? DEFAULT_LLM_CONFIG;
-        form.setFieldsValue(merged);
-        setSelectedProvider(merged.provider ?? '');
-        setLoading(false);
+        if (!cancelled) setValues({ ...DEFAULT_LLM_CONFIG, ...(config ?? {}) });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setLoading(false);
-        toast.error({
-          title: '加载 LLM 配置失败',
-          description: err instanceof Error ? err.message : String(err),
-        });
+        setValues(DEFAULT_LLM_CONFIG);
+        toast.error({ title: '加载 LLM 配置失败', description: err instanceof Error ? err.message : String(err) });
       });
     return () => {
       cancelled = true;
     };
-  }, [form]);
+  }, []);
 
-  // 用户主动切换 provider 时，自动填充对应的 base URL 和默认 model
-  // 仅在用户主动切换时触发（不在初次加载时触发，避免覆盖已保存配置）
-  const handleProviderChange = (value: string): void => {
-    setSelectedProvider(value);
-    const preset = PROVIDER_PRESETS.find((p) => p.value === value);
-    if (!preset) return;
-    if (value === CUSTOM_PROVIDER_VALUE) {
-      // 自定义模式：清空 base URL，让用户填写
-      form.setFieldValue('base_url', '');
-      form.setFieldValue('model', '');
-    } else {
-      // 预设模式：填充 base URL 和默认 model
-      form.setFieldValue('base_url', preset.baseUrl);
-      form.setFieldValue('model', preset.defaultModel);
-    }
+  const set = <K extends keyof LLMConfig>(key: K, v: LLMConfig[K]): void =>
+    setValues((s) => (s ? { ...s, [key]: v } : s));
+
+  // Switching provider fills its base URL and default model; loading a saved config does not.
+  const handleProviderChange = (provider: string): void => {
+    const preset = PROVIDER_PRESETS.find((p) => p.value === provider);
+    setValues((s) =>
+      s && preset ? { ...s, provider, base_url: preset.baseUrl, model: preset.defaultModel } : s,
+    );
   };
 
-  const handleSave = async (values: LLMConfig): Promise<void> => {
+  const handleSave = async (): Promise<void> => {
+    if (!values) return;
+    setSaving(true);
     try {
       await window.api.db.llmConfig.update(values);
       toast.success({ title: 'LLM 配置已保存' });
     } catch (e: unknown) {
-      toast.error({
-        title: '保存失败',
-        description: e instanceof Error ? e.message : String(e),
-      });
+      toast.error({ title: '保存失败', description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleTestConnection = async (): Promise<void> => {
+  const handleTest = async (): Promise<void> => {
+    setTesting(true);
     try {
-      setTesting(true);
       const result = await window.api.llm.testConnection();
-      if (result.success) {
-        toast.success({ title: '连接成功', description: result.message });
-      } else {
-        toast.error({ title: '连接失败', description: result.message });
-      }
+      if (result.success) toast.success({ title: '连接成功', description: result.message });
+      else toast.error({ title: '连接失败', description: result.message });
     } catch (e: unknown) {
-      toast.error({
-        title: '连接失败',
-        description: e instanceof Error ? e.message : String(e),
-      });
+      toast.error({ title: '连接失败', description: e instanceof Error ? e.message : String(e) });
     } finally {
       setTesting(false);
     }
   };
 
-  if (loading) return null;
+  const isCustom = values?.provider === CUSTOM_PROVIDER_VALUE;
 
   return (
-    <Card
-      title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Zap size={16} />
-          LLM 配置
-        </span>
-      }
-      style={{
-        marginBottom: 12,
-        borderRadius: theme.borderRadiusLG ?? 12,
-      }}
-    >
-      <Form
-        form={form}
-        layout="vertical"
-        variant="filled"
-        onFinish={(values) => {
-          void handleSave(values);
-        }}
-      >
-        <FormItem name="provider" label="服务商">
-          <Select
-            options={PROVIDER_OPTION_GROUPS}
-            virtual={false}
-            onChange={handleProviderChange}
-          />
-        </FormItem>
-        <FormItem name="api_key" label="API Key">
-          <InputPassword placeholder="sk-..." autoComplete="off" />
-        </FormItem>
-        <FormItem name="model" label="模型">
-          <Input placeholder="deepseek-chat" />
-        </FormItem>
-        {/* 仅在「OpenAI Compatible (自定义)」模式下显示 Base URL 输入框
-            预设 provider 的 base URL 在切换时自动填充，用户无需手动设置 */}
-        <FormItem
-          name="base_url"
-          label="接口地址"
-          style={{ display: isCustomProvider ? undefined : 'none' }}
-        >
-          <Input placeholder="https://api.example.com/v1" />
-        </FormItem>
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          <Button type="primary" htmlType="submit">
-            保存
-          </Button>
-          <Button
-            icon={<Zap size={16} />}
-            loading={testing}
-            onClick={() => {
-              void handleTestConnection();
-            }}
-          >
+    <SettingsSection
+      id="llm"
+      title="AI 模型"
+      icon={<Sparkles />}
+      description="用于生成版本摘要、分类邮件。所有服务商都走 OpenAI 兼容接口，测试连接使用已保存的配置。"
+      loading={!values}
+      footer={
+        <>
+          <Button icon={<Zap />} loading={testing} onClick={() => void handleTest()}>
             测试连接
           </Button>
+          <Button variant="primary" loading={saving} onClick={() => void handleSave()}>
+            保存
+          </Button>
+        </>
+      }
+    >
+      {values && (
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="服务商">
+            {(id) => (
+              <Select id={id} value={values.provider} onChange={handleProviderChange} options={PROVIDER_OPTIONS} />
+            )}
+          </Field>
+          <Field label="模型">
+            {(id) => (
+              <Input id={id} placeholder="deepseek-chat" value={values.model} onChange={(e) => set('model', e.target.value)} />
+            )}
+          </Field>
+          <Field label="API Key" className="col-span-2">
+            {(id) => (
+              <PasswordInput
+                id={id}
+                placeholder="sk-…"
+                autoComplete="off"
+                value={values.api_key}
+                onChange={(e) => set('api_key', e.target.value)}
+              />
+            )}
+          </Field>
+          {isCustom && (
+            <Field label="接口地址" hint="OpenAI 兼容的 base URL，通常以 /v1 结尾。" className="col-span-2">
+              {(id) => (
+                <Input
+                  id={id}
+                  placeholder="https://api.example.com/v1"
+                  value={values.base_url ?? ''}
+                  onChange={(e) => set('base_url', e.target.value)}
+                />
+              )}
+            </Field>
+          )}
         </div>
-      </Form>
-    </Card>
+      )}
+    </SettingsSection>
   );
 }

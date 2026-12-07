@@ -218,6 +218,15 @@ export interface LatexFileNode {
   type: 'file' | 'directory';
   children?: LatexFileNode[];
   isMain?: boolean;
+  /** Last modification time (ISO). Set for notes. */
+  modifiedAt?: string;
+}
+
+/** A Markdown note's text, for export and the overview. */
+export interface NoteSnapshot {
+  path: string;
+  content: string;
+  modifiedAt: string;
 }
 
 // Status of the bundled Tectonic engine.
@@ -337,8 +346,17 @@ export const IPC_CHANNELS = {
   LATEX_SNAPSHOT_PROJECT: 'latex:snapshotProject',
   LATEX_RESTORE_VERSION: 'latex:restoreVersion',
 
-  WINDOW_MINIMIZE: 'window:minimize',
-  WINDOW_MAXIMIZE: 'window:maximize',
-  WINDOW_CLOSE: 'window:close',
-  WINDOW_IS_MAXIMIZED: 'window:isMaximized',
+  NOTES_LIST: 'notes:list',
+  NOTES_READ: 'notes:read',
+  NOTES_READ_BINARY: 'notes:readBinary',
+  NOTES_WRITE: 'notes:write',
+  NOTES_CREATE: 'notes:create',
+  NOTES_RENAME: 'notes:rename',
+  NOTES_DELETE: 'notes:delete',
+  NOTES_IMPORT_DIALOG: 'notes:importDialog',
+  NOTES_SAVE_IMAGE: 'notes:saveImage',
+  NOTES_SNAPSHOT: 'notes:snapshot',
+  NOTES_OPEN_FOLDER: 'notes:openFolder',
+
+  WINDOW_SET_THEME: 'window:setTheme',
 } as const;

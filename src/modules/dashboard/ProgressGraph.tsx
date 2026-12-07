@@ -1,17 +1,7 @@
 import '@xyflow/react/dist/style.css';
 import { memo, useEffect, useState, useCallback, useMemo } from 'react';
-import { motion } from 'motion/react';
-import { Tooltip, Empty, toast, Button } from '@lobehub/ui';
-import { Modal, Input, Select } from 'antd';
-import {
-  ChevronRight,
-  GitBranch,
-  ChevronLeft,
-  Check,
-  Target as TargetIcon,
-  Maximize2,
-} from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { Check, ChevronLeft, ChevronRight, GitBranch, Maximize2, MoreHorizontal, Route } from 'lucide-react';
+import { Badge, Button, Dialog, Field, Input, Menu, Panel, Select, Tooltip, cn, toast } from '@renderer/ui';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import {
@@ -31,6 +21,7 @@ import {
 
 import {
   phaseConfig,
+  phaseTone,
   nextPhaseOptions,
   TERMINAL_PHASES,
   BRANCHABLE_PHASES,
@@ -69,91 +60,69 @@ interface PhaseNodeData extends Record<string, unknown> {
 
 type PhaseRFNode = Node<PhaseNodeData, 'phaseNode'>;
 
-// ─── Custom node: React Flow default look + default handle style ───
-// Left/Right handles always present; Bottom source handle only when hasBranch.
-const PhaseNodeComponent = ({ data }: NodeProps<PhaseRFNode>): React.ReactElement => {
-  const token = useTheme();
-  const d = data;
-  const meta = phaseConfig[d.phase];
+// ─── Phase node ───
+// pending: dashed outline · in progress: ink chip with breathing accent dot
+// done: quiet surface with a check · skipped: faded, struck through.
+const PhaseNodeComponent = ({ data: d }: NodeProps<PhaseRFNode>): React.ReactElement => {
   const isInProgress = d.status === 'in_progress';
   const isDone = d.status === 'done';
   const isSkipped = d.status === 'skipped';
-
-  const borderColor = isInProgress
-    ? meta.bg
-    : isDone
-      ? token.colorText
-      : token.colorBorderSecondary;
+  const isPending = d.status === 'pending';
 
   return (
     <Tooltip
-      title={
-        <div style={{ fontSize: 12 }}>
-          <div style={{ fontWeight: 600, marginBottom: 2 }}>{d.tooltipTitle}</div>
-          <div style={{ opacity: 0.7 }}>更新于 {d.updatedLabel}</div>
-        </div>
+      content={
+        <span className="flex flex-col">
+          <span className="font-medium">{d.tooltipTitle}</span>
+          <span className="opacity-70">更新于 {d.updatedLabel}</span>
+        </span>
       }
-      placement="top"
     >
-      <motion.div
-        animate={{
-          boxShadow: isInProgress
-            ? [
-                `0 0 4px ${meta.bg}40`,
-                `0 0 12px ${meta.bg}99`,
-                `0 0 4px ${meta.bg}40`,
-              ]
-            : 'none',
-        }}
-        transition={
-          isInProgress
-            ? { duration: 2, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0 }
-        }
-        style={{
-          background: token.colorBgContainer,
-          border: `${isInProgress ? 2 : 1}px solid ${borderColor}`,
-          borderRadius: 8,
-          padding: '6px 12px',
-          fontSize: 12.5,
-          color: token.colorText,
-          width: NODE_WIDTH,
-          opacity: isSkipped ? 0.5 : 1,
-          boxSizing: 'border-box',
-          position: 'relative',
-        }}
+      <div
+        className={cn(
+          'relative flex h-8 items-center justify-center gap-1.5 rounded-sm px-3 text-body',
+          isInProgress && 'pp-btn-primary border font-medium',
+          isDone && 'pp-raised text-fg-strong',
+          isPending && 'border border-dashed border-line-strong bg-surface text-fg-muted',
+          isSkipped && 'bg-recessed text-fg-subtle line-through',
+        )}
+        style={{ width: NODE_WIDTH }}
       >
         <Handle type="target" position={Position.Left} id="left" />
-        <div style={{ textAlign: 'center', padding: '2px 0' }}>
-          <span style={{ fontWeight: isInProgress ? 600 : 500 }}>{d.belowLabel}</span>
-        </div>
+        {isInProgress && (
+          <span className="relative flex size-1.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+            <span className="relative inline-flex size-1.5 rounded-full bg-accent" />
+          </span>
+        )}
+        {isDone && <Check className="size-3.5 text-success" strokeWidth={2.25} />}
+        <span className="truncate">{d.belowLabel}</span>
         <Handle type="source" position={Position.Right} id="right" />
         {d.hasBranch && <Handle type="source" position={Position.Bottom} id="bottom" />}
-      </motion.div>
+      </div>
     </Tooltip>
   );
 };
 
 const nodeTypes: NodeTypes = { phaseNode: PhaseNodeComponent };
 
-// ─── Fit-view floating button (top-right of canvas) ───
 const FitViewButton = (): React.ReactElement => {
   const { fitView } = useReactFlow();
   return (
-    <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
-      <Tooltip title="适应窗口" placement="left">
+    <div className="absolute top-2 right-2 z-10">
+      <Tooltip content="适应窗口" side="left">
         <Button
-          size="small"
-          icon={<Maximize2 size={14} />}
-          onClick={() => fitView({ padding: 0.15, maxZoom: 1, duration: 300 })}
+          size="sm"
+          icon={<Maximize2 />}
+          aria-label="适应窗口"
+          onClick={() => void fitView({ padding: 0.15, maxZoom: 1, duration: 200 })}
         />
       </Tooltip>
     </div>
   );
 };
 
-function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): React.ReactElement | null {
-  const token = useTheme();
+function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElement | null {
   const [nodes, setNodes] = useState<ProgressNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [choiceModalOpen, setChoiceModalOpen] = useState(false);
@@ -305,8 +274,6 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
   const canGoBack = canGoBackFrom(nodes, currentNode);
 
   // ─── Build React Flow nodes & edges ───
-  const colorTextTertiary = token.colorTextTertiary;
-  const colorBorderSecondary = token.colorBorderSecondary;
   const { rfNodes, rfEdges, maxDepth } = useMemo(() => {
     const { positions, depthMap, parentIds, mainNodes, branchesByParent } = computeLayout(nodes);
 
@@ -345,7 +312,7 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
       targetHandle: string,
     ): Edge => {
       const lineDone = src.status === 'done' && tgt.status !== 'pending';
-      const color = lineDone ? colorTextTertiary : colorBorderSecondary;
+      const color = lineDone ? 'var(--pp-text-subtle)' : 'var(--pp-line-strong)';
       return {
         id: `e-${src.id}-${tgt.id}`,
         source: src.id,
@@ -353,9 +320,8 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
         sourceHandle,
         targetHandle,
         type: 'default',
-        animated: !lineDone,
-        style: { stroke: color, strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
+        style: { stroke: color, strokeWidth: 1.5, strokeDasharray: lineDone ? undefined : '4 4' },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
       };
     };
 
@@ -377,175 +343,163 @@ function ProgressGraphComp({ projectId, targetVenue }: ProgressGraphProps): Reac
     const maxDepth = computeMaxDepth(nodes, depthMap);
 
     return { rfNodes, rfEdges, maxDepth };
-  }, [nodes, colorTextTertiary, colorBorderSecondary]);
+  }, [nodes]);
 
-  if (loading) return null;
+  if (loading) return <div className="h-[220px] rounded-lg bg-elevated ring-1 ring-line" />;
 
-  if (nodes.length === 0) {
-    return <Empty title="暂无进度节点" description="项目初始化后将在此显示进度图" />;
-  }
-
-  const canvasHeight = Math.min(360, Math.max(120, 70 + maxDepth * NODE_UNIT_Y));
-  const btnSize = 'small';
-  const btnStyle: React.CSSProperties = { fontSize: 12 };
+  const canvasHeight = Math.min(360, Math.max(132, 84 + maxDepth * NODE_UNIT_Y));
+  const nextLabel = options.length === 1 ? phaseConfig[options[0]]?.label : undefined;
 
   return (
     <ReactFlowProvider>
-      <div
-        style={{
-          padding: 16,
-          borderRadius: 12,
-          border: `1px solid ${token.colorBorderSecondary}`,
-          background: `linear-gradient(135deg, ${token.colorBgContainer} 0%, ${token.colorBgElevated} 100%)`,
-        }}
+      <Panel
+        title="研究进度"
+        icon={<Route />}
+        flush
+        extra={
+          <>
+            {currentPhase && (
+              <span className="mr-1 flex items-center gap-1.5 text-caption text-fg-muted">
+                当前
+                <Badge tone={phaseTone[currentPhase]} dot>
+                  {phaseConfig[currentPhase]?.label}
+                </Badge>
+              </span>
+            )}
+            <Tooltip content="退回上一阶段">
+              <Button size="sm" icon={<ChevronLeft />} aria-label="上一阶段" onClick={handleGoBack} disabled={!canGoBack} />
+            </Tooltip>
+            <Button
+              size="sm"
+              variant="primary"
+              trailing={<ChevronRight />}
+              onClick={handleAdvance}
+              disabled={!canAdvance}
+            >
+              {nextLabel ? `推进到${nextLabel}` : '下一阶段'}
+            </Button>
+            <Menu
+              trigger={<Button size="sm" variant="ghost" icon={<MoreHorizontal />} aria-label="更多操作" />}
+              items={[
+                {
+                  key: 'branch',
+                  label: '旁生分支（转投）',
+                  icon: <GitBranch />,
+                  disabled: !canBranch,
+                  onSelect: handleOpenBranchModal,
+                },
+                {
+                  key: 'end',
+                  label: '结束流转',
+                  icon: <Check />,
+                  disabled: !currentNode,
+                  onSelect: () => void handleEndFlow(),
+                },
+              ]}
+            />
+          </>
+        }
       >
-        {/* ─── Toolbar ─── */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            marginBottom: 16,
-            flexWrap: 'wrap',
-          }}
-        >
-          {targetVenue && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: token.colorTextSecondary }}>
-              <TargetIcon size={14} style={{ color: token.colorPrimary }} />
-              <span>Target:</span>
-              <span style={{ fontWeight: 600, color: token.colorText }}>{targetVenue}</span>
+        <div className="pp-flow relative overflow-hidden rounded-md" style={{ height: canvasHeight }}>
+          {nodes.length === 0 ? (
+            <div className="flex h-full items-center justify-center text-body text-fg-subtle">
+              项目初始化后将在此显示进度
             </div>
+          ) : (
+            <>
+              <ReactFlow
+                nodes={rfNodes}
+                edges={rfEdges}
+                nodeTypes={nodeTypes}
+                fitView
+                fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+                minZoom={0.3}
+                maxZoom={1.5}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                nodesFocusable={false}
+                elementsSelectable={false}
+                panOnDrag
+                panOnScroll
+                zoomOnScroll={false}
+                zoomOnPinch
+                zoomOnDoubleClick={false}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--pp-line)" />
+              </ReactFlow>
+              <FitViewButton />
+            </>
           )}
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Button size={btnSize} icon={<ChevronLeft size={14} />} onClick={handleGoBack} disabled={!canGoBack} style={btnStyle}>
-              上一阶段
-            </Button>
-            <Button size={btnSize} icon={<ChevronRight size={14} />} onClick={handleAdvance} disabled={!canAdvance} style={btnStyle}>
-              下一阶段
-            </Button>
-            <Button size={btnSize} icon={<GitBranch size={14} />} onClick={handleOpenBranchModal} disabled={!canBranch} style={btnStyle}>
-              旁生分支
-            </Button>
-            <Button size={btnSize} icon={<Check size={14} />} onClick={handleEndFlow} disabled={!currentNode} style={btnStyle}>
-              结束流转
-            </Button>
-          </div>
         </div>
+      </Panel>
 
-        {/* ─── React Flow canvas ─── */}
-        <div
-          style={{
-            position: 'relative',
-            height: canvasHeight,
-            borderRadius: 8,
-            overflow: 'hidden',
-            background: token.colorBgLayout,
-          }}
-        >
-          <ReactFlow
-            nodes={rfNodes}
-            edges={rfEdges}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-            minZoom={0.3}
-            maxZoom={1.5}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            nodesFocusable={false}
-            elementsSelectable={false}
-            panOnDrag
-            panOnScroll
-            zoomOnScroll={false}
-            zoomOnPinch
-            zoomOnDoubleClick={false}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1} color={token.colorBorderSecondary} />
-          </ReactFlow>
-
-          <FitViewButton />
+      <Dialog
+        open={choiceModalOpen}
+        onClose={() => setChoiceModalOpen(false)}
+        title="选择下一阶段"
+        description="投稿后的结果决定接下来的流程。"
+        size="sm"
+      >
+        <div className="flex flex-col gap-2">
+          {choiceOptions.map((phase) => (
+            <button
+              key={phase}
+              type="button"
+              onClick={() => {
+                setChoiceModalOpen(false);
+                void advanceTo(phase);
+              }}
+              className="pp-btn pp-btn-secondary flex h-10 w-full items-center gap-2.5 rounded-sm border px-3 text-body-lg font-medium"
+            >
+              <Badge tone={phaseTone[phase]} dot>
+                {phaseConfig[phase].label}
+              </Badge>
+              <ChevronRight className="ml-auto size-4 text-fg-subtle" />
+            </button>
+          ))}
         </div>
+      </Dialog>
 
-        {/* ─── Choice modal ─── */}
-        <Modal
-          title="选择下一阶段"
-          open={choiceModalOpen}
-          onCancel={() => setChoiceModalOpen(false)}
-          footer={null}
-          width={360}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
-            {choiceOptions.map((phase) => {
-              const meta = phaseConfig[phase];
-              return (
-                <button
-                  key={phase}
-                  onClick={() => {
-                    setChoiceModalOpen(false);
-                    void advanceTo(phase);
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '12px 16px',
-                    borderRadius: 8,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    background: token.colorBgContainer,
-                    cursor: 'pointer',
-                    fontSize: 14,
-                    fontWeight: 500,
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = token.colorFillQuaternary; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = token.colorBgContainer; }}
-                >
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: meta.bg, flexShrink: 0 }} />
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
-        </Modal>
-
-        {/* ─── Branch creation modal ─── */}
-        <Modal
-          title="旁生分支 — 转投"
-          open={branchModalOpen}
-          onCancel={() => setBranchModalOpen(false)}
-          onOk={handleCreateBranch}
-          okText="创建"
-          cancelText="取消"
-          width={400}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 13, marginBottom: 4, color: token.colorTextSecondary }}>分支名称</div>
+      <Dialog
+        open={branchModalOpen}
+        onClose={() => setBranchModalOpen(false)}
+        title="旁生分支"
+        description="被拒稿后转投其他会议或期刊，会从当前节点分出一条新路径。"
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setBranchModalOpen(false)}>取消</Button>
+            <Button variant="primary" onClick={handleCreateBranch} disabled={!branchLabel.trim()}>
+              创建分支
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <Field label="分支名称" required>
+            {(id) => (
               <Input
-                placeholder="如：转投 CVPR 2024"
+                id={id}
+                placeholder="如：转投 CVPR 2025"
                 value={branchLabel}
                 onChange={(e) => setBranchLabel(e.target.value)}
                 autoFocus
               />
-            </div>
-            <div>
-              <div style={{ fontSize: 13, marginBottom: 4, color: token.colorTextSecondary }}>转投起始阶段</div>
+            )}
+          </Field>
+          <Field label="起始阶段">
+            {(id) => (
               <Select
+                id={id}
                 value={branchStartPhase}
-                onChange={(v) => setBranchStartPhase(v)}
-                style={{ width: '100%' }}
-                virtual={false}
-                options={BRANCH_START_PHASES.map((phase) => ({
-                  value: phase,
-                  label: phaseConfig[phase].label,
-                }))}
+                onChange={setBranchStartPhase}
+                options={BRANCH_START_PHASES.map((phase) => ({ value: phase, label: phaseConfig[phase].label }))}
               />
-            </div>
-          </div>
-        </Modal>
-      </div>
+            )}
+          </Field>
+        </div>
+      </Dialog>
     </ReactFlowProvider>
   );
 }

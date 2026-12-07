@@ -1,45 +1,28 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Button, Empty, SearchBar, Segmented, toast } from '@lobehub/ui';
-import { Plus, Search, Table as TableIcon, LayoutGrid, FlaskConical } from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { CircleAlert, FlaskConical, LayoutGrid, Plus, Rows3, SearchX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { useTheme } from 'antd-style';
-import { pageVariants } from '@renderer/lib/motion';
+import type { Experiment, ExperimentType } from '@shared/types';
+import { Button, EmptyState, Page, Panel, SearchInput, Segmented, Select, Skeleton } from '@renderer/ui';
 import { useExperimentStore } from './store';
 import type { ExperimentViewMode } from './store';
 import { ExperimentTable } from './ExperimentTable';
 import { ExperimentCard } from './ExperimentCard';
 import { ExperimentDetail } from './ExperimentDetail';
 import { AddExperimentModal } from './AddExperimentModal';
-import type { Experiment } from '@shared/types';
+import { EXPERIMENT_TYPES, EXPERIMENT_TYPE_META } from './experimentTypes';
 
-const SEARCH_DEBOUNCE_MS = 300;
-const SKELETON_CARDS = 6;
+const SEARCH_DEBOUNCE_MS = 200;
 
-const VIEW_OPTIONS: Array<{ label: React.ReactNode; value: ExperimentViewMode }> = [
-  { label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><TableIcon size={14} />表格</span>, value: 'table' },
-  { label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><LayoutGrid size={14} />卡片</span>, value: 'card' },
-];
+type TypeFilter = 'all' | ExperimentType;
 
-function matchesSearch(experiment: Experiment, query: string): boolean {
-  if (!query) return true;
-  const q = query.toLowerCase();
-  const haystack = [
-    experiment.name,
-    experiment.dataset ?? '',
-    experiment.model ?? '',
-    experiment.notes ?? '',
-    experiment.experiment_type,
-  ]
-    .join(' ')
-    .toLowerCase();
-  return haystack.includes(q);
+function matchesSearch(e: Experiment, q: string): boolean {
+  if (!q) return true;
+  return [e.name, e.dataset ?? '', e.model ?? '', e.notes ?? ''].join(' ').toLowerCase().includes(q.toLowerCase());
 }
 
 function ExperimentManagerPageComp(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
-  const theme = useTheme();
-
   const experiments = useExperimentStore((s) => s.experiments);
   const loading = useExperimentStore((s) => s.loading);
   const error = useExperimentStore((s) => s.error);
@@ -49,136 +32,95 @@ function ExperimentManagerPageComp(): React.ReactElement {
   const selectExperiment = useExperimentStore((s) => s.selectExperiment);
   const setViewMode = useExperimentStore((s) => s.setViewMode);
 
-  const [addModalOpen, setAddModalOpen] = useState(false);
-  const [inputValue, setInputValue] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
   useEffect(() => {
-    if (!id) return;
-    void loadExperiments(id);
+    if (id) void loadExperiments(id);
   }, [id, loadExperiments]);
 
   useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = setTimeout(() => {
-      setDebouncedQuery(inputValue);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, [inputValue]);
+    const t = setTimeout(() => setDebounced(query.trim()), query ? SEARCH_DEBOUNCE_MS : 0);
+    return () => clearTimeout(t);
+  }, [query]);
 
-  const filteredExperiments = useMemo(
-    () => experiments.filter((e) => matchesSearch(e, debouncedQuery)),
-    [experiments, debouncedQuery],
+  const filtered = useMemo(
+    () =>
+      experiments.filter(
+        (e) => (typeFilter === 'all' || e.experiment_type === typeFilter) && matchesSearch(e, debounced),
+      ),
+    [experiments, debounced, typeFilter],
   );
 
-  const selectedExperiment = useMemo(
-    () => experiments.find((e) => e.id === selectedId) ?? null,
-    [experiments, selectedId],
-  );
-
-  const handleSearchChange = (value: string): void => {
-    setInputValue(value);
-  };
-
-  const handleSearch = (value: string): void => {
-    setDebouncedQuery(value);
-  };
-
-  const handleRetry = (): void => {
-    if (!id) return;
-    void loadExperiments(id);
-  };
-
-  const handleOpenDetail = (experimentId: string): void => {
-    selectExperiment(experimentId);
-  };
-
-  const handleCloseDetail = (): void => {
-    selectExperiment(null);
-  };
-
-  const handleAddClick = (): void => {
-    if (!id) {
-      toast.error({ title: '无法创建实验', description: '未找到项目 ID' });
-      return;
-    }
-    setAddModalOpen(true);
-  };
+  const selected = useMemo(() => experiments.find((e) => e.id === selectedId) ?? null, [experiments, selectedId]);
+  const filtering = debounced !== '' || typeFilter !== 'all';
 
   const renderContent = (): React.ReactNode => {
-    if (loading) return null;
-
+    if (loading && experiments.length === 0) return <Skeleton className="h-[240px] rounded-lg" />;
     if (error) {
       return (
-        <Empty
-          title="加载失败"
-          description={error}
-          type="page"
-          action={<Button onClick={handleRetry}>重试</Button>}
-        />
+        <Panel>
+          <EmptyState
+            icon={<CircleAlert />}
+            title="实验加载失败"
+            description={error}
+            action={<Button onClick={() => id && void loadExperiments(id)}>重试</Button>}
+          />
+        </Panel>
       );
     }
-
-    // Search yielded no matches
-    if (debouncedQuery && filteredExperiments.length === 0) {
-      return (
-        <Empty
-          icon={Search}
-          title="未找到匹配实验"
-          description={`没有找到包含 "${debouncedQuery}" 的实验`}
-          type="page"
-        />
-      );
-    }
-
-    // No experiments at all
     if (experiments.length === 0) {
       return (
-        <Empty
-          icon={FlaskConical}
-          title="暂无实验"
-          description="点击上方「新建实验」按钮开始记录实验数据"
-          type="page"
-        />
+        <Panel>
+          <EmptyState
+            icon={<FlaskConical />}
+            title="记录第一个实验"
+            description="对比、消融、敏感性分析……把每次实验的数据集、方法和指标记下来，写论文时直接导出成表格。"
+            action={
+              <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
+                新建实验
+              </Button>
+            }
+          />
+        </Panel>
       );
     }
-
+    if (filtered.length === 0) {
+      return (
+        <Panel>
+          <EmptyState
+            icon={<SearchX />}
+            title="没有符合条件的实验"
+            action={
+              <Button
+                onClick={() => {
+                  setQuery('');
+                  setTypeFilter('all');
+                }}
+              >
+                清除筛选
+              </Button>
+            }
+          />
+        </Panel>
+      );
+    }
     if (viewMode === 'table') {
       return (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-          style={{ contain: 'layout paint' }}
-        >
-          <ExperimentTable experiments={filteredExperiments} onRowClick={handleOpenDetail} />
-        </motion.div>
+        <Panel flush>
+          <div className="overflow-hidden rounded-md">
+            <ExperimentTable experiments={filtered} onRowClick={selectExperiment} />
+          </div>
+        </Panel>
       );
     }
-
     return (
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-          gap: 12,
-        }}
-      >
-        <AnimatePresence initial={false}>
-          {filteredExperiments.map((experiment, index) => (
-            <ExperimentCard
-              key={experiment.id}
-              experiment={experiment}
-              index={index}
-              onClick={handleOpenDetail}
-            />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+        <AnimatePresence initial={false} mode="popLayout">
+          {filtered.map((e, i) => (
+            <ExperimentCard key={e.id} experiment={e} index={i} onClick={selectExperiment} />
           ))}
         </AnimatePresence>
       </div>
@@ -186,64 +128,59 @@ function ExperimentManagerPageComp(): React.ReactElement {
   };
 
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-      style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+    <Page
+      title="实验"
+      description={
+        experiments.length > 0 ? `${experiments.length} 个实验记录，点击查看结果与备注。` : '记录实验设置与结果。'
+      }
+      actions={
+        experiments.length > 0 && (
+          <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
+            新建实验
+          </Button>
+        )
+      }
     >
-      {/* Toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-          padding: '12px 12px',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          background: theme.colorBgContainer,
-        }}
-      >
-        <Button type="primary" icon={<Plus size={16} />} onClick={handleAddClick}>
-          新建实验
-        </Button>
-        <Segmented
-          options={VIEW_OPTIONS}
-          value={viewMode}
-          onChange={(value) => setViewMode(value as ExperimentViewMode)}
-        />
-        <div style={{ flex: 1, minWidth: 200, maxWidth: 320 }}>
-          <SearchBar
-            placeholder="搜索实验名称、数据集、模型..."
-            value={inputValue}
-            onInputChange={handleSearchChange}
-            onSearch={handleSearch}
-            spotlight
+      {experiments.length > 0 && (
+        <div className="flex items-center gap-2">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="搜索名称、数据集、模型"
+            wrapperClassName="w-[260px]"
+          />
+          <Select<TypeFilter>
+            className="w-[120px]"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: 'all', label: '全部类型' },
+              ...EXPERIMENT_TYPES.map((t) => ({ value: t, label: EXPERIMENT_TYPE_META[t].label })),
+            ]}
+          />
+          {filtering && (
+            <span className="pp-num ml-1 text-caption text-fg-muted">
+              {filtered.length} / {experiments.length}
+            </span>
+          )}
+          <Segmented<ExperimentViewMode>
+            aria-label="视图"
+            className="ml-auto"
+            value={viewMode}
+            onChange={setViewMode}
+            options={[
+              { value: 'table', label: '表格', icon: <Rows3 /> },
+              { value: 'card', label: '卡片', icon: <LayoutGrid /> },
+            ]}
           />
         </div>
-      </div>
+      )}
 
-      {/* Content */}
       {renderContent()}
 
-      {/* Detail modal */}
-      <ExperimentDetail
-        experiment={selectedExperiment}
-        open={selectedExperiment !== null}
-        onClose={handleCloseDetail}
-      />
-
-      {/* Add experiment modal */}
-      {id && (
-        <AddExperimentModal
-          projectId={id}
-          open={addModalOpen}
-          onClose={() => setAddModalOpen(false)}
-        />
-      )}
-    </motion.div>
+      <ExperimentDetail experiment={selected} open={selected !== null} onClose={() => selectExperiment(null)} />
+      {id && <AddExperimentModal projectId={id} open={addOpen} onClose={() => setAddOpen(false)} />}
+    </Page>
   );
 }
 

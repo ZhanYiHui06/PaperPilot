@@ -1,103 +1,64 @@
-import { Form, FormItem, Button, Segmented, toast } from '@lobehub/ui';
-import { Card } from 'antd';
-import { useTheme } from 'antd-style';
 import { useEffect, useState } from 'react';
-import { Palette } from 'lucide-react';
+import { Moon, Palette, Sun } from 'lucide-react';
 import type { AppConfig } from '@shared/types';
 import { useUIStore } from '@renderer/stores/uiStore';
+import { Segmented, toast } from '@renderer/ui';
+import { SettingsSection } from './SettingsSection';
 
-type ThemeValue = 'light' | 'dark';
+type ThemeValue = AppConfig['theme'];
 
-const THEME_OPTIONS: Array<{ label: string; value: ThemeValue }> = [
-  { label: '浅色', value: 'light' },
-  { label: '深色', value: 'dark' },
-];
-
-const DEFAULT_APP_CONFIG: AppConfig = {
-  theme: 'light',
-};
-
-export function AppearanceSection(): React.ReactElement | null {
-  const [form] = Form.useForm<AppConfig>();
-  const [loading, setLoading] = useState(true);
-  const theme = useTheme();
+/** Theme applies and saves on click — there is nothing to confirm. */
+export function AppearanceSection(): React.ReactElement {
+  const themeMode = useUIStore((s) => s.themeMode);
   const setThemeMode = useUIStore((s) => s.setThemeMode);
+  const [config, setConfig] = useState<AppConfig | null>(null);
 
-  // Load config from DB on mount — pre-fill form via setFieldsValue (NOT initialValue)
   useEffect(() => {
     let cancelled = false;
     window.api.db.appConfig
       .get()
-      .then((config) => {
-        if (cancelled) return;
-        const merged = { ...DEFAULT_APP_CONFIG, ...(config ?? {}) };
-        form.setFieldsValue(merged);
-        // Keep the global store in sync with the persisted value on first load.
-        setThemeMode(merged.theme);
-        setLoading(false);
+      .then((c) => {
+        if (!cancelled) setConfig({ theme: 'light', ...(c ?? {}) });
       })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setLoading(false);
-        toast.error({
-          title: '加载外观配置失败',
-          description: err instanceof Error ? err.message : String(err),
-        });
+      .catch(() => {
+        if (!cancelled) setConfig({ theme: themeMode });
       });
     return () => {
       cancelled = true;
     };
-  }, [form, setThemeMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const handleSave = async (values: AppConfig): Promise<void> => {
+  const change = async (theme: ThemeValue): Promise<void> => {
+    const prev = themeMode;
+    setThemeMode(theme);
     try {
-      await window.api.db.appConfig.save(values);
-      // Apply the theme immediately so the user sees the change without reload.
-      setThemeMode(values.theme);
-      toast.success({ title: '外观配置已保存' });
-    } catch (e: unknown) {
-      toast.error({
-        title: '保存失败',
-        description: e instanceof Error ? e.message : String(e),
-      });
+      const next = { ...(config ?? {}), theme } as AppConfig;
+      await window.api.db.appConfig.save(next);
+      setConfig(next);
+    } catch (e) {
+      setThemeMode(prev);
+      toast.error({ title: '保存失败', description: e instanceof Error ? e.message : String(e) });
     }
   };
 
-  if (loading) return null;
-
   return (
-    <Card
-      title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Palette size={16} />
-          外观
-        </span>
-      }
-      style={{
-        marginBottom: 12,
-        borderRadius: theme.borderRadiusLG ?? 12,
-      }}
-    >
-      <Form
-        form={form}
-        layout="vertical"
-        variant="filled"
-        onFinish={(values) => {
-          void handleSave(values);
-        }}
-      >
-        <FormItem name="theme" label="主题">
-          <Segmented
-            options={THEME_OPTIONS}
-            onChange={(value) => setThemeMode(value as ThemeValue)}
-          />
-        </FormItem>
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          <Button type="primary" htmlType="submit">
-            保存
-          </Button>
+    <SettingsSection id="appearance" title="外观" icon={<Palette />} loading={!config}>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-body font-medium text-fg">主题</div>
+          <p className="m-0 mt-0.5 text-caption text-fg-muted">切换后立即生效。</p>
         </div>
-      </Form>
-    </Card>
+        <Segmented<ThemeValue>
+          aria-label="主题"
+          value={themeMode}
+          onChange={(v) => void change(v)}
+          options={[
+            { value: 'light', label: '浅色', icon: <Sun /> },
+            { value: 'dark', label: '深色', icon: <Moon /> },
+          ]}
+        />
+      </div>
+    </SettingsSection>
   );
 }

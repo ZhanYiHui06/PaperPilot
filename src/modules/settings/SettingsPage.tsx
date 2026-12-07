@@ -1,15 +1,10 @@
-import { memo } from 'react';
-import { motion } from 'motion/react';
-import { Button } from '@lobehub/ui';
-import { ArrowLeft, Settings } from 'lucide-react';
-import { useTheme } from 'antd-style';
-import { useNavigate } from 'react-router-dom';
-import { headerVariants } from '@renderer/lib/motion';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Cpu, HardDrive, Mail, Palette, Sparkles } from 'lucide-react';
+import { PageHeader, cn } from '@renderer/ui';
 import { LLMConfigSection } from './LLMConfigSection';
 import { EmailConfigSection } from './EmailConfigSection';
-import { GitConfigSection } from './GitConfigSection';
+import { StorageSection } from './StorageSection';
 import { LatexEngineSection } from './LatexEngineSection';
-import { LatexStorageSection } from './LatexStorageSection';
 import { AppearanceSection } from './AppearanceSection';
 
 const GITHUB_URL = 'https://github.com/ZhanYiHui06/PaperPilot';
@@ -24,110 +19,88 @@ const GithubIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 );
 
+const SECTIONS = [
+  { id: 'llm', label: 'AI 模型', icon: Sparkles },
+  { id: 'email', label: '投稿邮箱', icon: Mail },
+  { id: 'latex', label: 'LaTeX 编译', icon: Cpu },
+  { id: 'storage', label: '存储位置', icon: HardDrive },
+  { id: 'appearance', label: '外观', icon: Palette },
+] as const;
+
+/** Index on the left, sections on the right; the index follows the scroll. */
 function SettingsPageComp(): React.ReactElement {
-  const theme = useTheme();
-  const navigate = useNavigate();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<string>(SECTIONS[0].id);
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActive(visible[0].target.id);
+      },
+      { root, rootMargin: '0px 0px -70% 0px' },
+    );
+    const t = window.setTimeout(() => {
+      SECTIONS.forEach((s) => {
+        const el = document.getElementById(s.id);
+        if (el) observer.observe(el);
+      });
+    }, 0);
+    return () => {
+      window.clearTimeout(t);
+      observer.disconnect();
+    };
+  }, []);
+
+  const jump = (id: string): void => {
+    setActive(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        background: theme.colorBgLayout,
-        overflow: 'hidden',
-      }}
-    >
-      {/* Header bar — float down */}
-      <motion.div
-        variants={headerVariants}
-        initial="hidden"
-        animate="visible"
-        style={{
-          flexShrink: 0,
-          height: 56,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '0 24px',
-          borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-      >
-        <Button
-          size="small"
-          icon={<ArrowLeft size={16} />}
-          onClick={() => navigate('/')}
-        >
-          返回首页
-        </Button>
-        <div style={{ width: 1, height: 20, background: theme.colorBorderSecondary, flexShrink: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Settings size={18} style={{ color: theme.colorText }} />
-          <span
-            style={{
-              fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              fontSize: 15,
-              fontWeight: 700,
-              color: theme.colorText,
-              letterSpacing: '-0.01em',
-              lineHeight: 1,
-              display: 'inline-block',
-              transform: 'translateY(-1px)',
-            }}
-          >
-            设置
-          </span>
-        </div>
-      </motion.div>
+    <div ref={scrollRef} className="h-full overflow-y-auto">
+      <div className="mx-auto grid max-w-[1000px] grid-cols-[168px_minmax(0,1fr)] gap-10 px-8 pt-8 pb-16">
+        <nav aria-label="设置分区" className="sticky top-8 flex h-fit flex-col gap-0.5 pt-[52px]">
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => jump(id)}
+              aria-current={active === id ? 'true' : undefined}
+              className={cn(
+                'flex h-8 cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2.5 text-left text-body transition-colors duration-100',
+                active === id ? 'bg-tint font-medium text-fg-strong' : 'text-fg-muted hover:bg-tint hover:text-fg-strong',
+              )}
+            >
+              <Icon className={cn('size-4', active === id ? 'text-accent' : 'text-fg-subtle')} />
+              {label}
+            </button>
+          ))}
+        </nav>
 
-      {/* Scrollable content */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px 24px 32px',
-        }}
-      >
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
+        <div className="flex min-w-0 flex-col gap-4">
+          <PageHeader title="设置" description="这些设置对所有项目生效。" className="mb-2" />
           <LLMConfigSection />
           <EmailConfigSection />
-          <GitConfigSection />
           <LatexEngineSection />
-          <LatexStorageSection />
+          <StorageSection />
           <AppearanceSection />
 
-          {/* Version footer */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              padding: '32px 0 8px',
-              color: theme.colorTextTertiary,
-              fontSize: 13,
-              fontFamily: 'Montserrat, sans-serif',
-            }}
-          >
+          <footer className="flex items-center justify-center gap-2.5 pt-6 text-caption text-fg-subtle">
             <span>PaperPilot Alpha 1.0</span>
-            <span style={{ opacity: 0.3 }}>·</span>
+            <span aria-hidden>·</span>
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                color: theme.colorTextTertiary,
-                transition: 'color 0.2s ease',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = theme.colorTextSecondary)}
-              onMouseLeave={(e) => (e.currentTarget.style.color = theme.colorTextTertiary)}
+              aria-label="GitHub"
+              className="inline-flex text-fg-subtle transition-colors duration-100 hover:text-fg"
             >
-              <GithubIcon size={15} />
+              <GithubIcon size={14} />
             </a>
-          </div>
+          </footer>
         </div>
       </div>
     </div>

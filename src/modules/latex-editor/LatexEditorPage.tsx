@@ -1,27 +1,34 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Button, Empty, toast } from '@lobehub/ui';
-import { AlertTriangle, PanelLeftClose, PanelLeftOpen, RotateCcw, Save, FileWarning, FileDiff } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import {
+  AlertTriangle,
+  Eye,
+  FileDiff,
+  History,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Play,
+  RotateCcw,
+  Save,
+} from 'lucide-react';
+import { Badge, Button, EmptyState, Page, Panel, Tooltip, cn, toast } from '@renderer/ui';
 import { useParams } from 'react-router-dom';
 import { useLatexEngineStore } from '@renderer/stores/latexEngineStore';
 import { FileViewer } from './FileViewer';
 import type { FileViewerHandle, FileKind } from './FileViewer';
 import { getFileKind } from './FileViewer';
 import { VersionDropdown } from './VersionDropdown';
-import { EditorToolbar } from './EditorToolbar';
 import { PreviewPanel } from './PreviewPanel';
 import type { CompilePhase } from './PreviewPanel';
 import { SaveVersionModal } from './SaveVersionModal';
 import { VersionDiffModal } from './VersionDiffModal';
 import { FileTreePanel } from './FileTreePanel';
 import { useLatexEditorStore } from './store';
-import { pageVariants } from '@renderer/lib/motion';
+import { TRANSITIONS } from '@renderer/lib/motion';
 import type { LatexFileNode, LatexEngineType } from '@shared/types';
 
 function LatexEditorPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
-  const theme = useTheme();
 
   const editorRef = useRef<FileViewerHandle>(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -49,7 +56,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const [fileLoading, setFileLoading] = useState(false);
   const [fileDirty, setFileDirty] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [fileTreeCollapsed, setFileTreeCollapsed] = useState(false);
+  const [fileTreeCollapsed, setFileTreeCollapsed] = useState(() => window.innerWidth < 1280);
 
   // ---- LaTeX engine state (global — persists across page navigations) ----
   const engineStatus = useLatexEngineStore((s) => s.engineStatus);
@@ -115,7 +122,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
         }
         setFileDirty(false);
       } catch (e) {
-        toast.error({ title: '打开文件失败', description: (e as Error).message });
+        toast.error({
+          title: '打开文件失败',
+          description: (e as Error).message,
+        });
       } finally {
         setFileLoading(false);
       }
@@ -160,7 +170,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
           await window.api.latex.writeFile(projectId, activeFile, editorContent);
           setFileDirty(false);
         } catch (e) {
-          toast.error({ title: '自动保存失败', description: (e as Error).message });
+          toast.error({
+            title: '自动保存失败',
+            description: (e as Error).message,
+          });
         }
       }
       setActiveFile(filePath);
@@ -197,7 +210,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
 
   const handleSaveFile = useCallback(async () => {
     if (!projectId || !activeFile) {
-      toast.info({ title: '没有可保存的文件', description: '请先选择或导入一个文件' });
+      toast.info({
+        title: '没有可保存的文件',
+        description: '请先选择或导入一个文件',
+      });
       return;
     }
     if (activeFileKind !== 'text') {
@@ -232,24 +248,21 @@ function LatexEditorPageComp(): React.ReactElement | null {
   }, [handleSaveFile]);
 
   // Ask LLM to analyze a failed compile log and surface the likely root cause.
-  const analyzeCompileError = useCallback(
-    async (log: string) => {
-      if (!log.trim()) return;
-      setAnalyzingError(true);
-      setErrorAnalysis('');
-      try {
-        const analysis = await window.api.llm.summarize('latex_error', log);
-        if (analysis.trim()) {
-          setErrorAnalysis(analysis.trim());
-        }
-      } catch {
-        // LLM analysis is best-effort — silently skip on failure
-      } finally {
-        setAnalyzingError(false);
+  const analyzeCompileError = useCallback(async (log: string) => {
+    if (!log.trim()) return;
+    setAnalyzingError(true);
+    setErrorAnalysis('');
+    try {
+      const analysis = await window.api.llm.summarize('latex_error', log);
+      if (analysis.trim()) {
+        setErrorAnalysis(analysis.trim());
       }
-    },
-    [],
-  );
+    } catch {
+      // LLM analysis is best-effort — silently skip on failure
+    } finally {
+      setAnalyzingError(false);
+    }
+  }, []);
 
   const runCompile = useCallback(async () => {
     if (!projectId) return;
@@ -260,7 +273,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
         await window.api.latex.writeFile(projectId, activeFile, editorContent);
         setFileDirty(false);
       } catch (e) {
-        toast.error({ title: '编译前自动保存失败', description: (e as Error).message });
+        toast.error({
+          title: '编译前自动保存失败',
+          description: (e as Error).message,
+        });
         return;
       }
     }
@@ -280,7 +296,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
         result = await window.api.latex.compileProject(projectId, mainFile);
       } else {
         if (!editorContent.trim()) {
-          toast.warning({ title: '编辑器内容为空', description: '请先导入 LaTeX 模板或输入内容' });
+          toast.warning({
+            title: '编辑器内容为空',
+            description: '请先导入 LaTeX 模板或输入内容',
+          });
           setCompilePhase('idle');
           return;
         }
@@ -328,7 +347,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
     try {
       await installEngine();
       const status = useLatexEngineStore.getState().engineStatus;
-      toast.success({ title: 'Tectonic 引擎安装完成', description: `版本 ${status?.version ?? ''}` });
+      toast.success({
+        title: 'Tectonic 引擎安装完成',
+        description: `版本 ${status?.version ?? ''}`,
+      });
     } catch (e) {
       toast.error({ title: '引擎安装失败', description: (e as Error).message });
     }
@@ -365,9 +387,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       setFiles(result.files);
       setMainFile(result.mainFile);
       const stillExists = activeFile ? flattenFilePaths(result.files).includes(activeFile) : false;
-      const next = stillExists
-        ? activeFile
-        : (result.mainFile ?? findFirstTexFile(result.files));
+      const next = stillExists ? activeFile : (result.mainFile ?? findFirstTexFile(result.files));
       setActiveFile(next ?? null);
       if (next) {
         await loadFileContent(next);
@@ -384,216 +404,125 @@ function LatexEditorPageComp(): React.ReactElement | null {
   };
 
   if (!projectId) {
-    return (
-      <div style={{ padding: 24, display: 'flex', justifyContent: 'center' }}>
-        <Empty title="参数错误" description="未提供项目 ID" type="page" />
-      </div>
-    );
+    return <EmptyState size="page" title="参数错误" description="未提供项目 ID" />;
   }
 
   if (loading && versions.length === 0) {
     return null;
   }
 
-  // Active file display name (last path segment)
   const activeFileName = activeFile ? activeFile.split('/').pop() : null;
-
+  const activeDir = activeFile && activeFile.includes('/') ? activeFile.slice(0, activeFile.lastIndexOf('/') + 1) : '';
   const selectedVersion = versions.find((v) => v.id === selectedVersionId) ?? null;
 
+  const leading = (
+    <>
+      <Tooltip content={fileTreeCollapsed ? '显示文件' : '隐藏文件'}>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={fileTreeCollapsed ? '显示文件' : '隐藏文件'}
+          icon={fileTreeCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          onClick={() => setFileTreeCollapsed((v) => !v)}
+        />
+      </Tooltip>
+      {activeFile ? (
+        <span className="flex min-w-0 items-center gap-1.5 text-body" title={activeFile}>
+          {activeDir && <span className="truncate text-fg-subtle">{activeDir}</span>}
+          <span className="shrink-0 font-medium text-fg-strong">{activeFileName}</span>
+          {activeFileKind !== 'text' && <Badge>只读</Badge>}
+          {fileDirty && activeFileKind === 'text' && (
+            <span className="size-1.5 shrink-0 rounded-full bg-accent" title="有未保存的修改" aria-label="未保存" />
+          )}
+        </span>
+      ) : (
+        <span className="truncate text-body text-fg-subtle">未打开文件</span>
+      )}
+    </>
+  );
+
+  const compileBusy = compilePhase === 'compiling' || engineInstalling || importing;
+
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflow: 'hidden',
-        background: theme.colorBgLayout,
-      }}
-    >
-      <EditorToolbar
-        onCompile={handleCompile}
-        onSave={() => void handleSaveFile()}
-        onSaveVersion={() => void handleSaveVersion()}
-        saving={saving}
-        savingVersion={saving}
-        compiling={compilePhase === 'compiling' || engineInstalling || importing}
-        extraButtons={
-          <Button
-            icon={<FileDiff size={16} />}
-            disabled={!selectedVersion}
-            onClick={() => setDiffModalOpen(true)}
-          >
-            对比 / 恢复
-          </Button>
-        }
-        versionSelector={
+    <Page
+      layout="fill"
+      width="full"
+      title="写作"
+      description="编辑 LaTeX 工程、编译预览，并为整个工程记录版本。"
+      bodyClassName="flex-col"
+      actions={
+        <>
           <VersionDropdown
             versions={versions}
             selectedId={selectedVersionId}
             loading={loading}
             onChange={handleVersionChange}
           />
-        }
-      />
-
-      {/* Error banner (non-blocking — editor still usable) */}
+          <Tooltip content="与当前文件对比，或恢复到这个版本">
+            <Button icon={<FileDiff />} disabled={!selectedVersion} onClick={() => setDiffModalOpen(true)}>
+              对比 / 恢复
+            </Button>
+          </Tooltip>
+          <Tooltip content="把当前所有文件存为一个版本快照">
+            <Button icon={<History />} loading={saving} onClick={() => void handleSaveVersion()}>
+              记录版本
+            </Button>
+          </Tooltip>
+        </>
+      }
+    >
       {error && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 16px',
-            background: theme.colorWarningBg,
-            borderBottom: `1px solid ${theme.colorWarningBorder}`,
-            color: theme.colorWarningText,
-            fontSize: 13,
-            flexShrink: 0,
-          }}
-        >
-          <AlertTriangle size={14} />
-          <span style={{ flex: 1 }}>{error}</span>
-          <Button size="small" icon={<RotateCcw size={14} />} onClick={handleRetry}>
+        <div className="flex shrink-0 items-center gap-2 rounded-md bg-warning-soft px-3 py-1.5 text-body text-warning ring-1 ring-warning/25">
+          <AlertTriangle className="size-3.5" />
+          <span className="flex-1">{error}</span>
+          <Button size="sm" icon={<RotateCcw />} onClick={handleRetry}>
             重试
           </Button>
         </div>
       )}
 
-      {/* Split view — FileTree | Editor | Preview */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden', gap: 12 }}>
-        {/* File tree panel — collapsible with width animation */}
-        <motion.div
-          animate={{
-            width: fileTreeCollapsed ? 0 : 240,
-            opacity: fileTreeCollapsed ? 0 : 1,
-          }}
-          transition={{
-            width: { duration: 0.25, ease: [0.4, 0, 0.2, 1] },
-            opacity: { duration: fileTreeCollapsed ? 0.1 : 0.15, ease: [0.4, 0, 0.2, 1] },
-          }}
-          style={{ flexShrink: 0, overflow: 'hidden', willChange: 'width, opacity' }}
-        >
-          <div
-            style={{
-              width: 240,
-              border: `1px solid ${theme.colorBorderSecondary}`,
-              borderRadius: 8,
-              overflow: 'hidden',
-              background: theme.colorBgContainer,
-            }}
-          >
-            <FileTreePanel
-              projectId={projectId}
-              files={files}
-              mainFile={mainFile}
-              activeFile={activeFile}
-              onFileSelect={(p) => void handleFileSelect(p)}
-              onRefresh={() => void refreshFiles()}
-              onImportZip={handleImportZip}
-            />
-          </div>
-        </motion.div>
-
-        {/* Editor + Preview columns */}
-        <div style={{ flex: 1, display: 'flex', gap: 12, minWidth: 0 }}>
-          {/* Editor column */}
-          <div
-            style={{
-              flex: '1 1 0%',
-              minWidth: 0,
-              border: `1px solid ${theme.colorBorderSecondary}`,
-              borderRadius: 8,
-              overflow: 'hidden',
-              background: theme.colorBgContainer,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* Editor header: collapse toggle + active file path + dirty indicator */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '0 12px',
-                height: 40,
-                boxSizing: 'border-box',
-                borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-                fontSize: 12,
-                color: theme.colorTextSecondary,
-                flexShrink: 0,
-                background: theme.colorBgContainer,
-              }}
-            >
-              <button
-                onClick={() => setFileTreeCollapsed((v) => !v)}
-                title={fileTreeCollapsed ? '展开文件树' : '收起文件树'}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 24,
-                  height: 24,
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  borderRadius: 4,
-                  color: theme.colorTextSecondary,
-                  flexShrink: 0,
-                  marginLeft: -4,
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = theme.colorFillTertiary;
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
-                }}
+      <div className="flex min-h-0 flex-1 gap-4">
+        <Panel
+          flush
+          scroll
+          className="flex-[1.4]"
+          title={<span className="flex min-w-0 items-center gap-1.5">{leading}</span>}
+          extra={
+            <Tooltip content="保存文件" shortcut={IS_MAC ? '⌘S' : 'Ctrl+S'}>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Save />}
+                loading={saving}
+                disabled={!activeFile || activeFileKind !== 'text'}
+                onClick={() => void handleSaveFile()}
               >
-                {fileTreeCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-              </button>
-              {activeFile ? (
-                <>
-                  <span style={{ fontWeight: 500, color: theme.colorText }}>
-                    {activeFileName}
-                  </span>
-                  {activeFileKind !== 'text' && (
-                    <span
-                      style={{
-                        fontSize: 11,
-                        padding: '1px 6px',
-                        borderRadius: 4,
-                        background: theme.colorFillSecondary,
-                        color: theme.colorTextSecondary,
-                      }}
-                    >
-                      只读
-                    </span>
-                  )}
-                  {fileDirty && activeFileKind === 'text' && (
-                    <span
-                      style={{
-                        color: theme.colorWarning,
-                        fontSize: 14,
-                        lineHeight: 1,
-                        marginLeft: 2,
-                      }}
-                      title="未保存的修改"
-                    >
-                      ●
-                    </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  <FileWarning size={12} />
-                  <span>未打开文件 — 请从左侧文件树选择或导入 LaTeX 模板</span>
-                </>
-              )}
+                保存
+              </Button>
+            </Tooltip>
+          }
+          bodyClassName="flex overflow-hidden"
+        >
+          <motion.aside
+            initial={false}
+            animate={{ width: fileTreeCollapsed ? 0 : 208 }}
+            transition={TRANSITIONS.move}
+            className={cn('shrink-0 overflow-hidden', !fileTreeCollapsed && 'border-r border-hairline')}
+          >
+            <div className="h-full w-[208px]">
+              <FileTreePanel
+                projectId={projectId}
+                files={files}
+                activeFile={activeFile}
+                onFileSelect={(p) => void handleFileSelect(p)}
+                onRefresh={() => void refreshFiles()}
+                onImportZip={handleImportZip}
+              />
             </div>
-            <div style={{ flex: 1, overflow: 'hidden' }}>
+          </motion.aside>
+
+          <section className="min-w-0 flex-1">
+            {activeFile || fileLoading ? (
               <FileViewer
                 ref={editorRef}
                 filePath={activeFile}
@@ -603,44 +532,49 @@ function LatexEditorPageComp(): React.ReactElement | null {
                 loading={fileLoading}
                 onChange={handleEditorChange}
               />
-            </div>
-          </div>
+            ) : (
+              <EmptyState
+                size="page"
+                className="h-full"
+                title="还没有打开文件"
+                description="从左侧选择文件，或导入一个 LaTeX 模板压缩包开始写作。"
+              />
+            )}
+          </section>
+        </Panel>
 
-          {/* Preview column */}
-          <div
-            style={{
-              flex: '1 1 0%',
-              minWidth: 0,
-              border: `1px solid ${theme.colorBorderSecondary}`,
-              borderRadius: 8,
-              overflow: 'hidden',
-            }}
-          >
-            <PreviewPanel
-              engineStatus={engineStatus}
-              engineType={engineType}
-              engineInstalling={engineInstalling}
-              engineProgress={engineProgress}
-              engineError={engineError}
-              compilePhase={compilePhase}
-              compileLog={compileLog}
-              compileErrors={compileErrors}
-              pdfBase64={pdfBase64}
-              errorAnalysis={errorAnalysis}
-              analyzingError={analyzingError}
-              onInstallEngine={() => void handleInstallEngine()}
-              onRetryCompile={() => void runCompile()}
-            />
-          </div>
-        </div>
+        <Panel
+          flush
+          scroll
+          className="flex-1"
+          title="预览"
+          icon={<Eye />}
+          extra={
+            <Button size="sm" variant="primary" icon={<Play />} loading={compileBusy} onClick={handleCompile}>
+              编译
+            </Button>
+          }
+          bodyClassName="overflow-hidden"
+        >
+          <PreviewPanel
+            engineStatus={engineStatus}
+            engineType={engineType}
+            engineInstalling={engineInstalling}
+            engineProgress={engineProgress}
+            engineError={engineError}
+            compilePhase={compilePhase}
+            compileLog={compileLog}
+            compileErrors={compileErrors}
+            pdfBase64={pdfBase64}
+            errorAnalysis={errorAnalysis}
+            analyzingError={analyzingError}
+            onInstallEngine={() => void handleInstallEngine()}
+            onRetryCompile={() => void runCompile()}
+          />
+        </Panel>
       </div>
 
-      <SaveVersionModal
-        projectId={projectId}
-        open={saveModalOpen}
-        onClose={() => setSaveModalOpen(false)}
-      />
-
+      <SaveVersionModal projectId={projectId} open={saveModalOpen} onClose={() => setSaveModalOpen(false)} />
       <VersionDiffModal
         projectId={projectId}
         version={selectedVersion}
@@ -648,9 +582,11 @@ function LatexEditorPageComp(): React.ReactElement | null {
         onClose={() => setDiffModalOpen(false)}
         onRestored={() => void handleVersionRestored()}
       />
-    </motion.div>
+    </Page>
   );
 }
+
+const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 
 // Helper: find the first .tex file in the tree (depth-first)
 function findFirstTexFile(nodes: LatexFileNode[]): string | null {

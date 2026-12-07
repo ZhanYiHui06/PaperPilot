@@ -28,6 +28,7 @@ import type {
   LatexEngineInfo,
   LatexEngineType,
   LatexFileNode,
+  NoteSnapshot,
 } from '../shared/types';
 
 const api = {
@@ -238,28 +239,34 @@ const api = {
     // Get the filesystem path of a dropped File object (Electron drag-and-drop).
     getFilePath: (file: File): string => webUtils.getPathForFile(file),
   },
+  notes: {
+    list: (projectId: string): Promise<LatexFileNode[]> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_LIST, projectId),
+    read: (projectId: string, path: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_READ, projectId, path),
+    readBinary: (projectId: string, path: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_READ_BINARY, projectId, path),
+    write: (projectId: string, path: string, content: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_WRITE, projectId, path, content),
+    /** Returns the created path (".md" is added to names without an extension). */
+    create: (projectId: string, path: string, isDirectory: boolean): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_CREATE, projectId, path, isDirectory),
+    rename: (projectId: string, oldPath: string, newPath: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_RENAME, projectId, oldPath, newPath),
+    delete: (projectId: string, path: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_DELETE, projectId, path),
+    importDialog: (projectId: string): Promise<string[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_IMPORT_DIALOG, projectId),
+    /** Save an image under assets/; returns its path from the notes root. */
+    saveImage: (projectId: string, fileName: string, base64: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_SAVE_IMAGE, projectId, fileName, base64),
+    snapshot: (projectId: string): Promise<NoteSnapshot[]> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_SNAPSHOT, projectId),
+    openFolder: (projectId: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_OPEN_FOLDER, projectId),
+  },
   window: {
-    minimize: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_MINIMIZE);
-    },
-    maximize: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_MAXIMIZE);
-    },
-    close: (): void => {
-      ipcRenderer.send(IPC_CHANNELS.WINDOW_CLOSE);
-    },
-    isMaximized: (): Promise<boolean> =>
-      ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_MAXIMIZED),
-    // Subscribe to maximize/unmaximize state changes. Returns an unsubscribe fn.
-    onMaximizeChange: (cb: (maximized: boolean) => void): (() => void) => {
-      const maxHandler = (): void => cb(true);
-      const unmaxHandler = (): void => cb(false);
-      ipcRenderer.on('window:maximized', maxHandler);
-      ipcRenderer.on('window:unmaximized', unmaxHandler);
-      return () => {
-        ipcRenderer.removeListener('window:maximized', maxHandler);
-        ipcRenderer.removeListener('window:unmaximized', unmaxHandler);
-      };
+    /** 'darwin' | 'win32' | 'linux' — the title bar reserves room for native controls. */
+    platform: process.platform as string,
+    setTheme: (mode: 'light' | 'dark'): void => {
+      ipcRenderer.send(IPC_CHANNELS.WINDOW_SET_THEME, mode);
     },
   },
 };

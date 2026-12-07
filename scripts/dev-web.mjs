@@ -5,6 +5,7 @@
 
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -21,7 +22,7 @@ async function main() {
         '@shared': resolve(__dirname, '..', 'shared'),
       },
     },
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     server: {
       port: 5173,
       strictPort: true,

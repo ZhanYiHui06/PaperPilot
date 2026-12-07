@@ -1,15 +1,12 @@
-import { useState, useCallback, memo } from 'react';
-import { FormModal, Input, Select, TextArea, toast, Button } from '@lobehub/ui';
-import type { FormItemProps } from '@lobehub/ui';
-import { Form } from 'antd';
-import { FileText, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { useState, useCallback, memo, useEffect } from 'react';
+import { AlertCircle, CheckCircle2, FileText, Loader2, X } from 'lucide-react';
+import type { Experiment, ExperimentType, ParsedExperimentData } from '@shared/types';
+import { FileDropZone } from '@renderer/components/shared/FileDropZone';
+import { Button, Dialog, Field, Input, Select, Textarea, cn, toast } from '@renderer/ui';
 import { useExperimentStore } from './store';
-import { EXPERIMENT_TYPE_META } from './ExperimentCard';
+import { EXPERIMENT_TYPES, EXPERIMENT_TYPE_META } from './experimentTypes';
 import { ExperimentResultsEditor } from './ExperimentResultsEditor';
 import type { ExperimentResultTable } from './ExperimentResultsEditor';
-import { FileDropZone } from '@renderer/components/shared/FileDropZone';
-import type { Experiment, ExperimentType, ParsedExperimentData } from '@shared/types';
 
 interface AddExperimentModalProps {
   projectId: string;
@@ -17,13 +14,15 @@ interface AddExperimentModalProps {
   onClose: () => void;
 }
 
-interface AddExperimentFormValues {
+interface Values {
   name: string;
   experiment_type: ExperimentType;
-  dataset?: string;
-  results?: ExperimentResultTable | null;
-  notes?: string;
+  dataset: string;
+  results: ExperimentResultTable | null;
+  notes: string;
 }
+
+const EMPTY: Values = { name: '', experiment_type: 'comparison', dataset: '', results: null, notes: '' };
 
 type FileStatus = 'parsing' | 'done' | 'error';
 
@@ -34,12 +33,7 @@ interface UploadedLogFile {
   parsed?: ParsedExperimentData;
 }
 
-const TYPE_OPTIONS: Array<{ label: string; value: ExperimentType }> = (
-  Object.keys(EXPERIMENT_TYPE_META) as ExperimentType[]
-).map((key) => ({
-  label: EXPERIMENT_TYPE_META[key].label,
-  value: key,
-}));
+const TYPE_OPTIONS = EXPERIMENT_TYPES.map((t) => ({ value: t, label: EXPERIMENT_TYPE_META[t].label }));
 
 /**
  * Merge multiple parsed experiment results into a single unified table.
@@ -80,101 +74,64 @@ function mergeParsedData(results: ParsedExperimentData[]): {
   return { dataset, metric_names, methods };
 }
 
-function AddExperimentModal({
-  projectId,
-  open,
-  onClose,
-}: AddExperimentModalProps): React.ReactElement {
-  const [form] = Form.useForm<AddExperimentFormValues>();
+function AddExperimentModal({ projectId, open, onClose }: AddExperimentModalProps): React.ReactElement {
+  const [values, setValues] = useState<Values>(EMPTY);
+  const [touched, setTouched] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [logFiles, setLogFiles] = useState<UploadedLogFile[]>([]);
   const addExperiment = useExperimentStore((s) => s.addExperiment);
 
-  const applyMergedResults = useCallback(
-    (files: UploadedLogFile[]) => {
-      const parsed = files
-        .filter((f) => f.status === 'done' && f.parsed)
-        .map((f) => f.parsed!) as ParsedExperimentData[];
+  useEffect(() => {
+    if (open) {
+      setValues(EMPTY);
+      setTouched(false);
+      setLogFiles([]);
+    }
+  }, [open]);
 
-      if (parsed.length === 0) return;
+  const set = <K extends keyof Values>(key: K, v: Values[K]): void => setValues((s) => ({ ...s, [key]: v }));
 
-      const merged = mergeParsedData(parsed);
-      if (merged.metric_names.length === 0 && merged.methods.length === 0) return;
-
-      form.setFieldsValue({
-        dataset: merged.dataset ?? form.getFieldValue('dataset') ?? '',
-        results: {
-          metric_names: merged.metric_names,
-          methods: merged.methods,
-        },
-      });
-    },
-    [form],
-  );
+  const applyMergedResults = useCallback((files: UploadedLogFile[]) => {
+    const parsed = files.filter((f) => f.status === 'done' && f.parsed).map((f) => f.parsed!);
+    if (parsed.length === 0) return;
+    const merged = mergeParsedData(parsed);
+    if (merged.metric_names.length === 0 && merged.methods.length === 0) return;
+    setValues((s) => ({
+      ...s,
+      dataset: merged.dataset ?? s.dataset,
+      results: { metric_names: merged.metric_names, methods: merged.methods },
+    }));
+  }, []);
 
   const handleFilesUpload = useCallback(
     async (files: Array<{ name: string; content: string }>) => {
-      // Add all files with 'parsing' status
-      const newFiles: UploadedLogFile[] = files.map((f) => ({
-        name: f.name,
-        content: f.content,
-        status: 'parsing' as FileStatus,
-      }));
+      const added: UploadedLogFile[] = files.map((f) => ({ ...f, status: 'parsing' }));
+      setLogFiles((prev) => [...prev, ...added]);
 
-      setLogFiles((prev) => [...prev, ...newFiles]);
-
-      // Parse each file via LLM in parallel
-      const parsePromises = newFiles.map(async (file) => {
-        try {
-          const parsed: ParsedExperimentData = await window.api.llm.parseExperiment(file.content);
-          setLogFiles((prev) => {
-            const updated = [...prev];
-            // Find this file by name+content (since indices may shift if files are removed)
-            const fileIndex = updated.findIndex(
-              (f) => f.name === file.name && f.content === file.content && f.status === 'parsing',
-            );
-            if (fileIndex >= 0) {
-              updated[fileIndex] = { ...updated[fileIndex], status: 'done', parsed };
-            }
-            // Re-apply merged results after each file finishes
-            applyMergedResults(updated);
-            return updated;
-          });
-
-          if (parsed.metric_names.length === 0 && parsed.methods.length === 0) {
-            toast.warning({
-              title: `${file.name} 未能解析出数据`,
-              description: '未找到可识别的实验结果',
-            });
-          }
-        } catch (e: unknown) {
-          setLogFiles((prev) => {
-            const updated = [...prev];
-            const fileIndex = updated.findIndex(
-              (f) => f.name === file.name && f.content === file.content && f.status === 'parsing',
-            );
-            if (fileIndex >= 0) {
-              updated[fileIndex] = { ...updated[fileIndex], status: 'error' };
-            }
-            return updated;
-          });
-          toast.error({
-            title: `${file.name} 解析失败`,
-            description: e instanceof Error ? e.message : String(e),
-          });
-        }
-      });
-
-      await Promise.all(parsePromises);
-
-      // Final success toast
-      const successCount = files.length;
-      if (successCount > 1) {
-        toast.success({
-          title: `已解析 ${successCount} 个日志文件`,
-          description: '实验结果已合并填充',
+      const settle = (file: UploadedLogFile, patch: Partial<UploadedLogFile>): void =>
+        setLogFiles((prev) => {
+          const next = [...prev];
+          const i = next.findIndex((f) => f.name === file.name && f.content === file.content && f.status === 'parsing');
+          if (i >= 0) next[i] = { ...next[i], ...patch };
+          if (patch.status === 'done') applyMergedResults(next);
+          return next;
         });
-      }
+
+      await Promise.all(
+        added.map(async (file) => {
+          try {
+            const parsed = await window.api.llm.parseExperiment(file.content);
+            settle(file, { status: 'done', parsed });
+            if (parsed.metric_names.length === 0 && parsed.methods.length === 0) {
+              toast.warning({ title: `${file.name} 没有解析出数据`, description: '未找到可识别的实验结果' });
+            }
+          } catch (e) {
+            settle(file, { status: 'error' });
+            toast.error({ title: `${file.name} 解析失败`, description: e instanceof Error ? e.message : String(e) });
+          }
+        }),
+      );
+      if (files.length > 1) toast.success({ title: `已解析 ${files.length} 个日志`, description: '结果已合并到表格中' });
     },
     [applyMergedResults],
   );
@@ -182,118 +139,116 @@ function AddExperimentModal({
   const removeFile = useCallback(
     (index: number) => {
       setLogFiles((prev) => {
-        const updated = prev.filter((_, i) => i !== index);
-        applyMergedResults(updated);
-        return updated;
+        const next = prev.filter((_, i) => i !== index);
+        applyMergedResults(next);
+        return next;
       });
     },
     [applyMergedResults],
   );
 
-  const handleFinish = async (values: AddExperimentFormValues): Promise<void> => {
+  const nameError = touched && !values.name.trim() ? '请输入实验名称' : undefined;
+
+  const submit = async (): Promise<void> => {
+    setTouched(true);
+    if (!values.name.trim()) return;
     setIsCreating(true);
     try {
-      const metricsJson = values.results ?? null;
       const input: Partial<Experiment> = {
         project_id: projectId,
-        name: values.name?.trim() ?? '',
-        experiment_type: values.experiment_type ?? 'other',
-        dataset: values.dataset?.trim() || null,
+        name: values.name.trim(),
+        experiment_type: values.experiment_type,
+        dataset: values.dataset.trim() || null,
         model: null,
         hyperparameters: null,
-        metrics: metricsJson as Record<string, unknown> | null,
-        notes: values.notes?.trim() || null,
+        metrics: values.results as unknown as Record<string, unknown> | null,
+        notes: values.notes.trim() || null,
       };
       await addExperiment(input);
       toast.success({ title: '实验已创建' });
-      form.resetFields();
-      setLogFiles([]);
       onClose();
-    } catch (e: unknown) {
-      toast.error({
-        title: '创建实验失败',
-        description: e instanceof Error ? e.message : String(e),
-      });
+    } catch (e) {
+      toast.error({ title: '创建实验失败', description: e instanceof Error ? e.message : String(e) });
     } finally {
       setIsCreating(false);
     }
   };
 
-  const handleClose = (): void => {
-    form.resetFields();
-    setLogFiles([]);
-    onClose();
-  };
-
-  const anyParsing = logFiles.some((f) => f.status === 'parsing');
-
-  const items: FormItemProps[] = [
-    {
-      label: '实验名称',
-      name: 'name',
-      rules: [{ required: true, message: '请输入实验名称' }],
-      children: <Input placeholder="输入实验名称" maxLength={200} autoFocus />,
-    },
-    {
-      label: '实验类型',
-      name: 'experiment_type',
-      rules: [{ required: true, message: '请选择实验类型' }],
-      initialValue: 'other' as ExperimentType,
-      children: <Select options={TYPE_OPTIONS} placeholder="选择实验类型" />,
-    },
-    {
-      label: '数据集',
-      name: 'dataset',
-      children: <Input placeholder="如 ImageNet, COCO, GLUE" />,
-      desc: '本次实验使用的数据集',
-    },
-    {
-      label: '实验结果',
-      name: 'results',
-      children: <ExperimentResultsEditor />,
-      desc: '在数据集上跑多个方法 × 多个指标的结果矩阵',
-    },
-    {
-      label: '上传实验日志',
-      name: '_logUpload',
-      children: (
-        <MultiFileUploadSection
-          logFiles={logFiles}
-          parsing={anyParsing}
-          onFilesContent={handleFilesUpload}
-          onRemove={removeFile}
-        />
-      ),
-      desc: '支持同时上传多个日志文件，AI 将分别解析并合并填充实验结果',
-    },
-    {
-      label: '备注',
-      name: 'notes',
-      children: <TextArea rows={3} placeholder="实验观察、特殊设置或其他说明" />,
-    },
-  ];
+  const parsing = logFiles.some((f) => f.status === 'parsing');
 
   return (
-    <FormModal
+    <Dialog
       open={open}
+      onClose={onClose}
       title="新建实验"
-      width={620}
-      centered
-      submitText="创建实验"
-      submitLoading={isCreating}
-      onCancel={handleClose}
-      onFinish={handleFinish}
-      mask={{ closable: false }}
-      forceRender
-      itemsType="flat"
-      layout="vertical"
-      form={form}
-      items={items}
-    />
+      size="lg"
+      footer={
+        <>
+          <Button onClick={onClose}>取消</Button>
+          <Button variant="primary" loading={isCreating} disabled={parsing} onClick={() => void submit()}>
+            创建实验
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_140px] gap-4">
+          <Field label="实验名称" required error={nameError}>
+            {(id) => (
+              <Input
+                id={id}
+                autoFocus
+                maxLength={200}
+                placeholder="如 MetaWorld 基准测试"
+                value={values.name}
+                invalid={!!nameError}
+                onChange={(e) => set('name', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="类型">
+            {(id) => (
+              <Select id={id} value={values.experiment_type} onChange={(v) => set('experiment_type', v)} options={TYPE_OPTIONS} />
+            )}
+          </Field>
+          <Field label="数据集" className="col-span-2">
+            {(id) => (
+              <Input
+                id={id}
+                placeholder="如 ImageNet、COCO、GLUE"
+                value={values.dataset}
+                onChange={(e) => set('dataset', e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+
+        <Field label="实验结果" hint="每行一个方法，每列一个指标。也可以在下面上传日志，让 AI 自动填表。">
+          {() => <ExperimentResultsEditor value={values.results} onChange={(v) => set('results', v)} />}
+        </Field>
+
+        <MultiFileUploadSection
+          logFiles={logFiles}
+          parsing={parsing}
+          onFilesContent={(f) => void handleFilesUpload(f)}
+          onRemove={removeFile}
+        />
+
+        <Field label="备注">
+          {(id) => (
+            <Textarea
+              id={id}
+              rows={3}
+              placeholder="实验观察、特殊设置或其他说明"
+              value={values.notes}
+              onChange={(e) => set('notes', e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+    </Dialog>
   );
 }
-
-// --- Multi-file upload section with file list and status indicators ---
 
 interface MultiFileUploadSectionProps {
   logFiles: UploadedLogFile[];
@@ -302,16 +257,10 @@ interface MultiFileUploadSectionProps {
   onRemove: (index: number) => void;
 }
 
-const STATUS_ICON: Record<FileStatus, React.ReactElement> = {
-  parsing: <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />,
-  done: <CheckCircle2 size={14} />,
-  error: <AlertCircle size={14} />,
-};
-
-const STATUS_COLOR: Record<FileStatus, string> = {
-  parsing: 'var(--colorPrimary)',
-  done: 'var(--colorSuccess)',
-  error: 'var(--colorError)',
+const STATUS: Record<FileStatus, { icon: React.ReactElement; label: string; className: string }> = {
+  parsing: { icon: <Loader2 className="size-3.5 animate-spin" />, label: '解析中', className: 'text-fg-muted' },
+  done: { icon: <CheckCircle2 className="size-3.5" />, label: '已解析', className: 'text-success' },
+  error: { icon: <AlertCircle className="size-3.5" />, label: '失败', className: 'text-danger' },
 };
 
 const MultiFileUploadSection = memo(function MultiFileUploadSection({
@@ -320,69 +269,28 @@ const MultiFileUploadSection = memo(function MultiFileUploadSection({
   onFilesContent,
   onRemove,
 }: MultiFileUploadSectionProps): React.ReactElement {
-  const theme = useTheme();
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {logFiles.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {logFiles.map((file, index) => (
-            <div
-              key={index}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 12px',
-                borderRadius: 8,
-                border: `1px solid ${theme.colorBorderSecondary}`,
-                background: theme.colorFillQuaternary,
-              }}
-            >
-              <FileText size={14} style={{ color: theme.colorTextTertiary, flexShrink: 0 }} />
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  color: theme.colorText,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {file.name}
-              </span>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 12,
-                  color: STATUS_COLOR[file.status],
-                  flexShrink: 0,
-                }}
-              >
-                {STATUS_ICON[file.status]}
-                {file.status === 'parsing' ? '解析中' : file.status === 'done' ? '已解析' : '失败'}
-              </span>
-              <Button
-                icon={<X size={14} />}
-                type="text"
-                size="small"
-                onClick={() => onRemove(index)}
-                style={{ flexShrink: 0 }}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-
+    <div className="flex flex-col gap-1.5">
+      {logFiles.map((file, index) => {
+        const st = STATUS[file.status];
+        return (
+          <div key={index} className="flex h-9 items-center gap-2 rounded-sm bg-elevated pr-1 pl-3 ring-1 ring-hairline">
+            <FileText className="size-3.5 shrink-0 text-fg-subtle" />
+            <span className="min-w-0 flex-1 truncate text-body text-fg">{file.name}</span>
+            <span className={cn('flex shrink-0 items-center gap-1 text-caption', st.className)}>
+              {st.icon}
+              {st.label}
+            </span>
+            <Button size="sm" variant="ghost" icon={<X />} aria-label={`移除 ${file.name}`} onClick={() => onRemove(index)} />
+          </div>
+        );
+      })}
       <FileDropZone
         accept=".txt,.log,.csv,.json,.out"
         multiple
         loading={parsing}
-        description={logFiles.length === 0 ? '拖拽实验日志文件到此处，或点击选择' : '继续上传更多文件'}
-        hint="支持同时选择多个文件，AI 将分别解析并合并结果"
+        description={logFiles.length === 0 ? '拖入实验日志，或点击选择' : '继续添加日志'}
+        hint="支持 .log .txt .csv .json .out，可多选；AI 会分别解析并合并到上面的表格"
         onFilesContent={onFilesContent}
       />
     </div>

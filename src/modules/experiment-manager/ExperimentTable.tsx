@@ -1,11 +1,8 @@
 import { memo, useMemo } from 'react';
-import { Table } from 'antd';
-import type { TableColumnsType } from 'antd';
-import { Tag } from '@lobehub/ui';
 import { format } from 'date-fns';
-import { useTheme } from 'antd-style';
 import type { Experiment } from '@shared/types';
-import { EXPERIMENT_TYPE_META } from './ExperimentCard';
+import { Table, type Column } from '@renderer/ui';
+import { ExperimentTypeBadge } from './experimentTypes';
 import { parseResultsTable } from './resultsUtils';
 
 interface ExperimentTableProps {
@@ -13,105 +10,61 @@ interface ExperimentTableProps {
   onRowClick: (id: string) => void;
 }
 
-function formatNullable(value: string | null, placeholder = '—'): string {
-  return value && value.trim() ? value : placeholder;
-}
+const methodCount = (e: Experiment): number => parseResultsTable(e.metrics)?.methods.length ?? 0;
 
-function ExperimentTableComp({
-  experiments,
-  onRowClick,
-}: ExperimentTableProps): React.ReactElement {
-  const theme = useTheme();
-
-  const columns = useMemo<TableColumnsType<Experiment>>(
+function ExperimentTableComp({ experiments, onRowClick }: ExperimentTableProps): React.ReactElement {
+  const columns = useMemo<Column<Experiment>[]>(
     () => [
       {
         key: 'name',
-        dataIndex: 'name',
         title: '名称',
-        sorter: (a, b) => a.name.localeCompare(b.name),
-        ellipsis: true,
-        render: (_value: string, record: Experiment) => (
-          <span style={{ fontWeight: 600, color: theme.colorText }}>{record.name}</span>
-        ),
+        sort: (a, b) => a.name.localeCompare(b.name, 'zh-Hans'),
+        render: (e) => <span className="font-medium text-fg-strong">{e.name}</span>,
       },
       {
-        key: 'experiment_type',
-        dataIndex: 'experiment_type',
+        key: 'type',
         title: '类型',
-        width: 110,
-        sorter: (a, b) => a.experiment_type.localeCompare(b.experiment_type),
-        render: (value: Experiment['experiment_type']) => {
-          const meta = EXPERIMENT_TYPE_META[value];
-          return (
-            <Tag variant="solid" color={meta.color} shape="round">
-              {meta.label}
-            </Tag>
-          );
-        },
+        width: 112,
+        sort: (a, b) => a.experiment_type.localeCompare(b.experiment_type),
+        render: (e) => <ExperimentTypeBadge type={e.experiment_type} />,
       },
       {
         key: 'dataset',
-        dataIndex: 'dataset',
         title: '数据集',
-        sorter: (a, b) => (a.dataset ?? '').localeCompare(b.dataset ?? ''),
-        ellipsis: true,
-        render: (value: string | null) => (
-          <span style={{ color: value ? theme.colorText : theme.colorTextTertiary }}>
-            {formatNullable(value)}
-          </span>
-        ),
+        width: '24%',
+        sort: (a, b) => (a.dataset ?? '').localeCompare(b.dataset ?? ''),
+        render: (e) => (e.dataset ? e.dataset : <span className="text-fg-subtle">—</span>),
       },
       {
         key: 'methods',
-        title: '方法数',
-        width: 90,
-        sorter: (a, b) => {
-          const ta = parseResultsTable(a.metrics);
-          const tb = parseResultsTable(b.metrics);
-          return (ta?.methods.length ?? 0) - (tb?.methods.length ?? 0);
-        },
-        render: (_value: unknown, record: Experiment) => {
-          const table = parseResultsTable(record.metrics);
-          const count = table?.methods.length ?? 0;
-          if (count > 0) return <span style={{ color: theme.colorText }}>{count} 个方法</span>;
-          // Legacy fallback: show model field
-          return (
-            <span style={{ color: record.model ? theme.colorText : theme.colorTextTertiary }}>
-              {formatNullable(record.model)}
-            </span>
-          );
+        title: '方法',
+        width: 88,
+        align: 'right',
+        sort: (a, b) => methodCount(a) - methodCount(b),
+        render: (e) => {
+          const n = methodCount(e);
+          if (n > 0) return <span className="pp-num">{n}</span>;
+          return e.model ? <span className="text-fg-muted">{e.model}</span> : <span className="text-fg-subtle">—</span>;
         },
       },
       {
         key: 'created_at',
-        dataIndex: 'created_at',
         title: '创建时间',
-        width: 160,
-        defaultSortOrder: 'descend',
-        sorter: (a, b) => a.created_at.localeCompare(b.created_at),
-        render: (value: string) => (
-          <span style={{ color: theme.colorTextSecondary, fontSize: 13 }}>
-            {format(new Date(value), 'yyyy-MM-dd HH:mm')}
-          </span>
-        ),
+        width: 148,
+        sort: (a, b) => a.created_at.localeCompare(b.created_at),
+        render: (e) => <span className="pp-num text-fg-muted">{format(new Date(e.created_at), 'yyyy-MM-dd HH:mm')}</span>,
       },
     ],
-    [theme],
+    [],
   );
 
   return (
-    <Table<Experiment>
-      rowKey="id"
+    <Table
       columns={columns}
-      dataSource={experiments}
-      pagination={{ pageSize: 10, showSizeChanger: false, size: 'small' }}
-      size="small"
-      bordered
-      onRow={(record) => ({
-        onClick: () => onRowClick(record.id),
-        style: { cursor: 'pointer' },
-      })}
+      rows={experiments}
+      rowKey={(e) => e.id}
+      onRowClick={(e) => onRowClick(e.id)}
+      defaultSort={{ key: 'created_at', dir: 'desc' }}
     />
   );
 }

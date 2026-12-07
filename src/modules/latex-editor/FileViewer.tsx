@@ -1,6 +1,6 @@
 import { memo, forwardRef, useImperativeHandle, useRef } from 'react';
-import { useTheme } from 'antd-style';
-import { FileQuestion, Loader2 } from 'lucide-react';
+import { FileQuestion } from 'lucide-react';
+import { Spinner } from '@renderer/ui';
 import { LatexCodeMirror } from './LatexCodeMirror';
 import type { LatexCodeMirrorHandle } from './LatexCodeMirror';
 
@@ -18,14 +18,37 @@ interface FileViewerProps {
 export type FileViewerHandle = LatexCodeMirrorHandle;
 
 const TEXT_EXTENSIONS = new Set([
-  'tex', 'bib', 'sty', 'cls', 'txt', 'md', 'csv', 'json', 'js', 'ts',
-  'jsx', 'tsx', 'py', 'sh', 'bat', 'yml', 'yaml', 'xml', 'html', 'css',
-  'scss', 'less', 'ini', 'cfg', 'conf', 'log', 'rtf', 'markdown',
+  'tex',
+  'bib',
+  'sty',
+  'cls',
+  'txt',
+  'md',
+  'csv',
+  'json',
+  'js',
+  'ts',
+  'jsx',
+  'tsx',
+  'py',
+  'sh',
+  'bat',
+  'yml',
+  'yaml',
+  'xml',
+  'html',
+  'css',
+  'scss',
+  'less',
+  'ini',
+  'cfg',
+  'conf',
+  'log',
+  'rtf',
+  'markdown',
 ]);
 
-const IMAGE_EXTENSIONS = new Set([
-  'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'ico',
-]);
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg', 'ico']);
 
 export function getFileKind(filePath: string): FileKind {
   const ext = filePath.split('.').pop()?.toLowerCase() ?? '';
@@ -37,116 +60,62 @@ export function getFileKind(filePath: string): FileKind {
   return 'binary';
 }
 
-function LoadingOverlay({ message }: { message: string }): React.ReactElement {
-  const theme = useTheme();
+function Centered({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        gap: 12,
-        color: theme.colorTextSecondary,
-        fontSize: 13,
-      }}
-    >
-      <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-body text-fg-muted">{children}</div>
+  );
+}
+
+function LoadingOverlay({ message }: { message: string }): React.ReactElement {
+  return (
+    <Centered>
+      <Spinner />
       <span>{message}</span>
-      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </Centered>
   );
 }
 
 function UnsupportedFile({ ext }: { ext: string }): React.ReactElement {
-  const theme = useTheme();
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-        gap: 12,
-        color: theme.colorTextSecondary,
-        fontSize: 13,
-      }}
-    >
-      <FileQuestion size={32} style={{ opacity: 0.5 }} />
+    <Centered>
+      <FileQuestion className="size-7 text-fg-subtle" />
       <span>不支持预览 .{ext} 文件</span>
-    </div>
+    </Centered>
   );
 }
 
 function PdfViewer({ base64 }: { base64: string }): React.ReactElement {
-  const dataUrl = `data:application/pdf;base64,${base64}`;
   return (
-    <iframe
-      src={dataUrl}
-      title="PDF Preview"
-      style={{
-        width: '100%',
-        height: '100%',
-        border: 'none',
-        display: 'block',
-      }}
-    />
+    <iframe src={`data:application/pdf;base64,${base64}`} title="PDF 预览" className="block h-full w-full border-0" />
   );
 }
 
-function ImageViewer({ base64, ext }: { base64: string; ext: string }): React.ReactElement {
-  const theme = useTheme();
-  const mimeMap: Record<string, string> = {
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    gif: 'image/gif',
-    bmp: 'image/bmp',
-    webp: 'image/webp',
-    svg: 'image/svg+xml',
-    ico: 'image/x-icon',
-    eps: 'application/postscript',
-  };
-  const mime = mimeMap[ext] ?? 'image/png';
-  const dataUrl = `data:${mime};base64,${base64}`;
+const MIME: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  ico: 'image/x-icon',
+  eps: 'application/postscript',
+};
 
+function ImageViewer({ base64, ext }: { base64: string; ext: string }): React.ReactElement {
   return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        overflow: 'auto',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: theme.colorFillQuaternary,
-        padding: 16,
-      }}
-    >
+    <div className="flex h-full w-full items-center justify-center overflow-auto bg-recessed p-6">
       <img
-        src={dataUrl}
-        alt="Preview"
-        style={{
-          maxWidth: '100%',
-          maxHeight: '100%',
-          objectFit: 'contain',
-          borderRadius: 4,
-          boxShadow: theme.boxShadowTertiary,
-        }}
+        src={`data:${MIME[ext] ?? 'image/png'};base64,${base64}`}
+        alt="预览"
+        className="max-h-full max-w-full rounded-xs object-contain shadow-md"
       />
     </div>
   );
 }
 
-function FileViewerComp(
-  props: FileViewerProps,
-  ref: React.Ref<FileViewerHandle>,
-): React.ReactElement {
+function FileViewerComp(props: FileViewerProps, ref: React.Ref<FileViewerHandle>): React.ReactElement {
   const { filePath, fileKind, textContent, binaryContent, loading, onChange } = props;
-  const theme = useTheme();
-
   // Expose the CodeMirror handle for text files (for toolbar insert commands)
   const editorRef = useRef<LatexCodeMirrorHandle>(null);
   useImperativeHandle(
@@ -167,33 +136,13 @@ function FileViewerComp(
   }
 
   if (!filePath) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          color: theme.colorTextTertiary,
-          fontSize: 13,
-        }}
-      >
-        请从左侧文件树选择或导入 LaTeX 模板
-      </div>
-    );
+    return <Centered>从左侧文件树选择文件，或导入 LaTeX 模板</Centered>;
   }
 
   if (fileKind === 'text') {
     // Use key={filePath} to force remount on file switch — this is the most
     // reliable way to ensure CodeMirror displays the correct content.
-    return (
-      <LatexCodeMirror
-        ref={editorRef}
-        key={filePath}
-        value={textContent}
-        onChange={onChange}
-      />
-    );
+    return <LatexCodeMirror ref={editorRef} key={filePath} value={textContent} onChange={onChange} />;
   }
 
   if (fileKind === 'pdf') {

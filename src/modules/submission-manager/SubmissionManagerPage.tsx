@@ -1,11 +1,8 @@
 import { memo, useEffect, useMemo } from 'react';
-import { motion } from 'motion/react';
-import { Empty, Button } from '@lobehub/ui';
-import { Mail, Settings } from 'lucide-react';
+import { Mail, RefreshCw, Settings } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useTheme } from 'antd-style';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import { pageVariants } from '@renderer/lib/motion';
+import { Badge, Button, EmptyState, Page, Panel, Tooltip } from '@renderer/ui';
 import { EmailList } from './EmailList';
 import { EmailDetail } from './EmailDetail';
 import { matchesPaperTitle, useSubmissionStore } from './store';
@@ -16,7 +13,6 @@ const EMAIL_POLL_INTERVAL_MS = 5 * 60 * 1000;
 function SubmissionManagerPageComp(): React.ReactElement | null {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const theme = useTheme();
   const projectId = id ?? '';
 
   const imapConfigured = useSubmissionStore((s) => s.imapConfigured);
@@ -26,14 +22,14 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   const checkImapConfig = useSubmissionStore((s) => s.checkImapConfig);
   const loadEmails = useSubmissionStore((s) => s.loadEmails);
   const fetchEmails = useSubmissionStore((s) => s.fetchEmails);
+  const fetching = useSubmissionStore((s) => s.fetching);
   const setPaperTitle = useSubmissionStore((s) => s.setPaperTitle);
   const projectTitle = useProjectStore((s) => s.currentProject?.title ?? '');
 
   // Check if any emails match the paper title — gates auto-polling
-  const hasPaperEmails = useMemo(
-    () => emails.some((e) => matchesPaperTitle(e, projectTitle)),
-    [emails, projectTitle],
-  );
+  const paperEmails = useMemo(() => emails.filter((e) => matchesPaperTitle(e, projectTitle)), [emails, projectTitle]);
+  const hasPaperEmails = paperEmails.length > 0;
+  const unread = paperEmails.filter((e) => e.is_read !== 1).length;
 
   // Keep store paper title in sync so auto-select / detail use the same filter as the list
   useEffect(() => {
@@ -77,90 +73,48 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   // Loading state — config check in progress
   if (!configChecked) return null;
 
-  // F22 — IMAP not configured: show guidance card with "前往设置" button
-  if (!imapConfigured) {
+  const description = '按论文标题匹配的投稿邮件，AI 自动分类并写摘要。';
+
+  if (!imapConfigured || !projectId) {
     return (
-      <div
-        style={{
-          height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: theme.colorBgLayout,
-        }}
-      >
-        <div>
-          <Empty
-            icon={Mail}
-            title="邮件功能未配置"
-            description="请先在设置页面配置 IMAP 邮箱，配置完成后即可自动接收投稿相关邮件"
-            type="page"
+      <Page title="投稿" description={description}>
+        <Panel>
+          <EmptyState
+            icon={<Mail />}
+            title="连接投稿邮箱"
+            description="配置 IMAP 邮箱后，审稿意见、录用通知会按论文标题自动归到这里。"
             action={
-              <Button type="primary" icon={<Settings size={16} />} onClick={() => navigate('/settings')}>
+              <Button variant="primary" icon={<Settings />} onClick={() => void navigate('/settings')}>
                 前往设置
               </Button>
             }
           />
-        </div>
-      </div>
+        </Panel>
+      </Page>
     );
   }
 
-  if (!projectId) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Empty title="项目不存在" description="未提供有效的项目 ID" type="page" />
-      </div>
-    );
-  }
-
-  // Configured — split view: list (left) + detail (right)
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      style={{
-        display: 'flex',
-        height: '100%',
-        overflow: 'hidden',
-        background: theme.colorBgLayout,
-        gap: 16,
-        boxSizing: 'border-box',
-      }}
+    <Page
+      layout="fill"
+      title="投稿"
+      description={description}
+      meta={unread > 0 && <Badge tone="accent">{unread} 封未读</Badge>}
+      actions={
+        <Tooltip content="立即从邮箱拉取">
+          <Button
+            icon={<RefreshCw className={fetching ? 'animate-spin' : undefined} />}
+            disabled={fetching}
+            onClick={() => fetchEmails(projectId)}
+          >
+            {fetching ? '拉取中' : '拉取邮件'}
+          </Button>
+        </Tooltip>
+      }
     >
-      <div
-        style={{
-          width: 360,
-          flexShrink: 0,
-          height: '100%',
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          background: theme.colorBgContainer,
-          overflow: 'hidden',
-        }}
-      >
-        <EmailList projectId={projectId} projectTitle={projectTitle} />
-      </div>
-      <div
-        style={{
-          flex: 1,
-          height: '100%',
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          background: theme.colorBgContainer,
-          overflow: 'hidden',
-        }}
-      >
-        <EmailDetail loading={loading} />
-      </div>
-    </motion.div>
+      <EmailList projectTitle={projectTitle} />
+      <EmailDetail loading={loading} />
+    </Page>
   );
 }
 

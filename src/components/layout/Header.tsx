@@ -1,217 +1,150 @@
-import { Button } from '@lobehub/ui';
-import { useNavigate } from 'react-router-dom';
-import { useTheme } from 'antd-style';
+import { memo } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 import iconBlack from '@renderer/assets/logo/icon_black.svg';
 import iconWhite from '@renderer/assets/logo/icon_white.svg';
-import { memo, useEffect, useState } from 'react';
-import { Copy, Minus, Square, X } from 'lucide-react';
+import { useProjectStore } from '@renderer/stores/projectStore';
+import { useUIStore } from '@renderer/stores/uiStore';
+import { cn } from '@renderer/ui';
 
-// Electron frameless-window drag region — not part of csstype's Properties.
-type AppRegionStyle = React.CSSProperties & { WebkitAppRegion: 'drag' | 'no-drag' };
+// App title bar. One bar for the whole app: identity on the left, where-am-I
+// breadcrumb next to it, global destinations on the right. Window controls
+// are native (see electron/ipc/window.ts); this bar only leaves room for them:
+// traffic lights on the left on macOS, the overlay buttons on the right
+// elsewhere. It is chrome — it never animates.
 
-// Window control button — native-feeling, fills the header height.
-// Close button turns red on hover; min/max use a subtle gray.
-// Icons use stroke="currentColor" so the parent `color` CSS controls them.
-function WindowButton({
-  onClick,
-  variant,
-  title,
-  isDark,
-  color,
-  children,
-}: {
-  onClick: () => void;
-  variant: 'default' | 'close';
-  title: string;
-  isDark: boolean;
-  color: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  const [hovered, setHovered] = useState(false);
-  const isClose = variant === 'close';
+// Space the native controls occupy. On Windows/Linux the overlay's real
+// width is exposed as env(titlebar-area-*); 138px is the fallback.
+function controlsPadding(platform: string): React.CSSProperties {
+  return platform === 'darwin'
+    ? { paddingLeft: 80, paddingRight: 12 }
+    : platform === 'win32' || platform === 'linux'
+      ? {
+          paddingLeft: 12,
+          paddingRight: 'calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px)',
+        }
+      : { paddingLeft: 12, paddingRight: 12 };
+}
 
-  // Theme-aware hover background
-  let hoverBg = 'transparent';
-  if (hovered) {
-    hoverBg = isClose ? '#e81123' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+const DRAG = '[-webkit-app-region:drag]';
+const NO_DRAG = '[-webkit-app-region:no-drag]';
+
+const SECTION_LABEL: Record<string, string> = {
+  settings: '设置',
+  archive: '归档',
+  about: '关于',
+};
+
+const PROJECT_TAB_LABEL: Record<string, string> = {
+  overview: '概览',
+  notes: '笔记',
+  code: '代码',
+  experiments: '实验',
+  writing: '写作',
+  submission: '投稿',
+  export: '导出',
+};
+
+function Crumbs(): React.ReactElement | null {
+  const { pathname } = useLocation();
+  const project = useProjectStore((s) => s.currentProject);
+  const seg = pathname.split('/').filter(Boolean);
+
+  let items: { label: string; to?: string }[] = [];
+  if (seg[0] === 'project' && seg[1]) {
+    items = [
+      { label: '项目', to: '/' },
+      {
+        label: project?.id === seg[1] ? project.title : '…',
+        to: `/project/${seg[1]}/overview`,
+      },
+      { label: PROJECT_TAB_LABEL[seg[2] ?? 'overview'] ?? '' },
+    ];
+  } else if (seg[0] && SECTION_LABEL[seg[0]]) {
+    items = [{ label: '项目', to: '/' }, { label: SECTION_LABEL[seg[0]] }];
+  } else {
+    items = [{ label: '项目' }];
   }
 
-  // Close button shows white icon on red hover
-  const iconColor = isClose && hovered ? '#fff' : color;
-
   return (
-    <div
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      title={title}
-      style={{
-        width: 46,
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        cursor: 'default',
-        WebkitAppRegion: 'no-drag' as const,
-        background: hoverBg,
-        color: iconColor,
-        transition: 'background 0.12s ease-out',
-      } as AppRegionStyle}
+    <nav aria-label="位置" className="flex min-w-0 items-center gap-0.5 text-body">
+      {items.map((item, i) => {
+        const last = i === items.length - 1;
+        return (
+          <span key={i} className="flex min-w-0 items-center gap-0.5">
+            {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />}
+            {item.to && !last ? (
+              <Link
+                to={item.to}
+                className={cn(
+                  NO_DRAG,
+                  'truncate rounded-xs px-1.5 py-0.5 text-fg-muted no-underline transition-colors duration-100 hover:bg-tint hover:text-fg-strong',
+                  i === 1 && 'max-w-[320px]',
+                )}
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <span className="truncate px-1.5 py-0.5 font-medium text-fg-strong">{item.label}</span>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
+function NavLink({ to, children }: { to: string; children: React.ReactNode }): React.ReactElement {
+  const { pathname } = useLocation();
+  const active = pathname.startsWith(to);
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        NO_DRAG,
+        'flex h-7 items-center rounded-sm px-2.5 text-body no-underline transition-colors duration-100',
+        active ? 'bg-tint font-medium text-fg-strong' : 'text-fg-muted hover:bg-tint hover:text-fg-strong',
+      )}
     >
       {children}
-    </div>
+    </Link>
   );
 }
 
 function HeaderComp(): React.ReactElement {
   const navigate = useNavigate();
-  const theme = useTheme();
-  const isDark = theme.appearance === 'dark';
-  const logoSrc = isDark ? iconWhite : iconBlack;
-  const [isMaximized, setIsMaximized] = useState(false);
-
-  // Query initial maximized state + subscribe to changes
-  useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
-    window.api.window
-      .isMaximized()
-      .then(setIsMaximized)
-      .catch(() => undefined);
-    unsubscribe = window.api.window.onMaximizeChange(setIsMaximized);
-    return () => {
-      unsubscribe?.();
-    };
-  }, []);
-
-  const handleMinimize = (): void => {
-    window.api.window.minimize();
-  };
-  const handleMaximize = (): void => {
-    window.api.window.maximize();
-  };
-  const handleClose = (): void => {
-    window.api.window.close();
-  };
-
-  // lucide-react icons default to stroke="currentColor",
-  // so the parent `color` CSS property controls the icon color.
-  const buttonColor = theme.colorTextSecondary;
-
+  const isDark = useUIStore((s) => s.themeMode) === 'dark';
   return (
-    <div
-      style={{
-        height: 56,
-        background: theme.colorBgContainer,
-        borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-        display: 'flex',
-        alignItems: 'center',
-        padding: '0 0 0 24px',
-        flexShrink: 0,
-        gap: 16,
-        // Make the header draggable as the window title bar
-        WebkitAppRegion: 'drag' as const,
-      } as AppRegionStyle}
-      onDoubleClick={() => {
-        // Standard title bar behavior: double-click toggles maximize
-        window.api.window.maximize();
-      }}
+    <header
+      className={cn(DRAG, 'flex h-11 shrink-0 items-center border-b border-hairline bg-canvas select-none')}
+      style={controlsPadding(window.api.window.platform)}
     >
-      {/* Logo + title — clickable (no-drag) */}
-      <div
-        style={{
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          WebkitAppRegion: 'no-drag' as const,
-        } as AppRegionStyle}
+      <button
+        type="button"
         onClick={() => navigate('/')}
-        onDoubleClick={(e) => e.stopPropagation()}
+        className={cn(
+          NO_DRAG,
+          'flex h-7 cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-1.5 hover:bg-tint',
+        )}
+        aria-label="PaperPilot 首页"
       >
-        <img src={logoSrc} alt="PaperPilot" height={28} style={{ width: 28, height: 28 }} />
-        <span
-          style={{
-            fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-            fontWeight: 900,
-            fontSize: 18,
-            color: theme.colorText,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          PaperPilot
-        </span>
+        <img src={isDark ? iconWhite : iconBlack} alt="" className="size-[18px]" />
+        <span className="text-body-lg font-semibold tracking-[-0.015em] text-fg-strong">PaperPilot</span>
+      </button>
+
+      <span className="mx-2 h-4 w-px bg-line" />
+
+      <div className="min-w-0 flex-1">
+        <Crumbs />
       </div>
 
-      {/* Vertical divider */}
-      <div style={{ width: 1, height: 20, background: theme.colorBorderSecondary, flexShrink: 0 }} />
-
-      {/* Nav text buttons — interactive (no-drag) */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          WebkitAppRegion: 'no-drag' as const,
-        } as AppRegionStyle}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
-        <Button type="text" size="small" onClick={() => navigate('/settings')}>
-          设置
-        </Button>
-        <Button type="text" size="small" onClick={() => navigate('/archive')}>
-          归档
-        </Button>
-        <Button type="text" size="small" onClick={() => navigate('/about')}>
-          关于
-        </Button>
-      </div>
-
-      {/* Spacer — still draggable */}
-      <div style={{ flex: 1 }} />
-
-      {/* Window control buttons — right-aligned, no-drag */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          height: '100%',
-          WebkitAppRegion: 'no-drag' as const,
-        } as AppRegionStyle}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
-        <WindowButton
-          onClick={handleMinimize}
-          variant="default"
-          title="最小化"
-          isDark={isDark}
-          color={buttonColor}
-        >
-          <Minus size={16} strokeWidth={1.5} />
-        </WindowButton>
-        <WindowButton
-          onClick={handleMaximize}
-          variant="default"
-          title={isMaximized ? '向下还原' : '最大化'}
-          isDark={isDark}
-          color={buttonColor}
-        >
-          {isMaximized ? (
-            <Copy size={14} strokeWidth={1.5} />
-          ) : (
-            <Square size={13} strokeWidth={1.5} />
-          )}
-        </WindowButton>
-        <WindowButton
-          onClick={handleClose}
-          variant="close"
-          title="关闭"
-          isDark={isDark}
-          color={buttonColor}
-        >
-          <X size={17} strokeWidth={1.5} />
-        </WindowButton>
-      </div>
-    </div>
+      <nav className="flex items-center gap-0.5">
+        <NavLink to="/archive">归档</NavLink>
+        <NavLink to="/settings">设置</NavLink>
+        <NavLink to="/about">关于</NavLink>
+      </nav>
+    </header>
   );
 }
 

@@ -1,10 +1,4 @@
 import { memo } from 'react';
-import { motion } from 'motion/react';
-import { Button } from '@lobehub/ui';
-import { ArrowLeft, Info } from 'lucide-react';
-import { useTheme } from 'antd-style';
-import { useNavigate } from 'react-router-dom';
-import { headerVariants, pageVariants } from '@renderer/lib/motion';
 import heroImage from '../../assets/about_hero.jpg';
 
 function WeChatIcon({ size = 16, color }: { size?: number; color?: string }): React.ReactElement {
@@ -37,239 +31,59 @@ function MailIcon({ size = 16, color }: { size?: number; color?: string }): Reac
   );
 }
 
-function AboutPageComp(): React.ReactElement {
-  const theme = useTheme();
-  const navigate = useNavigate();
-
+function Section({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        background: theme.colorBgLayout,
-        overflow: 'hidden',
-      }}
-    >
-      {/* Header bar — float down */}
-      <motion.div
-        variants={headerVariants}
-        initial="hidden"
-        animate="visible"
-        style={{
-          flexShrink: 0,
-          height: 56,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '0 24px',
-          borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-      >
-        <Button
-          size="small"
-          icon={<ArrowLeft size={16} />}
-          onClick={() => navigate('/')}
-        >
-          返回首页
-        </Button>
-        <div style={{ width: 1, height: 20, background: theme.colorBorderSecondary, flexShrink: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Info size={18} style={{ color: theme.colorText }} />
-          <span
-            style={{
-              fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              fontSize: 15,
-              fontWeight: 700,
-              color: theme.colorText,
-              letterSpacing: '-0.01em',
-              lineHeight: 1,
-              display: 'inline-block',
-              transform: 'translateY(-1px)',
-            }}
-          >
-            关于
-          </span>
-        </div>
-      </motion.div>
+    <section className="grid grid-cols-[120px_minmax(0,1fr)] gap-6 border-t border-hairline py-6">
+      <h2 className="m-0 text-body font-medium text-fg-muted">{title}</h2>
+      <div className="flex flex-col gap-3 text-body-lg leading-7 text-fg">{children}</div>
+    </section>
+  );
+}
 
-      {/* Scrollable content */}
-      <motion.div
-        variants={pageVariants}
-        initial="hidden"
-        animate="visible"
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '24px 24px 48px',
-        }}
-      >
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          {/* Hero image — rounded corners on all four sides */}
-          <img
-            src={heroImage}
-            alt="PaperPilot"
-            style={{
-              width: '100%',
-              height: 'auto',
-              display: 'block',
-              borderRadius: 16,
-              boxShadow: theme.boxShadowSecondary,
-            }}
-          />
+function AboutPageComp(): React.ReactElement {
+  return (
+    <div className="h-full overflow-y-auto">
+      <article className="mx-auto max-w-[760px] px-8 pt-8 pb-16">
+        <img
+          src={heroImage}
+          alt="PaperPilot"
+          className="block h-auto w-full rounded-lg shadow-sm ring-1 ring-line"
+        />
 
-          {/* Title */}
-          <h1
-            style={{
-              fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              fontSize: 32,
-              fontWeight: 900,
-              color: theme.colorText,
-              margin: '32px 0 0',
-              letterSpacing: '-0.02em',
-              lineHeight: 1.2,
-            }}
-          >
-            PaperPilot
-          </h1>
+        <header className="pt-8 pb-6">
+          <h1 className="m-0 text-display font-semibold tracking-[-0.02em] text-fg-strong">PaperPilot</h1>
+          <p className="m-0 mt-1 text-body-lg text-fg-muted">学术论文全生命周期管理工具</p>
+        </header>
 
-          {/* Subtitle */}
-          <p
-            style={{
-              fontSize: 15,
-              color: theme.colorTextSecondary,
-              margin: '8px 0 0',
-              lineHeight: 1.6,
-            }}
-          >
-            学术论文全生命周期管理工具
+        <Section title="起源">
+          <p className="m-0">
+            PaperPilot 诞生于一个朴素的感受：写一篇论文，本不该这么累。
+            选题记录散落在便签里，代码版本靠文件夹命名区分，实验数据塞在表格中，LaTeX
+            源文件在多个编辑器间来回粘贴，投稿后邮件淹没在收件箱——每一步都不难，却每一步都在消耗专注力。
+            工具没有错，只是它们彼此隔离，让人成了工具之间的搬运工。
           </p>
+        </Section>
 
-          {/* Divider */}
-          <div
-            style={{
-              height: 1,
-              background: theme.colorBorderSecondary,
-              margin: '24px 0',
-            }}
-          />
+        <Section title="初衷">
+          <p className="m-0">
+            PaperPilot 试图把论文的完整生命周期收拢到同一个桌面：选题、代码版本、实验记录、LaTeX
+            撰写、投稿追踪、数据导出，各环节既独立成章又彼此关联。
+            它不替代你的思考，只是让过程更顺滑——让研究者把时间还给真正重要的事。
+          </p>
+          <p className="m-0 text-fg-strong">愿落笔之时，心无旁骛。</p>
+        </Section>
 
-          {/* Origin story */}
-          <section>
-            <h2
-              style={{
-                fontSize: 18,
-                fontWeight: 700,
-                color: theme.colorText,
-                margin: '0 0 12px',
-                fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              }}
-            >
-              起源
-            </h2>
-            <p
-              style={{
-                fontSize: 14,
-                color: theme.colorTextSecondary,
-                lineHeight: 1.8,
-                margin: 0,
-              }}
-            >
-              PaperPilot 诞生于一个朴素的感受：写一篇论文，本不该这么累。
-              选题记录散落在便签里，代码版本靠文件夹命名区分，实验数据塞在表格中，LaTeX
-              源文件在多个编辑器间来回粘贴，投稿后邮件淹没在收件箱——每一步都不难，却每一步都在消耗专注力。
-              工具没有错，只是它们彼此隔离，让人成了工具之间的搬运工。
-            </p>
-          </section>
-
-          {/* Intent */}
-          <section style={{ marginTop: 24 }}>
-            <h2
-              style={{
-                fontSize: 18,
-                fontWeight: 700,
-                color: theme.colorText,
-                margin: '0 0 12px',
-                fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              }}
-            >
-              初衷
-            </h2>
-            <p
-              style={{
-                fontSize: 14,
-                color: theme.colorTextSecondary,
-                lineHeight: 1.8,
-                margin: '0 0 12px',
-              }}
-            >
-              PaperPilot 试图把论文的完整生命周期收拢到同一个桌面：选题、代码版本、实验记录、LaTeX
-              撰写、投稿追踪、数据导出，各环节既独立成章又彼此关联。
-              它不替代你的思考，只是让过程更顺滑——让研究者把时间还给真正重要的事。
-            </p>
-            <p
-              style={{
-                fontSize: 14,
-                color: theme.colorTextSecondary,
-                lineHeight: 1.8,
-                margin: 0,
-              }}
-            >
-              愿落笔之时，心无旁骛。
-            </p>
-          </section>
-
-          {/* Contact */}
-          <section style={{ marginTop: 24 }}>
-            <h2
-              style={{
-                fontSize: 18,
-                fontWeight: 700,
-                color: theme.colorText,
-                margin: '0 0 12px',
-                fontFamily: 'Montserrat, OPPO Sans 4.0, OPPO Sans, sans-serif',
-              }}
-            >
-              联系方式
-            </h2>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  fontSize: 14,
-                  color: theme.colorTextSecondary,
-                  lineHeight: 1.8,
-                }}
-              >
-                <WeChatIcon size={16} color={theme.colorTextTertiary} />
-                <span>Ruofuu</span>
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  fontSize: 14,
-                  color: theme.colorTextSecondary,
-                  lineHeight: 1.8,
-                }}
-              >
-                <MailIcon size={16} color={theme.colorTextTertiary} />
-                <span>zhanyihui06@gmail.com</span>
-              </div>
-            </div>
-          </section>
-        </div>
-      </motion.div>
+        <Section title="联系方式">
+          <div className="flex items-center gap-2.5 text-fg">
+            <WeChatIcon size={16} color="var(--pp-text-subtle)" />
+            <span>Ruofuu</span>
+          </div>
+          <div className="flex items-center gap-2.5 text-fg">
+            <MailIcon size={16} color="var(--pp-text-subtle)" />
+            <span>zhanyihui06@gmail.com</span>
+          </div>
+        </Section>
+      </article>
     </div>
   );
 }

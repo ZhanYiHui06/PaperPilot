@@ -1,256 +1,130 @@
 import { memo } from 'react';
-import { Button, Empty, Tag, toast } from '@lobehub/ui';
-import { Modal } from 'antd';
-import { Mail, MailOpen, Sparkles, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Mail, MailOpen, MousePointerClick, Sparkles, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
-import { useTheme } from 'antd-style';
+import { fadeVariants } from '@renderer/lib/motion';
+import { Badge, Button, EmptyState, Panel, Tooltip, confirm, toast } from '@renderer/ui';
 import type { Email } from '@shared/types';
-import {
-  EMAIL_TYPE_COLORS,
-  EMAIL_TYPE_LABELS,
-  matchesPaperTitle,
-  useSubmissionStore,
-} from './store';
+import { EMAIL_TYPE_LABELS, EMAIL_TYPE_TONES, matchesPaperTitle, useSubmissionStore } from './store';
 
-interface EmailDetailContentProps {
-  email: Email | null;
-}
-
-function EmailDetailContent({ email }: EmailDetailContentProps): React.ReactElement {
-  const theme = useTheme();
-  const reclassifyingId = useSubmissionStore((s) => s.reclassifyingId);
-  const togglingReadId = useSubmissionStore((s) => s.togglingReadId);
+// Reading order: subject → who/when → what the AI took from it → the mail itself.
+function EmailDetailContent({ email }: { email: Email }): React.ReactElement {
   const reclassifyEmail = useSubmissionStore((s) => s.reclassifyEmail);
   const toggleRead = useSubmissionStore((s) => s.toggleRead);
   const deleteEmail = useSubmissionStore((s) => s.deleteEmail);
-  const deletingId = useSubmissionStore((s) => s.deletingId);
-
-  if (!email) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Empty
-          title="未选择邮件"
-          description="从左侧列表选择一封邮件以查看详情"
-          type="page"
-        />
-      </div>
-    );
-  }
-
+  const isReclassifying = useSubmissionStore((s) => s.reclassifyingId) === email.id;
+  const isTogglingRead = useSubmissionStore((s) => s.togglingReadId) === email.id;
   const isRead = email.is_read === 1;
-  const isReclassifying = reclassifyingId === email.id;
-  const isTogglingRead = togglingReadId === email.id;
-  const isDeleting = deletingId === email.id;
-  const receivedDate = new Date(email.received_at);
+  const type = email.email_type === 'revision' ? 'decision' : email.email_type;
 
   const handleDelete = (): void => {
-    Modal.confirm({
+    void confirm({
       title: '删除邮件',
-      content: `确定要删除「${email.subject || '(无主题)'}」吗？此操作不可撤销。`,
-      okText: '删除',
-      okType: 'danger',
-      cancelText: '取消',
-      centered: true,
-      onOk: async () => {
+      description: `确定要删除「${email.subject || '（无主题）'}」吗？此操作只删除本地记录，不影响邮箱。`,
+      confirmText: '删除',
+      danger: true,
+      onConfirm: async () => {
         try {
           await deleteEmail(email.id);
           toast.success({ title: '邮件已删除' });
-        } catch (e: unknown) {
-          toast.error({
-            title: '删除失败',
-            description: e instanceof Error ? e.message : String(e),
-          });
+        } catch (e) {
+          toast.error({ title: '删除失败', description: e instanceof Error ? e.message : String(e) });
         }
       },
     });
   };
 
   return (
-    <div
-      style={{
-        flex: 1,
-        minHeight: 0,
-        overflowY: 'auto',
-        padding: 24,
-      }}
+    <Panel
+      scroll
+      flush
+      className="flex-1"
+      icon={<Mail />}
+      title={type ? <Badge tone={EMAIL_TYPE_TONES[type]}>{EMAIL_TYPE_LABELS[type]}</Badge> : '邮件'}
+      extra={
+        <>
+          <Tooltip content="让 AI 重新判断邮件类型">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Sparkles />}
+              loading={isReclassifying}
+              onClick={() => reclassifyEmail(email.id)}
+            >
+              重新分类
+            </Button>
+          </Tooltip>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={isRead ? <Mail /> : <MailOpen />}
+            loading={isTogglingRead}
+            onClick={() => toggleRead(email)}
+          >
+            {isRead ? '标为未读' : '标为已读'}
+          </Button>
+          <Tooltip content="删除">
+            <Button size="sm" variant="ghost-danger" icon={<Trash2 />} aria-label="删除邮件" onClick={handleDelete} />
+          </Tooltip>
+        </>
+      }
     >
-      {/* Header: subject (large) + type badge */}
-      <div style={{ marginBottom: 12 }}>
-        <h2
-          style={{
-            margin: '0 0 8px 0',
-            fontSize: 20,
-            fontWeight: 700,
-            lineHeight: 1.4,
-            color: theme.colorText,
-            wordBreak: 'break-word',
-          }}
-        >
-          {email.subject || '(无主题)'}
-        </h2>
-        {email.email_type && email.email_type !== 'other' && (
-          <Tag variant="solid" color={EMAIL_TYPE_COLORS[email.email_type === 'revision' ? 'decision' : email.email_type]} shape="round" style={{ color: '#fff', fontWeight: 600 }}>
-            {EMAIL_TYPE_LABELS[email.email_type === 'revision' ? 'decision' : email.email_type]}
-          </Tag>
-        )}
-        {email.email_type === 'other' && (
-          <Tag variant="outlined" color="default" shape="round">
-            {EMAIL_TYPE_LABELS.other}
-          </Tag>
-        )}
-      </div>
-
-      {/* Meta: sender + received_at */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-          fontSize: 13,
-          color: theme.colorTextSecondary,
-          marginBottom: 16,
-          paddingBottom: 12,
-          borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-        }}
-      >
-        <span style={{ fontWeight: 500, color: theme.colorText }}>{email.sender}</span>
-        <span style={{ color: theme.colorTextTertiary }}>
-          {format(receivedDate, 'yyyy-MM-dd HH:mm', { locale: zhCN })}
-        </span>
-      </div>
-
-      {/* Action buttons */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-        <Button
-          icon={<Sparkles size={16} />}
-          loading={isReclassifying}
-          onClick={() => reclassifyEmail(email.id)}
-        >
-          重新分类
-        </Button>
-        <Button
-          icon={isRead ? <Mail size={16} /> : <MailOpen size={16} />}
-          loading={isTogglingRead}
-          onClick={() => toggleRead(email)}
-        >
-          {isRead ? '标为未读' : '标为已读'}
-        </Button>
-        <Button
-          danger
-          icon={<Trash2 size={16} />}
-          loading={isDeleting}
-          onClick={handleDelete}
-        >
-          删除
-        </Button>
-      </div>
-
-      {/* AI summary — highlighted box */}
-      {email.ai_summary && (
-        <div
-          style={{
-            padding: '12px 14px',
-            marginBottom: 16,
-            borderRadius: 8,
-            background: theme.colorInfoBg,
-            border: `1px solid ${theme.colorInfoBorder}`,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              marginBottom: 6,
-              fontSize: 12,
-              fontWeight: 600,
-              color: theme.colorInfoText,
-            }}
-          >
-            <Sparkles size={14} />
-            AI 摘要
+      <motion.article key={email.id} variants={fadeVariants} initial="hidden" animate="visible">
+        <header className="border-b border-hairline px-5 py-4">
+          <h2 className="m-0 text-title font-semibold break-words text-fg-strong">{email.subject || '（无主题）'}</h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
+            <span className="font-medium text-fg">{email.sender}</span>
+            <span className="pp-num text-fg-subtle">{format(new Date(email.received_at), 'yyyy-MM-dd HH:mm')}</span>
           </div>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 13,
-              lineHeight: 1.6,
-              color: theme.colorText,
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {email.ai_summary}
-          </p>
-        </div>
-      )}
+        </header>
 
-      {/* Raw content */}
-      <div>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: theme.colorTextSecondary,
-            marginBottom: 8,
-          }}
-        >
-          邮件正文
-        </div>
-        {email.raw_content ? (
-          <pre
-            style={{
-              margin: 0,
-              padding: 14,
-              borderRadius: 8,
-              background: theme.colorBgLayout,
-              border: `1px solid ${theme.colorBorderSecondary}`,
-              fontSize: 13,
-              lineHeight: 1.7,
-              color: theme.colorText,
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              fontFamily: 'inherit',
-            }}
-          >
-            {email.raw_content}
-          </pre>
-        ) : (
-          <Empty description="无邮件正文" />
+        {email.ai_summary && (
+          <section className="border-b border-hairline px-5 py-4">
+            <div className="mb-2 flex items-center gap-1.5 text-caption font-medium text-fg-muted">
+              <Sparkles className="size-3.5" />
+              AI 摘要
+            </div>
+            <p className="m-0 text-body-lg leading-7 whitespace-pre-wrap text-fg">{email.ai_summary}</p>
+          </section>
         )}
-      </div>
-    </div>
+
+        <section className="px-5 py-4">
+          {email.raw_content ? (
+            <pre className="m-0 max-w-[80ch] font-sans text-body-lg leading-7 break-words whitespace-pre-wrap text-fg">
+              {email.raw_content}
+            </pre>
+          ) : (
+            <p className="m-0 text-body text-fg-subtle">没有邮件正文。</p>
+          )}
+        </section>
+      </motion.article>
+    </Panel>
   );
 }
 
-interface EmailDetailProps {
-  loading: boolean;
-}
-
-// Wrapper that resolves the selected email from the store and renders the detail.
-// Only paper-title-matched emails are previewable, matching the left list.
-function EmailDetailComp({ loading }: EmailDetailProps): React.ReactElement | null {
+function EmailDetailComp({ loading }: { loading: boolean }): React.ReactElement | null {
   const emails = useSubmissionStore((s) => s.emails);
   const selectedId = useSubmissionStore((s) => s.selectedId);
   const paperTitle = useSubmissionStore((s) => s.paperTitle);
-
+  // Only paper-matched emails are previewable, like the list.
   const selected = selectedId
-    ? emails.find(
-        (e) => e.id === selectedId && matchesPaperTitle(e, paperTitle),
-      ) ?? null
+    ? (emails.find((e) => e.id === selectedId && matchesPaperTitle(e, paperTitle)) ?? null)
     : null;
 
-  if (loading && !selected) return null;
-
+  if (!selected) {
+    return (
+      <Panel className="flex-1" bodyClassName="flex">
+        {!loading && (
+          <EmptyState
+            className="flex-1"
+            icon={<MousePointerClick />}
+            title="选择一封邮件"
+            description="在左侧列表中选择邮件，查看 AI 摘要和正文。"
+          />
+        )}
+      </Panel>
+    );
+  }
   return <EmailDetailContent email={selected} />;
 }
 

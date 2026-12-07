@@ -1,216 +1,146 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Button, Empty, Tag, toast } from '@lobehub/ui';
-import { Plus, GitBranch, Code, AlertCircle } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { AnimatePresence } from 'motion/react';
+import { AlertCircle, Code, GitBranch, History, MousePointerClick, Plus } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { pageVariants } from '@renderer/lib/motion';
+import { Badge, Button, EmptyState, Page, Panel, Skeleton, Tooltip } from '@renderer/ui';
 import { useCodeManagerStore } from './store';
 import { VersionCard } from './VersionCard';
 import { VersionDetail } from './VersionDetail';
 import { AddVersionModal } from './AddVersionModal';
 
+// Master–detail inside the standard Page: a list Panel and a detail Panel,
+// each scrolling on its own.
 function CodeManagerPageComp(): React.ReactElement {
-  const theme = useTheme();
   const { id } = useParams<{ id: string }>();
-  const {
-    versions,
-    selectedId,
-    loading,
-    error,
-    gitRepoPath,
-    gitLoading,
-    loadVersions,
-    selectVersion,
-    detectGitRepo,
-  } = useCodeManagerStore();
-
+  const versions = useCodeManagerStore((s) => s.versions);
+  const selectedId = useCodeManagerStore((s) => s.selectedId);
+  const loading = useCodeManagerStore((s) => s.loading);
+  const error = useCodeManagerStore((s) => s.error);
+  const gitRepoPath = useCodeManagerStore((s) => s.gitRepoPath);
+  const gitLoading = useCodeManagerStore((s) => s.gitLoading);
+  const loadVersions = useCodeManagerStore((s) => s.loadVersions);
+  const selectVersion = useCodeManagerStore((s) => s.selectVersion);
+  const detectGitRepo = useCodeManagerStore((s) => s.detectGitRepo);
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
-    void loadVersions(id);
+    if (id) void loadVersions(id);
   }, [id, loadVersions]);
 
   useEffect(() => {
-    // Detect Git repo once on mount — used by mode indicator and Git-mode submit
     void detectGitRepo();
   }, [detectGitRepo]);
 
-  const selectedVersion = useMemo(
-    () => versions.find((v) => v.id === selectedId) ?? null,
-    [versions, selectedId],
+  const selected = useMemo(() => versions.find((v) => v.id === selectedId) ?? null, [versions, selectedId]);
+
+  const gitBadge = gitLoading ? (
+    <Badge>检测中…</Badge>
+  ) : gitRepoPath ? (
+    <Tooltip content={gitRepoPath}>
+      <span>
+        <Badge tone="success" dot>
+          Git 已连接
+        </Badge>
+      </span>
+    </Tooltip>
+  ) : (
+    <Tooltip content="在 设置 › 存储位置 中指定默认代码仓库">
+      <span>
+        <Badge variant="outline">
+          <GitBranch className="size-3" />
+          未连接 Git
+        </Badge>
+      </span>
+    </Tooltip>
   );
 
-  const handleRetry = (): void => {
-    if (!id) return;
-    void loadVersions(id);
-  };
-
-  const renderLeftPanel = (): React.ReactNode => {
-    if (loading) {
-      return null;
+  const renderList = (): React.ReactNode => {
+    if (loading && versions.length === 0) {
+      return (
+        <div className="flex flex-col gap-2 p-2">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[76px] rounded-md" />
+          ))}
+        </div>
+      );
     }
-
     if (error) {
       return (
-        <Empty
-          icon={AlertCircle}
+        <EmptyState
+          icon={<AlertCircle />}
           title="加载失败"
           description={error}
-          type="page"
-          action={<Button onClick={handleRetry}>重试</Button>}
+          action={<Button onClick={() => id && void loadVersions(id)}>重试</Button>}
         />
       );
     }
-
     if (versions.length === 0) {
       return (
-        <Empty
-          icon={Code}
-          title="暂无代码版本"
-          description="点击右上角“记录版本”按钮开始追踪代码变更"
-          type="page"
+        <EmptyState
+          icon={<Code />}
+          title="还没有代码版本"
+          description="每次有值得记下的改动时记录一个版本，AI 会根据 diff 写摘要。"
+          action={
+            <Button size="sm" icon={<Plus />} onClick={() => setModalOpen(true)}>
+              记录版本
+            </Button>
+          }
         />
       );
     }
-
     return (
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="flex flex-col gap-0.5 p-2">
         <AnimatePresence initial={false}>
-          {versions.map((version, index) => (
-            <VersionCard
-              key={version.id}
-              version={version}
-              index={index}
-              selected={version.id === selectedId}
-              onSelect={selectVersion}
-            />
+          {versions.map((v, i) => (
+            <VersionCard key={v.id} version={v} index={i} selected={v.id === selectedId} onSelect={selectVersion} />
           ))}
         </AnimatePresence>
       </div>
     );
   };
 
-  const renderRightPanel = (): React.ReactNode => {
-    if (loading) {
-      return null;
-    }
-
-    if (!selectedVersion) {
-      return (
-        <Empty
-          icon={Code}
-          title={versions.length === 0 ? '暂无版本可显示' : '请选择一个版本'}
-          description={
-            versions.length === 0
-              ? '记录第一个代码版本以查看详情'
-              : '从左侧列表选择一个版本以查看详情'
-          }
-          type="page"
-        />
-      );
-    }
-
-    return <VersionDetail version={selectedVersion} />;
-  };
-
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        background: theme.colorBgLayout,
-        overflow: 'hidden',
-      }}
+    <Page
+      layout="fill"
+      title="代码"
+      description="把值得记下的改动存成版本，AI 根据 diff 写摘要。"
+      actions={
+        <>
+          {gitBadge}
+          <Button variant="primary" icon={<Plus />} onClick={() => setModalOpen(true)}>
+            记录版本
+          </Button>
+        </>
+      }
     >
-      {/* Top toolbar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '12px 12px',
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          marginBottom: 12,
-          background: theme.colorBgContainer,
-          flexShrink: 0,
-        }}
+      <Panel
+        scroll
+        flush
+        title="版本"
+        icon={<History />}
+        extra={versions.length > 0 && <span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
+        className="w-[320px] shrink-0"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Code size={18} style={{ color: theme.colorText }} />
-          <span style={{ fontSize: 15, fontWeight: 600, color: theme.colorText }}>
-            代码版本管理
-          </span>
-          {/* Git mode indicator */}
-          {gitLoading ? (
-            <Tag variant="filled" color="gray" shape="round" size="small">
-              检测中...
-            </Tag>
-          ) : gitRepoPath ? (
-            <Tag variant="filled" color="green" shape="round" size="small" icon={<GitBranch size={12} />}>
-              Git 已连接
-            </Tag>
-          ) : (
-            <Tag variant="outlined" color="gray" shape="round" size="small" icon={<GitBranch size={12} />}>
-              Git 未配置
-            </Tag>
+        {renderList()}
+      </Panel>
+
+      {selected ? (
+        <VersionDetail key={selected.id} version={selected} />
+      ) : (
+        <Panel className="flex-1" bodyClassName="flex">
+          {versions.length > 0 && (
+            <EmptyState
+              className="flex-1"
+              icon={<MousePointerClick />}
+              title="选择一个版本"
+              description="在左侧列表中选择版本，查看摘要和代码变更。"
+            />
           )}
-        </div>
-        <Button
-          type="primary"
-          icon={<Plus size={16} />}
-          onClick={() => {
-            if (!id) {
-              toast.error({ title: '未找到项目 ID' });
-              return;
-            }
-            setModalOpen(true);
-          }}
-        >
-          记录版本
-        </Button>
-      </div>
-
-      {/* Split layout — left 40% / right 60% */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        <div
-          style={{
-            width: '40%',
-            overflowY: 'auto',
-            padding: 16,
-            borderRight: `1px solid ${theme.colorBorderSecondary}`,
-            background: theme.colorBgLayout,
-          }}
-        >
-          {renderLeftPanel()}
-        </div>
-        <div
-          style={{
-            flex: 1,
-            overflow: 'hidden',
-            padding: 16,
-            background: theme.colorBgLayout,
-          }}
-        >
-          {renderRightPanel()}
-        </div>
-      </div>
-
-      {id && (
-        <AddVersionModal
-          projectId={id}
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-        />
+        </Panel>
       )}
-    </motion.div>
+
+      {id && <AddVersionModal projectId={id} open={modalOpen} onClose={() => setModalOpen(false)} />}
+    </Page>
   );
 }
 

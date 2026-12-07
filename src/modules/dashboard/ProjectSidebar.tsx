@@ -1,158 +1,91 @@
-import { memo, useRef, useState, useLayoutEffect } from 'react';
+import { memo } from 'react';
 import { motion } from 'motion/react';
-import { DraggableSideNav } from '@lobehub/ui';
-import { House, Code, FlaskConical, FileText, Send, Download } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useTheme } from 'antd-style';
+import { Code, Download, FileText, FlaskConical, LayoutGrid, NotebookPen, Send } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { TRANSITIONS } from '@renderer/lib/motion';
+import { phaseConfig, phaseTone } from '@renderer/lib/phaseConfig';
+import { useProjectStore } from '@renderer/stores/projectStore';
+import { Badge, cn } from '@renderer/ui';
 
-// ─── Navigation Items ────────────────────────────────────────────────
-
-interface NavItem {
-  key: string;
-  label: string;
-  icon: typeof House;
-  tab: string;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { key: 'overview', label: '概览', icon: House, tab: 'overview' },
-  { key: 'code', label: '代码', icon: Code, tab: 'code' },
-  { key: 'experiments', label: '实验', icon: FlaskConical, tab: 'experiments' },
-  { key: 'writing', label: '写作', icon: FileText, tab: 'writing' },
-  { key: 'submission', label: '投稿', icon: Send, tab: 'submission' },
-  { key: 'export', label: '导出', icon: Download, tab: 'export' },
-];
-
-// ─── Layout Constants ────────────────────────────────────────────────
-
-const ITEM_HEIGHT = 36;
-const ICON_CELL_WIDTH = 48; // matches collapsed width (64) minus list padding (8×2)
-const ICON_SIZE = 18;
-const INDICATOR_TRANSITION = { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const };
-
-// ─── Component ───────────────────────────────────────────────────────
+const NAV_ITEMS = [
+  { tab: 'overview', label: '概览', icon: LayoutGrid },
+  { tab: 'notes', label: '笔记', icon: NotebookPen },
+  { tab: 'code', label: '代码', icon: Code },
+  { tab: 'experiments', label: '实验', icon: FlaskConical },
+  { tab: 'writing', label: '写作', icon: FileText },
+  { tab: 'submission', label: '投稿', icon: Send },
+  { tab: 'export', label: '导出', icon: Download },
+] as const;
 
 interface ProjectSidebarProps {
   projectId: string;
 }
 
+// Static chrome: project identity on top (what am I working on), module
+// navigation below. Only the active chip slides between items.
 function ProjectSidebarComp({ projectId }: ProjectSidebarProps): React.ReactElement {
-  const navigate = useNavigate();
   const location = useLocation();
-  const token = useTheme();
-  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [expand, setExpand] = useState(true);
-
+  const project = useProjectStore((s) => s.currentProject);
   const activeTab = location.pathname.split('/').filter(Boolean)[2] ?? 'overview';
-  const activeIndex = NAV_ITEMS.findIndex((item) => item.tab === activeTab);
-
-  // Read active item DOM offset for the sliding indicator (after layout)
-  useLayoutEffect(() => {
-    const el = itemRefs.current[activeIndex];
-    if (el) setOffset(el.offsetTop);
-  }, [activeIndex, expand]);
+  const phase = project?.phase ?? 'ideation';
 
   return (
-    <DraggableSideNav
-      placement="left"
-      defaultWidth={200}
-      minWidth={64}
-      maxWidth={360}
-      showHandle
-      showHandleWhenCollapsed={false}
-      showBorder
-      backgroundColor={token.colorBgContainer}
-      onExpandChange={setExpand}
-      body={(isExpanded) => (
-        <div style={styles.list}>
-          {/* Sliding active background indicator */}
-          <motion.div
-            animate={{ y: offset }}
-            transition={INDICATOR_TRANSITION}
-            style={styles.indicator(token.colorFillTertiary)}
-          />
-
-          {NAV_ITEMS.map((item, index) => {
-            const isActive = activeTab === item.tab;
-            const Icon = item.icon;
-
-            return (
-              <div
-                key={item.key}
-                ref={(el) => { itemRefs.current[index] = el; }}
-                onClick={() => navigate(`/project/${projectId}/${item.tab}`)}
-                className={`sidebar-nav-item${isActive ? ' active' : ''}`}
-                style={styles.item(isActive ? token.colorText : token.colorTextSecondary)}
-                title={!isExpanded ? item.label : undefined}
-              >
-                <div style={styles.iconCell}>
-                  <Icon size={ICON_SIZE} />
-                </div>
-                {isExpanded && (
-                  <span style={styles.label}>
-                    {item.label}
-                  </span>
-                )}
-              </div>
-            );
-          })}
+    <aside className="flex w-[216px] shrink-0 flex-col border-r border-hairline bg-canvas">
+      <div className="px-4 pt-4 pb-3">
+        <div
+          className="line-clamp-2 text-title font-semibold leading-snug tracking-[-0.01em] text-fg-strong"
+          title={project?.title}
+        >
+          {project?.title ?? ' '}
         </div>
-      )}
-    />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {project && (
+            <Badge tone={phaseTone[phase]} dot>
+              {phaseConfig[phase]?.label ?? phase}
+            </Badge>
+          )}
+          {project?.target_venue && (
+            <Badge variant="outline" className="max-w-[140px]">
+              <span className="truncate">{project.target_venue}</span>
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <div className="mx-4 h-px bg-hairline" />
+
+      <nav aria-label="项目模块" className="flex flex-col gap-0.5 p-2">
+        {NAV_ITEMS.map(({ tab, label, icon: Icon }) => {
+          const active = activeTab === tab;
+          return (
+            <Link
+              key={tab}
+              to={`/project/${projectId}/${tab}`}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'relative flex h-8 items-center gap-2.5 rounded-sm px-2.5 text-body no-underline',
+                'transition-colors duration-100',
+                active ? 'font-medium text-fg-strong' : 'text-fg-muted hover:bg-tint hover:text-fg-strong',
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="project-nav-active"
+                  transition={TRANSITIONS.move}
+                  className="pp-raised absolute inset-0 rounded-sm"
+                />
+              )}
+              <Icon
+                className={cn('relative size-4 shrink-0', active ? 'text-accent' : 'text-fg-subtle')}
+                strokeWidth={active ? 2 : 1.75}
+              />
+              <span className="relative">{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
   );
 }
-
-// ─── Styles ──────────────────────────────────────────────────────────
-
-const styles = {
-  list: {
-    padding: '12px 8px',
-    display: 'flex',
-    flexDirection: 'column' as const,
-    gap: 2,
-    flex: 1,
-    position: 'relative' as const,
-  },
-
-  indicator: (bg: string) => ({
-    position: 'absolute' as const,
-    // Anchor at list top; motion `y` then applies translateY(offsetTop)
-    top: 0,
-    left: 8,
-    right: 8,
-    height: ITEM_HEIGHT,
-    borderRadius: 8,
-    background: bg,
-    zIndex: 0,
-  }),
-
-  item: (color: string) => ({
-    display: 'flex',
-    alignItems: 'center',
-    height: ITEM_HEIGHT,
-    borderRadius: 8,
-    cursor: 'pointer',
-    overflow: 'hidden',
-    position: 'relative' as const,
-    zIndex: 1,
-    color,
-  }),
-
-  iconCell: {
-    width: ICON_CELL_WIDTH,
-    flexShrink: 0,
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  label: {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    fontSize: 14,
-  },
-};
 
 export const ProjectSidebar = memo(ProjectSidebarComp);

@@ -8,7 +8,8 @@ import { registerEmailIpc } from './ipc/email';
 import { registerDialogIpc } from './ipc/dialog';
 import { registerLatexIpc } from './ipc/latex';
 import { registerLatexFileIpc } from './ipc/latex-files';
-import { registerWindowIpc, attachWindowEvents } from './ipc/window';
+import { registerWindowIpc, titleBarOptions } from './ipc/window';
+import { registerNotesIpc } from './ipc/notes';
 import { initDatabase } from '../database/db';
 import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
@@ -53,7 +54,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    frame: false,
+    ...titleBarOptions(),
     autoHideMenuBar: true,
     title: 'PaperPilot',
     icon: iconPath,
@@ -66,9 +67,6 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
-
-  // Broadcast maximize/unmaximize events so the renderer can update its icon.
-  attachWindowEvents(mainWindow);
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();
@@ -119,6 +117,7 @@ app.whenReady().then(() => {
   registerLatexIpc();
   registerLatexFileIpc();
   registerWindowIpc();
+  registerNotesIpc();
 
   createWindow();
 

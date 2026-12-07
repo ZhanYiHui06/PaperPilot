@@ -1,10 +1,10 @@
+import type { Tone } from '@renderer/ui';
 import { create } from 'zustand';
 import type { Email, EmailType } from '@shared/types';
 
 export type EmailFilterType = 'all' | EmailType;
 
 // Email type metadata — shared across EmailCard, EmailDetail, EmailFilter.
-// Colors use @lobehub/ui Tag presets (no hardcoded hex).
 export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   review: '审稿',
   decision: '决定',
@@ -12,11 +12,11 @@ export const EMAIL_TYPE_LABELS: Record<EmailType, string> = {
   other: '其他',
 };
 
-export const EMAIL_TYPE_COLORS: Record<EmailType, string> = {
-  review: 'blue',
-  decision: 'gold',
-  revision: 'orange',
-  other: 'gray',
+export const EMAIL_TYPE_TONES: Record<EmailType, Tone> = {
+  review: 'info',
+  decision: 'warning',
+  revision: 'warning',
+  other: 'neutral',
 };
 
 /** Match emails related to the current paper title (same rule as the list UI). */

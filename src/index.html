@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PaperPilot</title>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;900&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Everything the renderer loads ships with the app: fonts are bundled,
+         and LLM / IMAP traffic goes through the main process. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://registry.npmmirror.com https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com https://fontsapi.zeoseven.com; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net https://registry.npmmirror.com https://unpkg.com https://fonts.gstatic.com https://fontsapi.zeoseven.com; frame-src 'self' data: blob:; connect-src 'self' https://api.deepseek.com https://cdn.jsdelivr.net https://registry.npmmirror.com https://fonts.googleapis.com https://fonts.gstatic.com https://fontsapi.zeoseven.com ws://localhost:* http://localhost:*; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://registry.npmmirror.com https://unpkg.com https://fonts.googleapis.com https://fontsapi.zeoseven.com;"
+      content="default-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob: https:; font-src 'self' data:; frame-src 'self' data: blob:; connect-src 'self' ws://localhost:* http://localhost:*; style-src 'self' 'unsafe-inline';"
     />
   </head>
   <body>

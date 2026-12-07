@@ -38,7 +38,7 @@ PaperPilot 把一篇论文从选题到录用的全过程收进一个桌面应用
 
 | 阶段 | 用到的模块 | 它帮你做什么 |
 | --- | --- | --- |
-| 选题 | **项目管理** | 卡片式首页，标签整理，进行中和已归档分开放 |
+| 选题 | **项目管理 · 笔记** | 卡片式首页，标签整理；每个项目自带 Markdown 笔记，记想法、文献摘录和组会讨论 |
 | 编码 | **代码版本** | 记录每次代码快照，自动生成 diff 和 AI 摘要，按版本对比回溯 |
 | 实验 | **实验记录** | 结构化登记参数、数据集、指标和笔记，表格与键值两种编辑方式 |
 | 撰写 | **LaTeX 撰写** | 内置 CodeMirror 编辑器、多文件工程、版本记录和 PDF 预览 |
@@ -52,6 +52,7 @@ PaperPilot 把一篇论文从选题到录用的全过程收进一个桌面应用
 </p>
 
 - 所有数据存在本地 SQLite 数据库里，不上传到任何 PaperPilot 服务器。
+- 笔记是普通的 `.md` 文件，放在应用数据目录的 `notes/<项目 ID>/` 下，图片在同目录的 `assets/` 里，可以直接用 Obsidian、Typora 等编辑器打开。
 - 邮件通过 IMAP 直接从你的邮箱服务器拉取，凭据只存在本地数据库。
 - LLM 请求从你的设备直接发给你配置的服务商（OpenAI 兼容接口，默认 DeepSeek）。
 
@@ -115,8 +116,8 @@ npm run dist:linux   # Linux x64 + arm64
 <summary><b>技术栈</b></summary>
 
 - **运行时**：Electron 33 + Vite 6 + React 19 + TypeScript 5.7
-- **UI**：[@lobehub/ui](https://github.com/lobeHub/lobe-ui) + Ant Design 6 + lucide-react
-- **动画**：[motion](https://github.com/motiondivision/motion)（spring 物理动画）
+- **UI**：自建组件库 `src/ui`（[Base UI](https://base-ui.com) 无样式原语 + Tailwind CSS 4，设计令牌见 `src/theme/tokens.ts`）+ lucide-react + Geist 字体
+- **动画**：[motion](https://github.com/motiondivision/motion)（统一的进入 / 离开 / 移动过渡，见 `src/lib/motion.ts`）
 - **数据库**：better-sqlite3（本地优先，数据不出设备）
 - **AI**：LangChain + OpenAI 兼容接口（默认 DeepSeek）
 - **邮件**：imapflow + mailparser
@@ -134,12 +135,13 @@ PaperPilot/
 ├── electron/              # Electron 主进程
 │   ├── index.ts           # 主进程入口
 │   ├── preload.ts         # 预加载脚本（IPC 桥）
-│   └── ipc/               # IPC 处理器（db/email/git/latex/llm/window）
+│   └── ipc/               # IPC 处理器（db/email/git/latex/llm/notes/window）
 ├── src/                   # 渲染进程（React）
 │   ├── components/        # 布局与共享组件
 │   ├── modules/           # 功能模块（按领域划分）
 │   │   ├── project-list/  # 首页项目列表
 │   │   ├── dashboard/     # 项目详情与进度图谱
+│   │   ├── notes/         # Markdown 笔记
 │   │   ├── code-manager/  # 代码版本管理
 │   │   ├── experiment-manager/  # 实验记录
 │   │   ├── latex-editor/  # LaTeX 编辑器

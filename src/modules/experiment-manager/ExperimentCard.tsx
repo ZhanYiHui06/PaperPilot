@@ -1,23 +1,10 @@
 import { memo } from 'react';
 import { motion } from 'motion/react';
-import { Tag } from '@lobehub/ui';
 import { Database } from 'lucide-react';
-import { useTheme } from 'antd-style';
-import { cardHoverPropsFor, listItemVariants } from '@renderer/lib/motion';
-import type { Experiment, ExperimentType } from '@shared/types';
+import { listItemVariants } from '@renderer/lib/motion';
+import type { Experiment } from '@shared/types';
+import { ExperimentTypeBadge } from './experimentTypes';
 import { parseResultsTable } from './resultsUtils';
-
-interface ExperimentTypeMeta {
-  label: string;
-  color: string;
-}
-
-export const EXPERIMENT_TYPE_META: Record<ExperimentType, ExperimentTypeMeta> = {
-  comparison: { label: '对比', color: 'blue' },
-  ablation: { label: '消融', color: 'purple' },
-  sensitivity: { label: '敏感性', color: 'orange' },
-  other: { label: '其他', color: 'gray' },
-};
 
 const METHOD_PREVIEW_LIMIT = 3;
 
@@ -27,144 +14,62 @@ interface ExperimentCardProps {
   onClick: (id: string) => void;
 }
 
-function ExperimentCardComp({
-  experiment,
-  index,
-  onClick,
-}: ExperimentCardProps): React.ReactElement {
-  const theme = useTheme();
-  const isDark = theme.appearance === 'dark';
-  const typeMeta = EXPERIMENT_TYPE_META[experiment.experiment_type];
-
-  // Parse the results table from the metrics JSON field
-  const resultsTable = parseResultsTable(experiment.metrics);
-  const previewMethods = resultsTable
-    ? resultsTable.methods.slice(0, METHOD_PREVIEW_LIMIT)
-    : [];
-  const hiddenMethodCount = resultsTable
-    ? Math.max(0, resultsTable.methods.length - METHOD_PREVIEW_LIMIT)
-    : 0;
+// Reading order: type → name → dataset → a peek at the results.
+function ExperimentCardComp({ experiment, index, onClick }: ExperimentCardProps): React.ReactElement {
+  const table = parseResultsTable(experiment.metrics);
+  const firstMetric = table?.metric_names[0];
+  const methods = table?.methods ?? [];
+  const legacy = !table && experiment.metrics ? Object.entries(experiment.metrics).slice(0, 3) : [];
 
   return (
-    <motion.div
-      layout
+    <motion.button
+      type="button"
+      layout="position"
+      variants={listItemVariants}
       initial="hidden"
       animate="visible"
       exit="exit"
       custom={index}
-      variants={listItemVariants}
-      {...cardHoverPropsFor(isDark)}
       onClick={() => onClick(experiment.id)}
-      style={{
-        willChange: 'transform, box-shadow',
-        borderRadius: 12,
-        cursor: 'pointer',
-        border: `1px solid ${theme.colorBorderSecondary}`,
-        background: theme.colorBgContainer,
-        padding: '16px 18px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-      }}
+      className="flex min-h-[148px] cursor-pointer flex-col rounded-md border-0 bg-surface p-4 pb-3 text-left shadow-xs ring-1 ring-line transition-[box-shadow] duration-150 hover:shadow-sm hover:ring-line-strong"
     >
-      {/* Top row: type badge + status */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Tag variant="solid" color={typeMeta.color} shape="round">
-          {typeMeta.label}
-        </Tag>
-        <span style={{ fontSize: 12, color: theme.colorTextTertiary }}>
-          {experiment.status}
-        </span>
+      <div className="flex w-full items-center gap-2">
+        <ExperimentTypeBadge type={experiment.experiment_type} />
+        {experiment.status && <span className="ml-auto text-caption text-fg-subtle">{experiment.status}</span>}
+      </div>
+      <h3 className="m-0 mt-2.5 w-full truncate text-title font-semibold text-fg-strong">{experiment.name}</h3>
+      <div className="mt-1 flex w-full items-center gap-1.5 text-body text-fg-muted">
+        <Database className="size-3.5 shrink-0 text-fg-subtle" />
+        <span className="truncate">{experiment.dataset || '未指定数据集'}</span>
       </div>
 
-      {/* Name */}
-      <h3
-        style={{
-          fontSize: 15,
-          fontWeight: 700,
-          margin: 0,
-          lineHeight: 1.4,
-          color: theme.colorText,
-          display: '-webkit-box',
-          WebkitLineClamp: 1,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
-        }}
-      >
-        {experiment.name}
-      </h3>
-
-      {/* Dataset */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          fontSize: 13,
-          color: theme.colorTextSecondary,
-        }}
-      >
-        <Database size={13} style={{ flexShrink: 0, color: theme.colorTextTertiary }} />
-        <span
-          style={{
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {experiment.dataset || '未指定数据集'}
-        </span>
-      </div>
-
-      {/* Results table preview — compact method × metric highlights */}
-      {resultsTable && resultsTable.methods.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 6,
-            paddingTop: 4,
-            borderTop: `1px solid ${theme.colorBorderSecondary}`,
-          }}
-        >
-          {previewMethods.map((method, mi) => {
-            const bestValue = method.values.find((v) => v.trim());
-            return (
-              <Tag key={mi} variant="filled" color="green" shape="round" size="small">
-                {method.name || `方法${mi + 1}`}
-                {bestValue ? `: ${bestValue}` : ''}
-              </Tag>
-            );
-          })}
-          {hiddenMethodCount > 0 && (
-            <Tag variant="borderless" color="gray" shape="round" size="small">
-              +{hiddenMethodCount}
-            </Tag>
+      {(methods.length > 0 || legacy.length > 0) && (
+        <div className="mt-auto w-full border-t border-hairline pt-2.5">
+          {methods.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              {firstMetric && <span className="text-caption text-fg-subtle">{firstMetric}</span>}
+              {methods.slice(0, METHOD_PREVIEW_LIMIT).map((m, i) => (
+                <div key={i} className="flex items-center gap-2 text-caption">
+                  <span className="min-w-0 flex-1 truncate text-fg">{m.name || `方法 ${i + 1}`}</span>
+                  <span className="pp-num font-mono text-fg-strong">{m.values[0] || '—'}</span>
+                </div>
+              ))}
+              {methods.length > METHOD_PREVIEW_LIMIT && (
+                <span className="text-caption text-fg-subtle">还有 {methods.length - METHOD_PREVIEW_LIMIT} 个方法</span>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-caption">
+              {legacy.map(([k, v]) => (
+                <span key={k} className="text-fg-muted">
+                  {k} <span className="pp-num font-mono text-fg-strong">{String(v)}</span>
+                </span>
+              ))}
+            </div>
           )}
         </div>
       )}
-
-      {/* Fallback: legacy flat key-value metrics (for old experiments) */}
-      {!resultsTable && experiment.metrics && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 6,
-            paddingTop: 4,
-            borderTop: `1px solid ${theme.colorBorderSecondary}`,
-          }}
-        >
-          {Object.entries(experiment.metrics)
-            .slice(0, 3)
-            .map(([key, value]) => (
-              <Tag key={key} variant="filled" color="green" shape="round" size="small">
-                {key}: {String(value)}
-              </Tag>
-            ))}
-        </div>
-      )}
-    </motion.div>
+    </motion.button>
   );
 }
 

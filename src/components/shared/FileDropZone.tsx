@@ -1,6 +1,6 @@
 import { memo, useCallback, useRef, useState } from 'react';
 import { Upload, Loader2 } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { cn } from '@renderer/ui';
 
 export interface FileDropZoneProps {
   /** Called when a file is dropped or selected, with its text content. */
@@ -28,7 +28,6 @@ function FileDropZoneComp({
   hint,
   multiple = false,
 }: FileDropZoneProps): React.ReactElement {
-  const theme = useTheme();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -95,6 +94,11 @@ function FileDropZoneComp({
 
   return (
     <div
+      role="button"
+      tabIndex={loading ? -1 : 0}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !loading) inputRef.current?.click();
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         if (!loading) setIsDragging(true);
@@ -102,20 +106,11 @@ function FileDropZoneComp({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       onClick={() => !loading && inputRef.current?.click()}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        padding: '24px 16px',
-        borderRadius: 8,
-        border: `2px dashed ${isDragging ? theme.colorPrimary : theme.colorBorderSecondary}`,
-        background: isDragging ? theme.colorPrimaryBg : theme.colorFillQuaternary,
-        cursor: loading ? 'default' : 'pointer',
-        transition: 'border-color 0.14s ease, background 0.14s ease',
-        opacity: loading ? 0.6 : 1,
-      }}
+      className={cn(
+        'flex flex-col items-center justify-center gap-1 rounded-md border border-dashed px-4 py-5 text-center transition-colors duration-150',
+        isDragging ? 'border-accent bg-accent-soft' : 'border-line-strong bg-elevated hover:bg-recessed',
+        loading ? 'cursor-default opacity-60' : 'cursor-pointer',
+      )}
     >
       <input
         ref={inputRef}
@@ -123,16 +118,15 @@ function FileDropZoneComp({
         accept={accept}
         multiple={multiple}
         onChange={handleInputChange}
-        style={{ display: 'none' }}
+        className="hidden"
       />
       {loading ? (
-        <Loader2 size={24} style={{ color: theme.colorPrimary, animation: 'spin 1s linear infinite' }} />
+        <Loader2 className="mb-1 size-5 animate-spin text-fg-muted" />
       ) : (
-        <Upload size={24} style={{ color: theme.colorTextTertiary }} />
+        <Upload className={cn('mb-1 size-5', isDragging ? 'text-accent' : 'text-fg-subtle')} />
       )}
-      <span style={{ fontSize: 13, color: theme.colorTextSecondary }}>{description}</span>
-      {hint && <span style={{ fontSize: 12, color: theme.colorTextTertiary }}>{hint}</span>}
-      <style>{'@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }'}</style>
+      <span className="text-body text-fg">{description}</span>
+      {hint && <span className="text-caption text-fg-muted">{hint}</span>}
     </div>
   );
 }

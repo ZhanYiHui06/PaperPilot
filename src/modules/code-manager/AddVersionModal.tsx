@@ -1,9 +1,7 @@
-import { memo, useState, useCallback } from 'react';
-import { Modal, Input, Button, toast } from '@lobehub/ui';
-import { Radio, Checkbox } from 'antd';
-import { GitBranch, Upload, FileText, X } from 'lucide-react';
+import { memo, useState, useCallback, useEffect } from 'react';
+import { FileText, GitBranch, Info, Upload, X } from 'lucide-react';
 import { format } from 'date-fns';
-import { useTheme } from 'antd-style';
+import { Button, Checkbox, Dialog, Field, Input, Segmented, cn, toast } from '@renderer/ui';
 import { truncateForSummary, useCodeManagerStore } from './store';
 import { FileDropZone } from '@renderer/components/shared/FileDropZone';
 import type { CodeVersion, GitCommit } from '@shared/types';
@@ -77,12 +75,7 @@ function generateDiff(oldContent: string, newContent: string): string {
   return result.join('\n');
 }
 
-function AddVersionModalComp({
-  projectId,
-  open,
-  onClose,
-}: AddVersionModalProps): React.ReactElement {
-  const theme = useTheme();
+function AddVersionModalComp({ projectId, open, onClose }: AddVersionModalProps): React.ReactElement {
   const [mode, setMode] = useState<Mode>('git');
   const [submitting, setSubmitting] = useState(false);
 
@@ -102,6 +95,10 @@ function AddVersionModalComp({
   // The first version summarizes the uploaded file content itself; subsequent
   // versions compare against the latest version's file_content.
   const isFirstVersion = versions.length === 0;
+
+  useEffect(() => {
+    if (open) setMode(gitRepoPath ? 'git' : 'manual');
+  }, [open, gitRepoPath]);
 
   const handleClose = (): void => {
     setSelectedHashes(new Set());
@@ -260,269 +257,133 @@ function AddVersionModalComp({
     }
   };
 
-  const canSubmit =
-    mode === 'git' ? selectedHashes.size > 0 : !!uploadedFile && versionLabel.trim().length > 0;
+  const canSubmit = mode === 'git' ? selectedHashes.size > 0 : !!uploadedFile && versionLabel.trim().length > 0;
+
+  const allSelected = gitCommits.length > 0 && selectedHashes.size === gitCommits.length;
 
   return (
-    <Modal
+    <Dialog
       open={open}
+      onClose={handleClose}
       title="记录代码版本"
-      width={580}
-      centered
-      onCancel={handleClose}
-      destroyOnHidden
-      className="code-version-modal"
+      size="md"
       footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <>
           <Button onClick={handleClose}>取消</Button>
-          <Button
-            type="primary"
-            loading={submitting}
-            disabled={!canSubmit}
-            onClick={handleSubmit}
-          >
-            {mode === 'git' ? `记录 ${selectedHashes.size} 个提交` : '记录版本'}
+          <Button variant="primary" loading={submitting} disabled={!canSubmit} onClick={handleSubmit}>
+            {mode === 'git'
+              ? selectedHashes.size > 0
+                ? `记录 ${selectedHashes.size} 个提交`
+                : '记录提交'
+              : '记录版本'}
           </Button>
-        </div>
+        </>
       }
     >
-      {/* Mode selector */}
-      <div style={{ marginBottom: 16 }}>
-        <Radio.Group
+      <div className="flex flex-col gap-4">
+        <Segmented<Mode>
+          aria-label="记录方式"
+          className="self-start"
           value={mode}
-          onChange={(e) => setMode(e.target.value as Mode)}
-          style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-        >
-          <Radio value="git" disabled={!gitRepoPath}>
-            <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <GitBranch size={14} />
-              Git 自动记录
-            </span>
-            <span style={{ marginLeft: 8, fontSize: 12, opacity: 0.65 }}>
-              从 Git 历史中选择提交，自动记录为版本
-            </span>
-          </Radio>
-          <Radio value="manual">
-            <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Upload size={14} />
-              手动上传代码
-            </span>
-            <span style={{ marginLeft: 8, fontSize: 12, opacity: 0.65 }}>
-              上传代码文件，系统自动与上一版本对比并生成摘要
-            </span>
-          </Radio>
-        </Radio.Group>
-      </div>
+          onChange={setMode}
+          options={[
+            { value: 'git', label: '从 Git 提交', icon: <GitBranch /> },
+            { value: 'manual', label: '上传代码文件', icon: <Upload /> },
+          ]}
+        />
 
-      {/* Git mode: commit list */}
-      {mode === 'git' && (
-        <div>
-          {!gitRepoPath ? (
-            <div
-              style={{
-                padding: 16,
-                borderRadius: 8,
-                background: theme.colorFillQuaternary,
-                textAlign: 'center',
-                color: theme.colorTextTertiary,
-                fontSize: 13,
-              }}
-            >
-              Git 仓库未配置，请先在设置中配置 Git 仓库路径
+        {mode === 'git' &&
+          (!gitRepoPath ? (
+            <div className="rounded-md bg-elevated px-4 py-6 text-center text-body text-fg-muted ring-1 ring-hairline">
+              还没有连接 Git 仓库。请在 设置 › 存储位置 中指定默认代码仓库，或改用「上传代码文件」。
             </div>
           ) : gitCommits.length === 0 ? (
-            <div
-              style={{
-                padding: 16,
-                borderRadius: 8,
-                background: theme.colorFillQuaternary,
-                textAlign: 'center',
-                color: theme.colorTextTertiary,
-                fontSize: 13,
-              }}
-            >
-              Git 仓库无提交记录
+            <div className="rounded-md bg-elevated px-4 py-6 text-center text-body text-fg-muted ring-1 ring-hairline">
+              这个仓库还没有提交记录。
             </div>
           ) : (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 8,
-                }}
-              >
-                <span style={{ fontSize: 13, color: theme.colorTextSecondary }}>
-                  最近 {gitCommits.length} 条提交
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-caption text-fg-muted">
+                  最近 {gitCommits.length} 条提交 · 每个选中的提交会成为一个版本
                 </span>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <Button size="small" type="text" onClick={selectAllCommits}>
-                    全选
-                  </Button>
-                  <Button size="small" type="text" onClick={deselectAllCommits}>
-                    取消全选
-                  </Button>
-                </div>
+                <Button size="sm" variant="ghost" onClick={allSelected ? deselectAllCommits : selectAllCommits}>
+                  {allSelected ? '取消全选' : '全选'}
+                </Button>
               </div>
-              <div
-                style={{
-                  maxHeight: 320,
-                  overflowY: 'auto',
-                  border: `1px solid ${theme.colorBorderSecondary}`,
-                  borderRadius: 8,
-                }}
-              >
+              <div className="max-h-[320px] overflow-y-auto rounded-md ring-1 ring-line">
                 {gitCommits.map((commit: GitCommit) => {
                   const isSelected = selectedHashes.has(commit.hash);
                   return (
                     <div
                       key={commit.hash}
+                      className={cn(
+                        'flex cursor-pointer items-start gap-3 border-b border-hairline px-3 py-2.5 transition-colors duration-100 last:border-b-0',
+                        isSelected ? 'bg-tint' : 'hover:bg-elevated',
+                      )}
                       onClick={() => toggleCommit(commit.hash)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 8,
-                        padding: '10px 12px',
-                        cursor: 'pointer',
-                        borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-                        background: isSelected ? theme.colorPrimaryBg : 'transparent',
-                        transition: 'background 0.14s ease',
-                      }}
                     >
-                      <Checkbox checked={isSelected} style={{ marginTop: 2 }} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            color: theme.colorText,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
+                      <span className="mt-0.5" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox checked={isSelected} onChange={() => toggleCommit(commit.hash)} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-body font-medium text-fg-strong">
                           {commit.message.split('\n')[0]}
                         </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            gap: 8,
-                            marginTop: 2,
-                            fontSize: 12,
-                            color: theme.colorTextTertiary,
-                          }}
-                        >
-                          <code style={{ fontFamily: 'ui-monospace, monospace' }}>
-                            {commit.hash.slice(0, 8)}
-                          </code>
+                        <div className="mt-0.5 flex gap-2 text-caption text-fg-muted">
+                          <code className="font-mono">{commit.hash.slice(0, 8)}</code>
                           <span>{commit.author}</span>
-                          <span>{format(new Date(commit.date), 'MM-dd HH:mm')}</span>
+                          <span className="pp-num">{format(new Date(commit.date), 'MM-dd HH:mm')}</span>
                         </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </>
-          )}
-        </div>
-      )}
+            </div>
+          ))}
 
-      {/* Manual mode: single file upload */}
-      {mode === 'manual' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: 13,
-                fontWeight: 500,
-                color: theme.colorText,
-                marginBottom: 6,
-              }}
-            >
-              版本名称
-            </label>
-            <Input
-              value={versionLabel}
-              onChange={(e) => setVersionLabel(e.target.value)}
-              placeholder="如：基线模型训练 v1"
-              maxLength={120}
-            />
-          </div>
-
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: 13,
-                fontWeight: 500,
-                color: theme.colorText,
-                marginBottom: 6,
-              }}
-            >
-              上传代码文件
-            </label>
-            {!uploadedFile ? (
-              <FileDropZone
-                accept=".py,.js,.ts,.java,.cpp,.c,.h,.rs,.go,.rb,.txt,.md"
-                description="拖拽代码文件到此处，或点击选择"
-                hint="上传当前版本的代码文件，系统将与上一版本对比"
-                onFileContent={handleFileUpload}
-              />
-            ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '10px 12px',
-                  borderRadius: 8,
-                  border: `1px solid ${theme.colorBorderSecondary}`,
-                  background: theme.colorFillQuaternary,
-                }}
-              >
-                <FileText size={16} style={{ color: theme.colorTextTertiary, flexShrink: 0 }} />
-                <span
-                  style={{
-                    flex: 1,
-                    fontSize: 13,
-                    color: theme.colorText,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {uploadedFile.name}
-                </span>
-                <Button
-                  icon={<X size={14} />}
-                  type="text"
-                  size="small"
-                  onClick={removeFile}
+        {mode === 'manual' && (
+          <>
+            <Field label="版本名称" required>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={versionLabel}
+                  onChange={(e) => setVersionLabel(e.target.value)}
+                  placeholder="如 基线模型训练 v1"
+                  maxLength={120}
                 />
-              </div>
-            )}
-          </div>
-
-          <div
-            style={{
-              padding: '8px 12px',
-              borderRadius: 8,
-              background: theme.colorInfoBg,
-              border: `1px solid ${theme.colorInfoBorder}`,
-              fontSize: 12,
-              color: theme.colorInfoText,
-            }}
-          >
-            {isFirstVersion
-              ? '首个版本没有可对比的上一版本，将直接由 AI 总结上传的代码内容。从第二个版本起将自动与上一版本对比并生成变更摘要。'
-              : '系统将自动与上一版本的代码内容对比，生成 diff 并由 AI 总结变更。'}
-          </div>
-        </div>
-      )}
-    </Modal>
+              )}
+            </Field>
+            <Field label="代码文件" required>
+              {() =>
+                !uploadedFile ? (
+                  <FileDropZone
+                    accept=".py,.js,.ts,.java,.cpp,.c,.h,.rs,.go,.rb,.txt,.md"
+                    description="拖入代码文件，或点击选择"
+                    hint="上传当前版本的代码，系统会与上一个版本对比"
+                    onFileContent={handleFileUpload}
+                  />
+                ) : (
+                  <div className="flex h-9 items-center gap-2 rounded-sm bg-elevated pr-1 pl-3 ring-1 ring-hairline">
+                    <FileText className="size-3.5 shrink-0 text-fg-subtle" />
+                    <span className="min-w-0 flex-1 truncate text-body text-fg">{uploadedFile.name}</span>
+                    <Button size="sm" variant="ghost" icon={<X />} aria-label="移除文件" onClick={removeFile} />
+                  </div>
+                )
+              }
+            </Field>
+            <p className="m-0 flex gap-2 text-caption text-fg-muted">
+              <Info className="mt-px size-3.5 shrink-0 text-info" />
+              {isFirstVersion
+                ? '第一个版本没有可对比的上一版，AI 会直接总结上传的代码；之后的版本会与上一版对比并总结变更。'
+                : '会与上一个版本的代码对比生成 diff，再由 AI 总结变更。'}
+            </p>
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

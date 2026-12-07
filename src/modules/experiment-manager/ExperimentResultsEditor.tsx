@@ -1,7 +1,6 @@
 import { memo, useCallback } from 'react';
-import { Input, Button } from '@lobehub/ui';
 import { Plus, Trash2, X } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { Button } from '@renderer/ui';
 
 /**
  * Structured experiment results: a methods × metrics matrix.
@@ -16,9 +15,9 @@ export interface ExperimentResultTable {
 }
 
 export interface ExperimentResultsEditorProps {
-  /** Current value — injected by antd Form.Item. */
+  
   value?: ExperimentResultTable | null;
-  /** Change handler — injected by antd Form.Item. */
+  
   onChange?: (value: ExperimentResultTable | null) => void;
 }
 
@@ -36,11 +35,11 @@ function ensureValues(values: string[] | undefined, len: number): string[] {
   return [...arr, ...Array(len - arr.length).fill('')];
 }
 
-function ExperimentResultsEditorComp({
-  value,
-  onChange,
-}: ExperimentResultsEditorProps): React.ReactElement {
-  const theme = useTheme();
+const CELL =
+  'h-8 w-full min-w-0 border-0 bg-transparent px-2.5 text-body text-fg-strong outline-none placeholder:text-fg-subtle focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--pp-accent)]';
+
+/** Spreadsheet-like methods × metrics grid. Empty grid emits null. */
+function ExperimentResultsEditorComp({ value, onChange }: ExperimentResultsEditorProps): React.ReactElement {
   const table = ensureTable(value);
   const colCount = table.metric_names.length;
 
@@ -49,156 +48,136 @@ function ExperimentResultsEditorComp({
       const hasAny =
         next.metric_names.some((m) => m.trim()) ||
         next.methods.some((m) => m.name.trim() || m.values.some((v) => v.trim()));
-      onChange?.(hasAny ? next : null);
+      onChange?.(hasAny || next.metric_names.length > 0 || next.methods.length > 0 ? next : null);
     },
     [onChange],
   );
 
-  // --- Column (metric) operations ---
-  const handleAddMetric = () => {
+  const addMetric = (): void =>
     emit({
       metric_names: [...table.metric_names, ''],
-      methods: table.methods.map((m) => ({ ...m, values: [...m.values, ''] })),
+      methods: table.methods.map((m) => ({ ...m, values: [...ensureValues(m.values, colCount), ''] })),
     });
-  };
-
-  const handleMetricNameChange = (colIndex: number, name: string) => {
-    const next = {
-      ...table,
-      metric_names: table.metric_names.map((n, i) => (i === colIndex ? name : n)),
-    };
-    emit(next);
-  };
-
-  const handleDeleteMetric = (colIndex: number) => {
+  const renameMetric = (ci: number, name: string): void =>
+    emit({ ...table, metric_names: table.metric_names.map((n, i) => (i === ci ? name : n)) });
+  const deleteMetric = (ci: number): void =>
     emit({
-      metric_names: table.metric_names.filter((_, i) => i !== colIndex),
-      methods: table.methods.map((m) => ({
-        ...m,
-        values: m.values.filter((_, i) => i !== colIndex),
-      })),
+      metric_names: table.metric_names.filter((_, i) => i !== ci),
+      methods: table.methods.map((m) => ({ ...m, values: m.values.filter((_, i) => i !== ci) })),
     });
-  };
-
-  // --- Row (method) operations ---
-  const handleAddMethod = () => {
+  const addMethod = (): void =>
+    emit({ ...table, methods: [...table.methods, { name: '', values: Array(colCount).fill('') }] });
+  const renameMethod = (ri: number, name: string): void =>
+    emit({ ...table, methods: table.methods.map((m, i) => (i === ri ? { ...m, name } : m)) });
+  const setValue = (ri: number, ci: number, v: string): void =>
     emit({
       ...table,
-      methods: [...table.methods, { name: '', values: Array(colCount).fill('') }],
+      methods: table.methods.map((m, i) =>
+        i === ri ? { ...m, values: ensureValues(m.values, colCount).map((x, j) => (j === ci ? v : x)) } : m,
+      ),
     });
-  };
+  const deleteMethod = (ri: number): void =>
+    emit({ ...table, methods: table.methods.filter((_, i) => i !== ri) });
 
-  const handleMethodNameChange = (rowIndex: number, name: string) => {
-    const next = {
-      ...table,
-      methods: table.methods.map((m, i) => (i === rowIndex ? { ...m, name } : m)),
-    };
-    emit(next);
-  };
-
-  const handleValueChange = (rowIndex: number, colIndex: number, val: string) => {
-    const next = {
-      ...table,
-      methods: table.methods.map((m, i) => {
-        if (i !== rowIndex) return m;
-        const values = ensureValues(m.values, colCount);
-        return { ...m, values: values.map((v, ci) => (ci === colIndex ? val : v)) };
-      }),
-    };
-    emit(next);
-  };
-
-  const handleDeleteMethod = (rowIndex: number) => {
-    emit({
-      ...table,
-      methods: table.methods.filter((_, i) => i !== rowIndex),
-    });
-  };
-
-  const inputStyle: React.CSSProperties = {
-    fontSize: 13,
-  };
+  if (colCount === 0 && table.methods.length === 0) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-line-strong px-3 py-2.5">
+        <span className="text-body text-fg-subtle">先添加评估指标（列），再添加方法（行）。</span>
+        <Button size="sm" icon={<Plus />} onClick={addMetric}>
+          添加指标
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {colCount === 0 && table.methods.length === 0 && (
-        <div style={{ fontSize: 13, color: theme.colorTextTertiary, padding: '6px 0' }}>
-          暂无数据，先添加评估指标列，再添加方法行
-        </div>
-      )}
-
-      {/* Header row: method name label + metric columns + add metric button */}
-      {colCount > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 120, flexShrink: 0, fontSize: 12, fontWeight: 600, color: theme.colorTextSecondary }}>
-            方法 / 指标
-          </div>
-          <div style={{ display: 'flex', gap: 6, flex: 1, flexWrap: 'wrap' }}>
-            {table.metric_names.map((name, colIndex) => (
-              <div key={colIndex} style={{ display: 'flex', alignItems: 'center', gap: 2, flex: '1 1 100px', minWidth: 80 }}>
-                <Input
-                  value={name}
-                  placeholder="指标名"
-                  onChange={(e) => handleMetricNameChange(colIndex, e.target.value)}
-                  style={{ ...inputStyle, fontWeight: 500 }}
-                />
-                <Button
-                  icon={<X size={12} />}
-                  type="text"
-                  size="small"
-                  onClick={() => handleDeleteMetric(colIndex)}
-                  style={{ flexShrink: 0, color: theme.colorTextTertiary }}
-                />
-              </div>
+    <div className="flex flex-col gap-2">
+      <div className="overflow-x-auto rounded-md ring-1 ring-line">
+        <table className="w-full border-separate border-spacing-0">
+          <thead>
+            <tr>
+              <th className="w-[140px] border-r border-b border-line bg-elevated px-2.5 text-left text-caption font-medium text-fg-muted">
+                方法 \ 指标
+              </th>
+              {table.metric_names.map((name, ci) => (
+                <th key={ci} className="group/h relative min-w-[96px] border-r border-b border-line bg-elevated p-0">
+                  <input
+                    className={CELL + ' pr-6 font-medium'}
+                    value={name}
+                    placeholder={`指标 ${ci + 1}`}
+                    aria-label={`指标 ${ci + 1} 名称`}
+                    onChange={(e) => renameMetric(ci, e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    aria-label="删除这一列"
+                    onClick={() => deleteMetric(ci)}
+                    className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent p-0 text-fg-subtle opacity-0 group-hover/h:opacity-100 hover:bg-fill hover:text-danger focus-visible:opacity-100"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </th>
+              ))}
+              <th className="w-9 border-b border-line bg-elevated p-0">
+                <button
+                  type="button"
+                  aria-label="添加指标列"
+                  onClick={addMetric}
+                  className="flex h-8 w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-fg-subtle hover:bg-tint hover:text-fg-strong"
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.methods.map((m, ri) => (
+              <tr key={ri} className="group/r">
+                <td className="border-r border-b border-hairline p-0">
+                  <input
+                    className={CELL + ' font-medium'}
+                    value={m.name}
+                    placeholder={`方法 ${ri + 1}`}
+                    aria-label={`方法 ${ri + 1} 名称`}
+                    onChange={(e) => renameMethod(ri, e.target.value)}
+                  />
+                </td>
+                {table.metric_names.map((_, ci) => (
+                  <td key={ci} className="border-r border-b border-hairline p-0">
+                    <input
+                      className={CELL + ' pp-num text-right font-mono'}
+                      value={ensureValues(m.values, colCount)[ci] ?? ''}
+                      placeholder="—"
+                      onChange={(e) => setValue(ri, ci, e.target.value)}
+                    />
+                  </td>
+                ))}
+                <td className="border-b border-hairline p-0">
+                  <button
+                    type="button"
+                    aria-label="删除这一行"
+                    onClick={() => deleteMethod(ri)}
+                    className="flex h-8 w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-fg-subtle opacity-0 group-hover/r:opacity-100 hover:text-danger focus-visible:opacity-100"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </td>
+              </tr>
             ))}
-          </div>
-          <div style={{ width: 32, flexShrink: 0 }} />
-        </div>
-      )}
-
-      {/* Method rows */}
-      {table.methods.map((method, rowIndex) => (
-        <div key={rowIndex} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 120, flexShrink: 0 }}>
-            <Input
-              value={method.name}
-              placeholder="方法名"
-              onChange={(e) => handleMethodNameChange(rowIndex, e.target.value)}
-              style={inputStyle}
-            />
-          </div>
-          <div style={{ display: 'flex', gap: 6, flex: 1, flexWrap: 'wrap' }}>
-            {table.metric_names.map((_, colIndex) => (
-              <Input
-                key={colIndex}
-                value={ensureValues(method.values, colCount)[colIndex] ?? ''}
-                placeholder="—"
-                onChange={(e) => handleValueChange(rowIndex, colIndex, e.target.value)}
-                style={{ ...inputStyle, flex: '1 1 100px', minWidth: 80 }}
-              />
-            ))}
-          </div>
-          <Button
-            icon={<Trash2 size={14} />}
-            type="text"
-            danger
-            size="small"
-            onClick={() => handleDeleteMethod(rowIndex)}
-            style={{ flexShrink: 0, width: 32 }}
-          />
-        </div>
-      ))}
-
-      {/* Action buttons */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Button type="dashed" icon={<Plus size={14} />} onClick={handleAddMetric} size="small">
-          添加指标列
-        </Button>
-        {colCount > 0 && (
-          <Button type="dashed" icon={<Plus size={14} />} onClick={handleAddMethod} size="small">
-            添加方法行
-          </Button>
-        )}
+            <tr>
+              <td colSpan={colCount + 2} className="p-0">
+                <button
+                  type="button"
+                  onClick={addMethod}
+                  className="flex h-8 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-body text-fg-muted hover:bg-elevated hover:text-fg-strong"
+                >
+                  <Plus className="size-3.5" />
+                  添加方法
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   );

@@ -1,26 +1,37 @@
 import type { ProjectPhase } from '@shared/types';
+import type { Tone } from '@renderer/ui';
 
 interface PhaseMeta {
   label: string;
-  /** LobeUI tag color name — used by ProgressGraph branch modal select etc. */
-  color: string;
-  /** Explicit pill background for the solid status tag on ProjectCard.
-   *  10 hues spread across the color wheel so adjacent phases are visually
-   *  distinct: gray → blue → teal → gold → pink → violet → red → orange → sky → green */
-  bg: string;
 }
 
 export const phaseConfig: Record<ProjectPhase, PhaseMeta> = {
-  ideation:       { label: '选题',   color: 'gray',       bg: '#475569' }, // slate
-  coding:         { label: '编码',   color: 'blue',       bg: '#2563eb' }, // blue
-  experiment:     { label: '实验',   color: 'cyan',       bg: '#0d9488' }, // teal
-  writing:        { label: '撰写',   color: 'gold',       bg: '#ca8a04' }, // gold (brighter, more yellow — maximally distinct from blue)
-  pending_submit: { label: '待投稿', color: 'magenta',    bg: '#db2777' }, // pink
-  submitted:      { label: '已投稿', color: 'purple',     bg: '#7c3aed' }, // violet
-  rejected:       { label: '被拒稿', color: 'red',        bg: '#dc2626' }, // red
-  pending_revise: { label: '待返修', color: 'orange',     bg: '#ea580c' }, // orange
-  revised:        { label: '已返修', color: 'geekblue',   bg: '#0369a1' }, // sky (shifted from cyan to avoid teal confusion)
-  accepted:       { label: '已录用', color: 'green',      bg: '#16a34a' }, // green
+  ideation: { label: '选题' },
+  coding: { label: '编码' },
+  experiment: { label: '实验' },
+  writing: { label: '撰写' },
+  pending_submit: { label: '待投稿' },
+  submitted: { label: '已投稿' },
+  rejected: { label: '被拒稿' },
+  pending_revise: { label: '待返修' },
+  revised: { label: '已返修' },
+  accepted: { label: '已录用' },
+};
+
+// Restrained status tones: grey while shaping the idea,
+// blue-grey while building, amber while out with reviewers, then the
+// outcome.
+export const phaseTone: Record<ProjectPhase, Tone> = {
+  ideation: 'neutral',
+  coding: 'info',
+  experiment: 'info',
+  writing: 'info',
+  pending_submit: 'warning',
+  submitted: 'warning',
+  pending_revise: 'warning',
+  revised: 'warning',
+  rejected: 'danger',
+  accepted: 'success',
 };
 
 // Core path phases — pre-created when a project is initialised.
