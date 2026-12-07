@@ -1,13 +1,12 @@
 import { memo, useEffect, useMemo } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Inbox, RefreshCw } from 'lucide-react';
-import { Button, EmptyState, Segmented, Skeleton, Tooltip } from '@renderer/ui';
+import { Inbox } from 'lucide-react';
+import { EmptyState, Panel, Segmented, Skeleton } from '@renderer/ui';
 import { EmailCard } from './EmailCard';
 import { EMAIL_TYPE_LABELS, matchesPaperTitle, useSubmissionStore } from './store';
 import type { EmailFilterType } from './store';
 
 interface EmailListProps {
-  projectId: string;
   projectTitle: string;
 }
 
@@ -17,26 +16,23 @@ const FILTERS: Array<{ label: string; value: EmailFilterType }> = [
   { label: EMAIL_TYPE_LABELS.decision, value: 'decision' },
 ];
 
-function EmailListComp({ projectId, projectTitle }: EmailListProps): React.ReactElement {
+function EmailListComp({ projectTitle }: EmailListProps): React.ReactElement {
   const emails = useSubmissionStore((s) => s.emails);
   const selectedId = useSubmissionStore((s) => s.selectedId);
   const filterType = useSubmissionStore((s) => s.filterType);
   const loading = useSubmissionStore((s) => s.loading);
-  const fetching = useSubmissionStore((s) => s.fetching);
   const selectEmail = useSubmissionStore((s) => s.selectEmail);
   const filterEmails = useSubmissionStore((s) => s.filterEmails);
-  const fetchEmails = useSubmissionStore((s) => s.fetchEmails);
 
   const paperEmails = useMemo(() => emails.filter((e) => matchesPaperTitle(e, projectTitle)), [emails, projectTitle]);
 
   const filtered = useMemo(() => {
     if (filterType === 'all') return paperEmails;
     // Revision requests are a kind of decision.
-    if (filterType === 'decision') return paperEmails.filter((e) => e.email_type === 'decision' || e.email_type === 'revision');
+    if (filterType === 'decision')
+      return paperEmails.filter((e) => e.email_type === 'decision' || e.email_type === 'revision');
     return paperEmails.filter((e) => e.email_type === filterType);
   }, [paperEmails, filterType]);
-
-  const unread = paperEmails.filter((e) => e.is_read !== 1).length;
 
   // Keep the detail pane on a visible email.
   useEffect(() => {
@@ -46,34 +42,23 @@ function EmailListComp({ projectId, projectTitle }: EmailListProps): React.React
   }, [filtered, selectedId, selectEmail]);
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4">
-        <h1 className="m-0 text-title font-semibold text-fg-strong">投稿邮件</h1>
-        {unread > 0 && <span className="pp-num text-caption text-accent">{unread} 封未读</span>}
-        <Tooltip content="立即从邮箱拉取">
-          <Button
-            size="sm"
-            className="ml-auto"
-            icon={<RefreshCw className={fetching ? 'animate-spin' : undefined} />}
-            disabled={fetching}
-            onClick={() => fetchEmails(projectId)}
-          >
-            {fetching ? '拉取中' : '拉取'}
-          </Button>
-        </Tooltip>
-      </header>
-      <div className="shrink-0 px-3 pt-3 pb-1">
+    <Panel
+      scroll
+      flush
+      title="邮件"
+      icon={<Inbox />}
+      className="w-[340px] shrink-0"
+      extra={
         <Segmented<EmailFilterType>
           aria-label="邮件类型"
           size="sm"
-          className="w-full [&>*]:flex-1"
           value={filterType}
           onChange={filterEmails}
           options={FILTERS}
         />
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      }
+    >
+      <div className="p-2">
         {loading && emails.length === 0 ? (
           <div className="flex flex-col gap-2">
             {[0, 1, 2, 3].map((i) => (
@@ -106,7 +91,7 @@ function EmailListComp({ projectId, projectTitle }: EmailListProps): React.React
           </div>
         )}
       </div>
-    </div>
+    </Panel>
   );
 }
 

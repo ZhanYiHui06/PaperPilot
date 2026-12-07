@@ -32,7 +32,6 @@ function VersionDropdownComp({ versions, selectedId, loading, onChange }: Versio
   return (
     <Select
       aria-label="版本"
-      size="sm"
       className="w-[240px]"
       placeholder={loading ? '加载中…' : versions.length ? '选择版本' : '还没有版本'}
       disabled={versions.length === 0}

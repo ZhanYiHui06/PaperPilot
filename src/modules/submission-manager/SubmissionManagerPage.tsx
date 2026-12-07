@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo } from 'react';
-import { Mail, Settings } from 'lucide-react';
+import { Mail, RefreshCw, Settings } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import { Button, EmptyState } from '@renderer/ui';
+import { Badge, Button, EmptyState, Page, Panel, Tooltip } from '@renderer/ui';
 import { EmailList } from './EmailList';
 import { EmailDetail } from './EmailDetail';
 import { matchesPaperTitle, useSubmissionStore } from './store';
@@ -22,14 +22,14 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   const checkImapConfig = useSubmissionStore((s) => s.checkImapConfig);
   const loadEmails = useSubmissionStore((s) => s.loadEmails);
   const fetchEmails = useSubmissionStore((s) => s.fetchEmails);
+  const fetching = useSubmissionStore((s) => s.fetching);
   const setPaperTitle = useSubmissionStore((s) => s.setPaperTitle);
   const projectTitle = useProjectStore((s) => s.currentProject?.title ?? '');
 
   // Check if any emails match the paper title — gates auto-polling
-  const hasPaperEmails = useMemo(
-    () => emails.some((e) => matchesPaperTitle(e, projectTitle)),
-    [emails, projectTitle],
-  );
+  const paperEmails = useMemo(() => emails.filter((e) => matchesPaperTitle(e, projectTitle)), [emails, projectTitle]);
+  const hasPaperEmails = paperEmails.length > 0;
+  const unread = paperEmails.filter((e) => e.is_read !== 1).length;
 
   // Keep store paper title in sync so auto-select / detail use the same filter as the list
   useEffect(() => {
@@ -73,32 +73,48 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   // Loading state — config check in progress
   if (!configChecked) return null;
 
+  const description = '按论文标题匹配的投稿邮件，AI 自动分类并写摘要。';
+
   if (!imapConfigured || !projectId) {
     return (
-      <EmptyState
-        size="page"
-        className="h-full"
-        icon={<Mail />}
-        title="连接投稿邮箱"
-        description="配置 IMAP 邮箱后，审稿意见、录用通知会按论文标题自动归到这里，并由 AI 分类和摘要。"
-        action={
-          <Button variant="primary" icon={<Settings />} onClick={() => void navigate('/settings')}>
-            前往设置
-          </Button>
-        }
-      />
+      <Page title="投稿" description={description}>
+        <Panel>
+          <EmptyState
+            icon={<Mail />}
+            title="连接投稿邮箱"
+            description="配置 IMAP 邮箱后，审稿意见、录用通知会按论文标题自动归到这里。"
+            action={
+              <Button variant="primary" icon={<Settings />} onClick={() => void navigate('/settings')}>
+                前往设置
+              </Button>
+            }
+          />
+        </Panel>
+      </Page>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0">
-      <section className="w-[340px] shrink-0 border-r border-hairline bg-canvas">
-        <EmailList projectId={projectId} projectTitle={projectTitle} />
-      </section>
-      <section className="min-w-0 flex-1 overflow-y-auto">
-        <EmailDetail loading={loading} />
-      </section>
-    </div>
+    <Page
+      layout="fill"
+      title="投稿"
+      description={description}
+      meta={unread > 0 && <Badge tone="accent">{unread} 封未读</Badge>}
+      actions={
+        <Tooltip content="立即从邮箱拉取">
+          <Button
+            icon={<RefreshCw className={fetching ? 'animate-spin' : undefined} />}
+            disabled={fetching}
+            onClick={() => fetchEmails(projectId)}
+          >
+            {fetching ? '拉取中' : '拉取邮件'}
+          </Button>
+        </Tooltip>
+      }
+    >
+      <EmailList projectTitle={projectTitle} />
+      <EmailDetail loading={loading} />
+    </Page>
   );
 }
 

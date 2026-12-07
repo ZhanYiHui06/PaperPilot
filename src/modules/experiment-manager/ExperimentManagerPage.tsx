@@ -3,7 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { CircleAlert, FlaskConical, LayoutGrid, Plus, Rows3, SearchX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import type { Experiment, ExperimentType } from '@shared/types';
-import { Button, EmptyState, PageHeader, PageScroll, Panel, SearchInput, Segmented, Select, Skeleton } from '@renderer/ui';
+import { Button, EmptyState, Page, Panel, SearchInput, Segmented, Select, Skeleton } from '@renderer/ui';
 import { useExperimentStore } from './store';
 import type { ExperimentViewMode } from './store';
 import { ExperimentTable } from './ExperimentTable';
@@ -61,47 +61,50 @@ function ExperimentManagerPageComp(): React.ReactElement {
     if (loading && experiments.length === 0) return <Skeleton className="h-[240px] rounded-lg" />;
     if (error) {
       return (
-        <EmptyState
-          size="page"
-          icon={<CircleAlert />}
-          title="实验加载失败"
-          description={error}
-          action={<Button onClick={() => id && void loadExperiments(id)}>重试</Button>}
-        />
+        <Panel>
+          <EmptyState
+            icon={<CircleAlert />}
+            title="实验加载失败"
+            description={error}
+            action={<Button onClick={() => id && void loadExperiments(id)}>重试</Button>}
+          />
+        </Panel>
       );
     }
     if (experiments.length === 0) {
       return (
-        <EmptyState
-          size="page"
-          icon={<FlaskConical />}
-          title="记录第一个实验"
-          description="对比、消融、敏感性分析……把每次实验的数据集、方法和指标记下来，写论文时直接导出成表格。"
-          action={
-            <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
-              新建实验
-            </Button>
-          }
-        />
+        <Panel>
+          <EmptyState
+            icon={<FlaskConical />}
+            title="记录第一个实验"
+            description="对比、消融、敏感性分析……把每次实验的数据集、方法和指标记下来，写论文时直接导出成表格。"
+            action={
+              <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
+                新建实验
+              </Button>
+            }
+          />
+        </Panel>
       );
     }
     if (filtered.length === 0) {
       return (
-        <EmptyState
-          size="page"
-          icon={<SearchX />}
-          title="没有符合条件的实验"
-          action={
-            <Button
-              onClick={() => {
-                setQuery('');
-                setTypeFilter('all');
-              }}
-            >
-              清除筛选
-            </Button>
-          }
-        />
+        <Panel>
+          <EmptyState
+            icon={<SearchX />}
+            title="没有符合条件的实验"
+            action={
+              <Button
+                onClick={() => {
+                  setQuery('');
+                  setTypeFilter('all');
+                }}
+              >
+                清除筛选
+              </Button>
+            }
+          />
+        </Panel>
       );
     }
     if (viewMode === 'table') {
@@ -125,23 +128,21 @@ function ExperimentManagerPageComp(): React.ReactElement {
   };
 
   return (
-    <PageScroll>
-      <PageHeader
-        title="实验"
-        description={
-          experiments.length > 0 ? `${experiments.length} 个实验记录，点击查看结果与备注。` : '记录实验设置与结果。'
-        }
-        actions={
-          experiments.length > 0 && (
-            <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
-              新建实验
-            </Button>
-          )
-        }
-      />
-
+    <Page
+      title="实验"
+      description={
+        experiments.length > 0 ? `${experiments.length} 个实验记录，点击查看结果与备注。` : '记录实验设置与结果。'
+      }
+      actions={
+        experiments.length > 0 && (
+          <Button variant="primary" icon={<Plus />} onClick={() => setAddOpen(true)}>
+            新建实验
+          </Button>
+        )
+      }
+    >
       {experiments.length > 0 && (
-        <div className="mt-6 mb-3 flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -179,7 +180,7 @@ function ExperimentManagerPageComp(): React.ReactElement {
 
       <ExperimentDetail experiment={selected} open={selected !== null} onClose={() => selectExperiment(null)} />
       {id && <AddExperimentModal projectId={id} open={addOpen} onClose={() => setAddOpen(false)} />}
-    </PageScroll>
+    </Page>
   );
 }
 

@@ -1,15 +1,15 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { AlertCircle, Code, GitBranch, MousePointerClick, Plus } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { AlertCircle, Code, GitBranch, History, MousePointerClick, Plus } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { fadeVariants } from '@renderer/lib/motion';
-import { Badge, Button, EmptyState, Skeleton, Tooltip } from '@renderer/ui';
+import { Badge, Button, EmptyState, Page, Panel, Skeleton, Tooltip } from '@renderer/ui';
 import { useCodeManagerStore } from './store';
 import { VersionCard } from './VersionCard';
 import { VersionDetail } from './VersionDetail';
 import { AddVersionModal } from './AddVersionModal';
 
-// Master–detail: a fixed list pane and a detail pane, each scrolling on its own.
+// Master–detail inside the standard Page: a list Panel and a detail Panel,
+// each scrolling on its own.
 function CodeManagerPageComp(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
   const versions = useCodeManagerStore((s) => s.versions);
@@ -81,7 +81,7 @@ function CodeManagerPageComp(): React.ReactElement {
           title="还没有代码版本"
           description="每次有值得记下的改动时记录一个版本，AI 会根据 diff 写摘要。"
           action={
-            <Button variant="primary" size="sm" icon={<Plus />} onClick={() => setModalOpen(true)}>
+            <Button size="sm" icon={<Plus />} onClick={() => setModalOpen(true)}>
               记录版本
             </Button>
           }
@@ -100,47 +100,47 @@ function CodeManagerPageComp(): React.ReactElement {
   };
 
   return (
-    <div className="flex h-full min-h-0">
-      <section className="flex w-[320px] shrink-0 flex-col border-r border-hairline bg-canvas">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4">
-          <h1 className="m-0 text-title font-semibold text-fg-strong">代码版本</h1>
-          {versions.length > 0 && <span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
-          <div className="ml-auto flex items-center gap-2">
-            {gitBadge}
-            <Tooltip content="记录版本">
-              <Button size="sm" variant="primary" icon={<Plus />} aria-label="记录版本" onClick={() => setModalOpen(true)} />
-            </Tooltip>
-          </div>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">{renderList()}</div>
-      </section>
+    <Page
+      layout="fill"
+      title="代码"
+      description="把值得记下的改动存成版本，AI 根据 diff 写摘要。"
+      actions={
+        <>
+          {gitBadge}
+          <Button variant="primary" icon={<Plus />} onClick={() => setModalOpen(true)}>
+            记录版本
+          </Button>
+        </>
+      }
+    >
+      <Panel
+        scroll
+        flush
+        title="版本"
+        icon={<History />}
+        extra={versions.length > 0 && <span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
+        className="w-[320px] shrink-0"
+      >
+        {renderList()}
+      </Panel>
 
-      <section className="min-w-0 flex-1 overflow-y-auto">
-        {selected ? (
-          <motion.div
-            key={selected.id}
-            variants={fadeVariants}
-            initial="hidden"
-            animate="visible"
-            className="mx-auto max-w-[960px] px-8 pt-7 pb-12"
-          >
-            <VersionDetail version={selected} />
-          </motion.div>
-        ) : (
-          versions.length > 0 && (
+      {selected ? (
+        <VersionDetail key={selected.id} version={selected} />
+      ) : (
+        <Panel className="flex-1" bodyClassName="flex">
+          {versions.length > 0 && (
             <EmptyState
-              size="page"
-              className="h-full"
+              className="flex-1"
               icon={<MousePointerClick />}
               title="选择一个版本"
               description="在左侧列表中选择版本，查看摘要和代码变更。"
             />
-          )
-        )}
-      </section>
+          )}
+        </Panel>
+      )}
 
       {id && <AddVersionModal projectId={id} open={modalOpen} onClose={() => setModalOpen(false)} />}
-    </div>
+    </Page>
   );
 }
 

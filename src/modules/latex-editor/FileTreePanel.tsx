@@ -244,7 +244,7 @@ function FileTreePanelComp(props: FileTreePanelProps): React.ReactElement {
     dialog?.mode === 'rename' ? '重命名' : dialog?.mode === 'create' && dialog.isDir ? '新建文件夹' : '新建文件';
 
   return (
-    <div className="flex h-full w-[240px] flex-col bg-canvas">
+    <div className="flex h-full w-[208px] flex-col">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-hairline pr-1.5 pl-3">
         <span className="text-caption font-medium tracking-wide text-fg-muted uppercase">文件</span>
         <div className="flex items-center">

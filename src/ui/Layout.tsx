@@ -16,15 +16,35 @@ export interface PanelProps {
   flush?: boolean;
   /** Actions row at the bottom of the inner surface (e.g. Save). */
   footer?: React.ReactNode;
+  /** The panel fills its parent's height and its body scrolls on its own. */
+  scroll?: boolean;
   id?: string;
   className?: string;
   bodyClassName?: string;
   children?: React.ReactNode;
 }
 
-export function Panel({ title, icon, extra, flush, footer, id, className, bodyClassName, children }: PanelProps): React.ReactElement {
+export function Panel({
+  title,
+  icon,
+  extra,
+  flush,
+  footer,
+  scroll,
+  id,
+  className,
+  bodyClassName,
+  children,
+}: PanelProps): React.ReactElement {
   return (
-    <section id={id} className={cn('flex min-w-0 flex-col rounded-lg bg-elevated p-1 shadow-xs ring-1 ring-line', className)}>
+    <section
+      id={id}
+      className={cn(
+        'flex min-w-0 flex-col rounded-lg bg-elevated p-1 shadow-xs ring-1 ring-line',
+        scroll && 'min-h-0',
+        className,
+      )}
+    >
       {(title || extra) && (
         <header className="flex min-h-9 items-center gap-2 px-3 py-1.5">
           {icon && <span className="flex text-fg-subtle [&_svg]:size-4">{icon}</span>}
@@ -34,13 +54,16 @@ export function Panel({ title, icon, extra, flush, footer, id, className, bodyCl
       )}
       {footer ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-surface ring-1 ring-hairline">
-          <div className={cn('min-h-0 flex-1', !flush && 'p-4', bodyClassName)}>{children}</div>
+          <div className={cn('min-h-0 flex-1', scroll && 'overflow-y-auto', !flush && 'p-4', bodyClassName)}>
+            {children}
+          </div>
           <div className="flex items-center justify-end gap-2 border-t border-hairline px-4 py-2.5">{footer}</div>
         </div>
       ) : (
         <div
           className={cn(
             'min-h-0 flex-1 rounded-md bg-surface ring-1 ring-hairline',
+            scroll && 'overflow-y-auto',
             !flush && 'p-4',
             bodyClassName,
           )}
@@ -89,7 +112,14 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-export function PageHeader({ title, description, eyebrow, meta, actions, className }: PageHeaderProps): React.ReactElement {
+export function PageHeader({
+  title,
+  description,
+  eyebrow,
+  meta,
+  actions,
+  className,
+}: PageHeaderProps): React.ReactElement {
   return (
     <header className={cn('flex items-end justify-between gap-6', className)}>
       <div className="min-w-0">
@@ -117,7 +147,14 @@ export interface EmptyStateProps {
   className?: string;
 }
 
-export function EmptyState({ icon, title, description, action, size = 'inline', className }: EmptyStateProps): React.ReactElement {
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  size = 'inline',
+  className,
+}: EmptyStateProps): React.ReactElement {
   return (
     <div
       className={cn(
@@ -197,6 +234,66 @@ export function PageScroll({
         )}
       >
         {children}
+      </div>
+    </div>
+  );
+}
+
+// ─── Page ──────────────────────────────────────────────────────────────
+// The frame every project tab uses, so they share one shape: the same
+// header (title, one-line purpose, actions) at the same place, the same
+// gutters, and content built from Panels below it.
+//
+//   layout="scroll"  the whole page scrolls (overview, experiments, export)
+//   layout="fill"    the page fills the window and its Panels scroll on
+//                    their own (master–detail lists, the editor)
+//
+// Project pages sit left-aligned against the sidebar, so the header never
+// moves when switching tabs, whatever each tab's content width.
+
+const PAGE_WIDTH = {
+  default: 'max-w-[1320px]',
+  full: '',
+} as const;
+
+export interface PageProps {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  meta?: React.ReactNode;
+  actions?: React.ReactNode;
+  layout?: 'scroll' | 'fill';
+  width?: keyof typeof PAGE_WIDTH;
+  /** Classes for the content area under the header. */
+  bodyClassName?: string;
+  children?: React.ReactNode;
+}
+
+export function Page({
+  title,
+  description,
+  meta,
+  actions,
+  layout = 'scroll',
+  width = 'default',
+  bodyClassName,
+  children,
+}: PageProps): React.ReactElement {
+  const header = (
+    <PageHeader title={title} description={description} meta={meta} actions={actions} className="mb-5 shrink-0" />
+  );
+  if (layout === 'fill') {
+    return (
+      <div className={cn('flex h-full min-h-0 w-full flex-col px-8 pt-7 pb-6', PAGE_WIDTH[width])}>
+        {header}
+        <div className={cn('flex min-h-0 flex-1 gap-4', bodyClassName)}>{children}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className={cn('flex w-full flex-col px-8 pt-7 pb-12', PAGE_WIDTH[width])}>
+        {header}
+        <div className={cn('flex flex-col gap-4', bodyClassName)}>{children}</div>
       </div>
     </div>
   );

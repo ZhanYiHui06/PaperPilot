@@ -4,7 +4,7 @@ import { FolderX } from 'lucide-react';
 import { useNavigate, useParams, Outlet, useLocation } from 'react-router-dom';
 import { useProjectStore } from '@renderer/stores/projectStore';
 import { pageVariants } from '@renderer/lib/motion';
-import { Button, EmptyState, PageScroll } from '@renderer/ui';
+import { Button, EmptyState, Page } from '@renderer/ui';
 import { ProjectSidebar } from './ProjectSidebar';
 import { ProgressGraph } from './ProgressGraph';
 import { OverviewDashboard } from './OverviewDashboard';
@@ -63,14 +63,21 @@ function DashboardPageComp(): React.ReactElement {
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         {isOverview ? (
-          <PageScroll className="gap-4">
+          <Page
+            title="概览"
+            description={
+              <span className="line-clamp-1">
+                {currentProject?.description || '研究进度、各模块的记录和最近动态。'}
+              </span>
+            }
+          >
             {currentProject && (
               <>
                 <ProgressGraph projectId={id} targetVenue={currentProject.target_venue ?? null} />
                 <OverviewDashboard projectId={id} />
               </>
             )}
-          </PageScroll>
+          </Page>
         ) : (
           <Outlet />
         )}

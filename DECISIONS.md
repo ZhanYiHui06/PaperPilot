@@ -179,3 +179,8 @@ All decisions made during development are logged here per spec Section 0.9.
 **Date:** 2026-12-07
 **Context:** `projects.phase` could disagree with the progress graph (e.g. a rejected project restarted on a branch).
 **Decision:** Project reads return the phase of the current `in_progress` node (main path before branches), falling back to the stored column. The sidebar, home cards and overview therefore always agree with the graph.
+
+### D028 — One Page Frame for Every Project Tab
+**Date:** 2026-12-07
+**Context:** Each project tab had its own shape: the overview had no header, code and submission were full-bleed split panes, export was narrow and centred, the editor had its own toolbar. Switching tabs moved the title and changed the visual language.
+**Decision:** All six tabs use `Page` (src/ui/Layout.tsx): the same header (title, one-line purpose, actions on the right) at the same place, left-aligned against the sidebar, with content built from Panels. `layout="scroll"` pages scroll as a whole (overview, experiments, export); `layout="fill"` pages fill the window and their Panels scroll on their own (code and submission as list + detail Panels, writing as editor + preview Panels). Empty states sit inside a Panel too.

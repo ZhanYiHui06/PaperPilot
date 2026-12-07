@@ -38,7 +38,9 @@ function EmailCardComp({ email, index, selected, onSelect }: EmailCardProps): Re
     >
       {isUnread && <span className="absolute top-[15px] left-2.5 size-1.5 rounded-full bg-accent" aria-label="未读" />}
       <div className="flex w-full items-center gap-1.5">
-        <span className={cn('min-w-0 flex-1 truncate text-body', isUnread ? 'font-semibold text-fg-strong' : 'text-fg')}>
+        <span
+          className={cn('min-w-0 flex-1 truncate text-body', isUnread ? 'font-semibold text-fg-strong' : 'text-fg')}
+        >
           {email.subject || '（无主题）'}
         </span>
         {email.is_important === 1 && <Star className="size-3.5 shrink-0 fill-warning text-warning" aria-label="重要" />}

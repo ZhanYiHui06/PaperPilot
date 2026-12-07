@@ -1,14 +1,23 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, FileDiff, PanelLeftClose, PanelLeftOpen, RotateCcw } from 'lucide-react';
-import { Badge, Button, EmptyState, Tooltip, cn, toast } from '@renderer/ui';
+import {
+  AlertTriangle,
+  Eye,
+  FileDiff,
+  History,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Play,
+  RotateCcw,
+  Save,
+} from 'lucide-react';
+import { Badge, Button, EmptyState, Page, Panel, Tooltip, cn, toast } from '@renderer/ui';
 import { useParams } from 'react-router-dom';
 import { useLatexEngineStore } from '@renderer/stores/latexEngineStore';
 import { FileViewer } from './FileViewer';
 import type { FileViewerHandle, FileKind } from './FileViewer';
 import { getFileKind } from './FileViewer';
 import { VersionDropdown } from './VersionDropdown';
-import { EditorToolbar } from './EditorToolbar';
 import { PreviewPanel } from './PreviewPanel';
 import type { CompilePhase } from './PreviewPanel';
 import { SaveVersionModal } from './SaveVersionModal';
@@ -47,7 +56,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const [fileLoading, setFileLoading] = useState(false);
   const [fileDirty, setFileDirty] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [fileTreeCollapsed, setFileTreeCollapsed] = useState(false);
+  const [fileTreeCollapsed, setFileTreeCollapsed] = useState(() => window.innerWidth < 1280);
 
   // ---- LaTeX engine state (global — persists across page navigations) ----
   const engineStatus = useLatexEngineStore((s) => s.engineStatus);
@@ -432,41 +441,38 @@ function LatexEditorPageComp(): React.ReactElement | null {
     </>
   );
 
+  const compileBusy = compilePhase === 'compiling' || engineInstalling || importing;
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <EditorToolbar
-        leading={leading}
-        onCompile={handleCompile}
-        onSave={() => void handleSaveFile()}
-        onSaveVersion={() => void handleSaveVersion()}
-        saving={saving}
-        savingVersion={saving}
-        compiling={compilePhase === 'compiling' || engineInstalling || importing}
-        extraButtons={
-          <Tooltip content="与当前文件对比，或恢复到这个版本">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<FileDiff />}
-              disabled={!selectedVersion}
-              onClick={() => setDiffModalOpen(true)}
-            >
-              对比 / 恢复
-            </Button>
-          </Tooltip>
-        }
-        versionSelector={
+    <Page
+      layout="fill"
+      width="full"
+      title="写作"
+      description="编辑 LaTeX 工程、编译预览，并为整个工程记录版本。"
+      bodyClassName="flex-col"
+      actions={
+        <>
           <VersionDropdown
             versions={versions}
             selectedId={selectedVersionId}
             loading={loading}
             onChange={handleVersionChange}
           />
-        }
-      />
-
+          <Tooltip content="与当前文件对比，或恢复到这个版本">
+            <Button icon={<FileDiff />} disabled={!selectedVersion} onClick={() => setDiffModalOpen(true)}>
+              对比 / 恢复
+            </Button>
+          </Tooltip>
+          <Tooltip content="把当前所有文件存为一个版本快照">
+            <Button icon={<History />} loading={saving} onClick={() => void handleSaveVersion()}>
+              记录版本
+            </Button>
+          </Tooltip>
+        </>
+      }
+    >
       {error && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-warning-soft px-4 py-1.5 text-body text-warning">
+        <div className="flex shrink-0 items-center gap-2 rounded-md bg-warning-soft px-3 py-1.5 text-body text-warning ring-1 ring-warning/25">
           <AlertTriangle className="size-3.5" />
           <span className="flex-1">{error}</span>
           <Button size="sm" icon={<RotateCcw />} onClick={handleRetry}>
@@ -475,48 +481,82 @@ function LatexEditorPageComp(): React.ReactElement | null {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <motion.aside
-          initial={false}
-          animate={{ width: fileTreeCollapsed ? 0 : 240 }}
-          transition={TRANSITIONS.move}
-          className={cn('shrink-0 overflow-hidden bg-canvas', !fileTreeCollapsed && 'border-r border-hairline')}
+      <div className="flex min-h-0 flex-1 gap-4">
+        <Panel
+          flush
+          scroll
+          className="flex-[1.4]"
+          title={<span className="flex min-w-0 items-center gap-1.5">{leading}</span>}
+          extra={
+            <Tooltip content="保存文件" shortcut={IS_MAC ? '⌘S' : 'Ctrl+S'}>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Save />}
+                loading={saving}
+                disabled={!activeFile || activeFileKind !== 'text'}
+                onClick={() => void handleSaveFile()}
+              >
+                保存
+              </Button>
+            </Tooltip>
+          }
+          bodyClassName="flex overflow-hidden"
         >
-          <div className="h-full w-[240px]">
-            <FileTreePanel
-              projectId={projectId}
-              files={files}
-              mainFile={mainFile}
-              activeFile={activeFile}
-              onFileSelect={(p) => void handleFileSelect(p)}
-              onRefresh={() => void refreshFiles()}
-              onImportZip={handleImportZip}
-            />
-          </div>
-        </motion.aside>
+          <motion.aside
+            initial={false}
+            animate={{ width: fileTreeCollapsed ? 0 : 208 }}
+            transition={TRANSITIONS.move}
+            className={cn('shrink-0 overflow-hidden', !fileTreeCollapsed && 'border-r border-hairline')}
+          >
+            <div className="h-full w-[208px]">
+              <FileTreePanel
+                projectId={projectId}
+                files={files}
+                mainFile={mainFile}
+                activeFile={activeFile}
+                onFileSelect={(p) => void handleFileSelect(p)}
+                onRefresh={() => void refreshFiles()}
+                onImportZip={handleImportZip}
+              />
+            </div>
+          </motion.aside>
 
-        <section className="min-w-0 flex-1 bg-surface">
-          {activeFile || fileLoading ? (
-            <FileViewer
-              ref={editorRef}
-              filePath={activeFile}
-              fileKind={activeFileKind}
-              textContent={editorContent}
-              binaryContent={binaryContent}
-              loading={fileLoading}
-              onChange={handleEditorChange}
-            />
-          ) : (
-            <EmptyState
-              size="page"
-              className="h-full"
-              title="还没有打开文件"
-              description="从左侧选择文件，或导入一个 LaTeX 模板压缩包开始写作。"
-            />
-          )}
-        </section>
+          <section className="min-w-0 flex-1">
+            {activeFile || fileLoading ? (
+              <FileViewer
+                ref={editorRef}
+                filePath={activeFile}
+                fileKind={activeFileKind}
+                textContent={editorContent}
+                binaryContent={binaryContent}
+                loading={fileLoading}
+                onChange={handleEditorChange}
+              />
+            ) : (
+              <EmptyState
+                size="page"
+                className="h-full"
+                title="还没有打开文件"
+                description="从左侧选择文件，或导入一个 LaTeX 模板压缩包开始写作。"
+              />
+            )}
+          </section>
+        </Panel>
 
-        <section className="min-w-0 flex-1 border-l border-hairline bg-elevated">
+        <Panel
+          flush
+          scroll
+          className="flex-1"
+          title="预览"
+          icon={<Eye />}
+          extra={
+            <Button size="sm" variant="primary" icon={<Play />} loading={compileBusy} onClick={handleCompile}>
+              编译
+            </Button>
+          }
+          bodyClassName="overflow-hidden"
+        >
           <PreviewPanel
             engineStatus={engineStatus}
             engineType={engineType}
@@ -532,7 +572,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
             onInstallEngine={() => void handleInstallEngine()}
             onRetryCompile={() => void runCompile()}
           />
-        </section>
+        </Panel>
       </div>
 
       <SaveVersionModal projectId={projectId} open={saveModalOpen} onClose={() => setSaveModalOpen(false)} />
@@ -543,9 +583,11 @@ function LatexEditorPageComp(): React.ReactElement | null {
         onClose={() => setDiffModalOpen(false)}
         onRestored={() => void handleVersionRestored()}
       />
-    </div>
+    </Page>
   );
 }
+
+const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 
 // Helper: find the first .tex file in the tree (depth-first)
 function findFirstTexFile(nodes: LatexFileNode[]): string | null {

@@ -75,11 +75,7 @@ function generateDiff(oldContent: string, newContent: string): string {
   return result.join('\n');
 }
 
-function AddVersionModalComp({
-  projectId,
-  open,
-  onClose,
-}: AddVersionModalProps): React.ReactElement {
+function AddVersionModalComp({ projectId, open, onClose }: AddVersionModalProps): React.ReactElement {
   const [mode, setMode] = useState<Mode>('git');
   const [submitting, setSubmitting] = useState(false);
 
@@ -261,8 +257,7 @@ function AddVersionModalComp({
     }
   };
 
-  const canSubmit =
-    mode === 'git' ? selectedHashes.size > 0 : !!uploadedFile && versionLabel.trim().length > 0;
+  const canSubmit = mode === 'git' ? selectedHashes.size > 0 : !!uploadedFile && versionLabel.trim().length > 0;
 
   const allSelected = gitCommits.length > 0 && selectedHashes.size === gitCommits.length;
 
@@ -276,7 +271,11 @@ function AddVersionModalComp({
         <>
           <Button onClick={handleClose}>取消</Button>
           <Button variant="primary" loading={submitting} disabled={!canSubmit} onClick={handleSubmit}>
-            {mode === 'git' ? (selectedHashes.size > 0 ? `记录 ${selectedHashes.size} 个提交` : '记录提交') : '记录版本'}
+            {mode === 'git'
+              ? selectedHashes.size > 0
+                ? `记录 ${selectedHashes.size} 个提交`
+                : '记录提交'
+              : '记录版本'}
           </Button>
         </>
       }
@@ -328,7 +327,9 @@ function AddVersionModalComp({
                         <Checkbox checked={isSelected} onChange={() => toggleCommit(commit.hash)} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-body font-medium text-fg-strong">{commit.message.split('\n')[0]}</div>
+                        <div className="truncate text-body font-medium text-fg-strong">
+                          {commit.message.split('\n')[0]}
+                        </div>
                         <div className="mt-0.5 flex gap-2 text-caption text-fg-muted">
                           <code className="font-mono">{commit.hash.slice(0, 8)}</code>
                           <span>{commit.author}</span>

@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Mail, MailOpen, MousePointerClick, Sparkles, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fadeVariants } from '@renderer/lib/motion';
-import { Badge, Button, EmptyState, Tooltip, confirm, toast } from '@renderer/ui';
+import { Badge, Button, EmptyState, Panel, Tooltip, confirm, toast } from '@renderer/ui';
 import type { Email } from '@shared/types';
 import { EMAIL_TYPE_LABELS, EMAIL_TYPE_TONES, matchesPaperTitle, useSubmissionStore } from './store';
 
@@ -35,18 +35,22 @@ function EmailDetailContent({ email }: { email: Email }): React.ReactElement {
   };
 
   return (
-    <motion.article
-      key={email.id}
-      variants={fadeVariants}
-      initial="hidden"
-      animate="visible"
-      className="mx-auto max-w-[820px] px-8 pt-6 pb-12"
-    >
-      <div className="mb-4 flex items-center gap-1">
-        {type && <Badge tone={EMAIL_TYPE_TONES[type]}>{EMAIL_TYPE_LABELS[type]}</Badge>}
-        <div className="ml-auto flex items-center gap-1">
+    <Panel
+      scroll
+      flush
+      className="flex-1"
+      icon={<Mail />}
+      title={type ? <Badge tone={EMAIL_TYPE_TONES[type]}>{EMAIL_TYPE_LABELS[type]}</Badge> : '邮件'}
+      extra={
+        <>
           <Tooltip content="让 AI 重新判断邮件类型">
-            <Button size="sm" variant="ghost" icon={<Sparkles />} loading={isReclassifying} onClick={() => reclassifyEmail(email.id)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Sparkles />}
+              loading={isReclassifying}
+              onClick={() => reclassifyEmail(email.id)}
+            >
               重新分类
             </Button>
           </Tooltip>
@@ -62,33 +66,39 @@ function EmailDetailContent({ email }: { email: Email }): React.ReactElement {
           <Tooltip content="删除">
             <Button size="sm" variant="ghost-danger" icon={<Trash2 />} aria-label="删除邮件" onClick={handleDelete} />
           </Tooltip>
-        </div>
-      </div>
-
-      <h1 className="m-0 text-heading font-semibold break-words text-fg-strong">{email.subject || '（无主题）'}</h1>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline pb-4 text-body">
-        <span className="font-medium text-fg">{email.sender}</span>
-        <span className="pp-num text-fg-subtle">{format(new Date(email.received_at), 'yyyy-MM-dd HH:mm')}</span>
-      </div>
-
-      {email.ai_summary && (
-        <section className="mt-5 rounded-md bg-elevated p-4 ring-1 ring-hairline">
-          <div className="mb-1.5 flex items-center gap-1.5 text-caption font-medium text-fg-muted">
-            <Sparkles className="size-3.5 text-accent" />
-            AI 摘要
+        </>
+      }
+    >
+      <motion.article key={email.id} variants={fadeVariants} initial="hidden" animate="visible">
+        <header className="border-b border-hairline px-5 py-4">
+          <h2 className="m-0 text-title font-semibold break-words text-fg-strong">{email.subject || '（无主题）'}</h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
+            <span className="font-medium text-fg">{email.sender}</span>
+            <span className="pp-num text-fg-subtle">{format(new Date(email.received_at), 'yyyy-MM-dd HH:mm')}</span>
           </div>
-          <p className="m-0 text-body-lg leading-7 whitespace-pre-wrap text-fg">{email.ai_summary}</p>
-        </section>
-      )}
+        </header>
 
-      <section className="mt-6">
-        {email.raw_content ? (
-          <pre className="m-0 font-sans text-body-lg leading-7 break-words whitespace-pre-wrap text-fg">{email.raw_content}</pre>
-        ) : (
-          <p className="m-0 text-body text-fg-subtle">没有邮件正文。</p>
+        {email.ai_summary && (
+          <section className="border-b border-hairline px-5 py-4">
+            <div className="mb-2 flex items-center gap-1.5 text-caption font-medium text-fg-muted">
+              <Sparkles className="size-3.5" />
+              AI 摘要
+            </div>
+            <p className="m-0 text-body-lg leading-7 whitespace-pre-wrap text-fg">{email.ai_summary}</p>
+          </section>
         )}
-      </section>
-    </motion.article>
+
+        <section className="px-5 py-4">
+          {email.raw_content ? (
+            <pre className="m-0 max-w-[80ch] font-sans text-body-lg leading-7 break-words whitespace-pre-wrap text-fg">
+              {email.raw_content}
+            </pre>
+          ) : (
+            <p className="m-0 text-body text-fg-subtle">没有邮件正文。</p>
+          )}
+        </section>
+      </motion.article>
+    </Panel>
   );
 }
 
@@ -101,16 +111,18 @@ function EmailDetailComp({ loading }: { loading: boolean }): React.ReactElement 
     ? (emails.find((e) => e.id === selectedId && matchesPaperTitle(e, paperTitle)) ?? null)
     : null;
 
-  if (loading && !selected) return null;
   if (!selected) {
     return (
-      <EmptyState
-        size="page"
-        className="h-full"
-        icon={<MousePointerClick />}
-        title="选择一封邮件"
-        description="在左侧列表中选择邮件，查看 AI 摘要和正文。"
-      />
+      <Panel className="flex-1" bodyClassName="flex">
+        {!loading && (
+          <EmptyState
+            className="flex-1"
+            icon={<MousePointerClick />}
+            title="选择一封邮件"
+            description="在左侧列表中选择邮件，查看 AI 摘要和正文。"
+          />
+        )}
+      </Panel>
     );
   }
   return <EmailDetailContent email={selected} />;
