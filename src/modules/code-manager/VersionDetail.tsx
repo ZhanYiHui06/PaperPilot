@@ -1,252 +1,108 @@
 import { memo } from 'react';
-import { Button, Tag, toast } from '@lobehub/ui';
-import { Card, Modal } from 'antd';
-import { Sparkles, GitCommit, Clock, FileDiff, Trash2 } from 'lucide-react';
+import { Clock, FileCode2, FileDiff, GitCommit, Sparkles, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
-import { useTheme } from 'antd-style';
+import { DiffView } from '@renderer/components/shared/DiffView';
+import { Badge, Button, Panel, confirm, toast } from '@renderer/ui';
 import { useCodeManagerStore } from './store';
 import type { CodeVersion } from '@shared/types';
 
-interface VersionDetailProps {
-  version: CodeVersion;
-}
-
-function VersionDetailComp({ version }: VersionDetailProps): React.ReactElement {
-  const theme = useTheme();
+function VersionDetailComp({ version }: { version: CodeVersion }): React.ReactElement {
   const regenerateSummary = useCodeManagerStore((s) => s.regenerateSummary);
-  const regeneratingId = useCodeManagerStore((s) => s.regeneratingId);
+  const isRegenerating = useCodeManagerStore((s) => s.regeneratingId) === version.id;
   const deleteVersion = useCodeManagerStore((s) => s.deleteVersion);
-  const deletingId = useCodeManagerStore((s) => s.deletingId);
-
-  const isRegenerating = regeneratingId === version.id;
-  const isDeleting = deletingId === version.id;
-  // Regeneration summarizes the diff, or falls back to the stored file content.
+  const isDeleting = useCodeManagerStore((s) => s.deletingId) === version.id;
   const canRegenerate = !!version.diff_text || !!version.file_content;
-  const summaryPlaceholder = isRegenerating
-    ? '正在生成 AI 摘要…'
-    : canRegenerate
-      ? '暂无 AI 摘要，点击右上角"重新生成"创建。'
-      : '暂无 AI 摘要，且未提供 diff 或代码内容，无法自动生成。';
-
-  const handleRegenerate = (): void => {
-    void regenerateSummary(version);
-  };
+  const tags = version.tags ?? [];
 
   const handleDelete = (): void => {
-    Modal.confirm({
+    void confirm({
       title: '删除版本',
-      content: `确定要删除「${version.version_label}」吗？此操作不可撤销。`,
-      okText: '删除',
-      okType: 'danger',
-      cancelText: '取消',
-      centered: true,
-      onOk: async () => {
+      description: `确定要删除「${version.version_label}」吗？此操作不可撤销。`,
+      confirmText: '删除',
+      danger: true,
+      onConfirm: async () => {
         try {
           await deleteVersion(version.id);
           toast.success({ title: '版本已删除' });
-        } catch (e: unknown) {
-          toast.error({
-            title: '删除失败',
-            description: e instanceof Error ? e.message : String(e),
-          });
+        } catch (e) {
+          toast.error({ title: '删除失败', description: e instanceof Error ? e.message : String(e) });
         }
       },
     });
   };
 
-  const tags = version.tags ?? [];
-
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-        height: '100%',
-        overflowY: 'auto',
-        padding: 4,
-      }}
-    >
-      {/* Header — label + meta */}
-      <Card
-        style={{
-          borderRadius: 12,
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-        styles={{ body: { padding: 20 } }}
-      >
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-          <h2
-            style={{
-              fontSize: 20,
-              fontWeight: 700,
-              margin: 0,
-              color: theme.colorText,
-              lineHeight: 1.4,
-              flex: 1,
-            }}
-          >
-            {version.version_label}
-          </h2>
-          <Button
-            size="small"
-            type="text"
-            danger
-            icon={<Trash2 size={14} />}
-            loading={isDeleting}
-            onClick={handleDelete}
-          >
-            删除
-          </Button>
-        </div>
-
-        {/* Metadata row */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 16,
-            marginTop: 12,
-            fontSize: 13,
-            color: theme.colorTextSecondary,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <Clock size={14} />
-            {format(new Date(version.timestamp), 'yyyy-MM-dd HH:mm', { locale: zhCN })}
-          </span>
-          {version.git_commit_hash && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-              }}
-            >
-              <GitCommit size={14} />
-              {version.git_commit_hash}
+    <div className="flex flex-col gap-4">
+      <header className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 text-heading font-semibold tracking-[-0.01em] text-fg-strong">{version.version_label}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-fg-muted">
+            <span className="pp-num flex items-center gap-1.5">
+              <Clock className="size-3.5 text-fg-subtle" />
+              {format(new Date(version.timestamp), 'yyyy-MM-dd HH:mm')}
             </span>
-          )}
-        </div>
-
-        {/* Tags */}
-        {tags.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 12 }}>
-            {tags.map((tag) => (
-              <Tag key={tag} variant="filled" color="gray" shape="round" size="small">
-                {tag}
-              </Tag>
+            {version.git_commit_hash && (
+              <span className="flex items-center gap-1.5 font-mono text-caption">
+                <GitCommit className="size-3.5 text-fg-subtle" />
+                {version.git_commit_hash}
+              </span>
+            )}
+            {tags.map((t) => (
+              <Badge key={t} variant="outline">
+                {t}
+              </Badge>
             ))}
           </div>
-        )}
-      </Card>
+        </div>
+        <Button variant="ghost-danger" size="sm" icon={<Trash2 />} loading={isDeleting} onClick={handleDelete}>
+          删除
+        </Button>
+      </header>
 
-      {/* AI Summary block */}
-      <Card
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles size={16} style={{ color: theme.colorPrimary }} />
-            AI 摘要
-          </span>
-        }
+      <Panel
+        title="AI 摘要"
+        icon={<Sparkles />}
         extra={
           <Button
-            size="small"
-            type="text"
-            icon={<Sparkles size={14} />}
+            size="sm"
+            variant="ghost"
+            icon={<Sparkles />}
             loading={isRegenerating}
-            disabled={!canRegenerate || isRegenerating}
-            onClick={handleRegenerate}
+            disabled={!canRegenerate}
+            onClick={() => void regenerateSummary(version)}
           >
             重新生成
           </Button>
         }
-        style={{
-          borderRadius: 12,
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-        styles={{ body: { padding: 20 } }}
       >
         {version.ai_summary ? (
-          <p
-            style={{
-              fontSize: 14,
-              lineHeight: 1.7,
-              margin: 0,
-              color: theme.colorText,
-              whiteSpace: 'pre-wrap',
-            }}
-          >
-            {version.ai_summary}
-          </p>
+          <p className="m-0 text-body-lg leading-7 whitespace-pre-wrap text-fg">{version.ai_summary}</p>
         ) : (
-          <p
-            style={{
-              fontSize: 13,
-              margin: 0,
-              color: theme.colorTextTertiary,
-              fontStyle: 'italic',
-            }}
-          >
-            {summaryPlaceholder}
+          <p className="m-0 text-body text-fg-subtle">
+            {isRegenerating
+              ? '正在生成 AI 摘要…'
+              : canRegenerate
+                ? '还没有摘要，点击「重新生成」创建。'
+                : '没有 diff 或代码内容，无法自动生成摘要。'}
           </p>
         )}
-      </Card>
+      </Panel>
 
-      {/* Diff block */}
-      <Card
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <FileDiff size={16} />
-            Diff
-          </span>
-        }
-        style={{
-          borderRadius: 12,
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          background: theme.colorBgContainer,
-        }}
-        styles={{ body: { padding: 0 } }}
-      >
-        {version.diff_text ? (
-          <pre
-            style={{
-              margin: 0,
-              padding: 16,
-              fontSize: 12,
-              lineHeight: 1.6,
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-              color: theme.colorText,
-              background: theme.colorFillQuaternary,
-              overflowX: 'auto',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              borderTopLeftRadius: 0,
-              borderTopRightRadius: 0,
-              borderBottomLeftRadius: 12,
-              borderBottomRightRadius: 12,
-            }}
-          >
-            {version.diff_text}
+      {version.diff_text ? (
+        <Panel title="Diff" icon={<FileDiff />} flush>
+          <DiffView diff={version.diff_text} className="rounded-md" />
+        </Panel>
+      ) : version.file_content ? (
+        <Panel title="代码快照" icon={<FileCode2 />} flush>
+          <pre className="m-0 overflow-x-auto rounded-md px-4 py-3 font-mono text-caption leading-5 text-fg">
+            {version.file_content}
           </pre>
-        ) : (
-          <div
-            style={{
-              padding: 24,
-              color: theme.colorTextTertiary,
-              fontSize: 13,
-              fontStyle: 'italic',
-              textAlign: 'center',
-            }}
-          >
-            No diff available
-          </div>
-        )}
-      </Card>
+        </Panel>
+      ) : (
+        <Panel title="Diff" icon={<FileDiff />}>
+          <p className="m-0 text-body text-fg-subtle">这个版本没有记录代码变更。</p>
+        </Panel>
+      )}
     </div>
   );
 }

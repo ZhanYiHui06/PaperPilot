@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { toast } from '@lobehub/ui';
+import { toast } from '@renderer/ui';
 import type { CodeVersion, GitCommit, GitStatus } from '@shared/types';
 
 // Bound the content sent to the LLM — full file contents can exceed the context window.

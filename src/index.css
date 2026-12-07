@@ -5,8 +5,3 @@
 @import './styles/ui.css';
 @import './styles/components.css';
 @import './styles/layout.css';
-
-/* Code version modal needs more top padding below the header divider. */
-.code-version-modal .ant-modal-body {
-  padding-top: 20px;
-}

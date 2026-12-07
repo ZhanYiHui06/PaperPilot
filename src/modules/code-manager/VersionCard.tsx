@@ -1,11 +1,10 @@
 import { memo } from 'react';
 import { motion } from 'motion/react';
-import { Tag } from '@lobehub/ui';
-import { GitCommit } from 'lucide-react';
+import { GitCommit, Loader2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { useTheme } from 'antd-style';
-import { cardHoverPropsFor, listItemVariants } from '@renderer/lib/motion';
+import { listItemVariants } from '@renderer/lib/motion';
+import { cn } from '@renderer/ui';
 import { useCodeManagerStore } from './store';
 import type { CodeVersion } from '@shared/types';
 
@@ -18,142 +17,59 @@ interface VersionCardProps {
 
 const TAG_LIMIT = 3;
 
-function VersionCardComp({
-  version,
-  index,
-  selected,
-  onSelect,
-}: VersionCardProps): React.ReactElement {
-  const theme = useTheme();
-  const isDark = theme.appearance === 'dark';
-  const regeneratingId = useCodeManagerStore((s) => s.regeneratingId);
-  const isRegenerating = regeneratingId === version.id;
-
+/** A row in the version list: label and time first, summary as context. */
+function VersionCardComp({ version, index, selected, onSelect }: VersionCardProps): React.ReactElement {
+  const isRegenerating = useCodeManagerStore((s) => s.regeneratingId) === version.id;
   const tags = version.tags ?? [];
-  const visibleTags = tags.slice(0, TAG_LIMIT);
-  const hiddenCount = Math.max(0, tags.length - TAG_LIMIT);
 
   return (
-    <motion.div
-      layout
+    <motion.button
+      type="button"
+      layout="position"
+      variants={listItemVariants}
       initial="hidden"
       animate="visible"
       exit="exit"
       custom={index}
-      variants={listItemVariants}
-      {...cardHoverPropsFor(isDark)}
       onClick={() => onSelect(version.id)}
-      style={{
-        willChange: 'transform, box-shadow',
-        borderRadius: 12,
-        cursor: 'pointer',
-        border: `1px solid ${selected ? theme.colorPrimary : theme.colorBorderSecondary}`,
-        background: selected ? theme.colorFillTertiary : theme.colorBgContainer,
-        padding: '14px 16px',
-        marginBottom: 10,
-        position: 'relative',
-      }}
+      aria-current={selected || undefined}
+      className={cn(
+        'relative flex w-full cursor-pointer flex-col gap-1 rounded-md border-0 px-3 py-2.5 text-left transition-colors duration-100',
+        selected ? 'pp-raised' : 'bg-transparent hover:bg-tint',
+      )}
     >
-      {/* Header row: label + Git indicator */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-        }}
-      >
-        <h4
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            margin: 0,
-            color: theme.colorText,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            flex: 1,
-          }}
-          title={version.version_label}
-        >
-          {version.version_label}
-        </h4>
-        {version.git_commit_hash && (
-          <Tag
-            variant="filled"
-            color="gray"
-            shape="round"
-            size="small"
-            icon={<GitCommit size={12} />}
-          >
-            {version.git_commit_hash.slice(0, 7)}
-          </Tag>
-        )}
+      <div className="flex w-full items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-body font-medium text-fg-strong">{version.version_label}</span>
+        <span className="shrink-0 text-caption text-fg-subtle">
+          {formatDistanceToNow(new Date(version.timestamp), { locale: zhCN, addSuffix: true })}
+        </span>
       </div>
-
-      {/* Timestamp */}
-      <div
-        style={{
-          fontSize: 12,
-          color: theme.colorTextTertiary,
-          marginTop: 4,
-        }}
-      >
-        {formatDistanceToNow(new Date(version.timestamp), { locale: zhCN, addSuffix: true })}
-      </div>
-
-      {/* AI summary — line-clamp-3 */}
-      {version.ai_summary ? (
-        <p
-          style={{
-            fontSize: 13,
-            lineHeight: 1.55,
-            color: theme.colorTextSecondary,
-            margin: '8px 0 0 0',
-            display: '-webkit-box',
-            WebkitLineClamp: 3,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
-          }}
-        >
-          {version.ai_summary}
-        </p>
+      {isRegenerating ? (
+        <span className="flex items-center gap-1.5 text-caption text-fg-muted">
+          <Loader2 className="size-3 animate-spin" /> 正在生成摘要…
+        </span>
       ) : (
-        <p
-          style={{
-            fontSize: 13,
-            color: theme.colorTextTertiary,
-            fontStyle: 'italic',
-            margin: '8px 0 0 0',
-          }}
-        >
-          {isRegenerating ? '正在生成 AI 摘要…' : '暂无 AI 摘要'}
+        <p className={cn('m-0 line-clamp-2 text-caption', version.ai_summary ? 'text-fg-muted' : 'text-fg-subtle')}>
+          {version.ai_summary || '暂无 AI 摘要'}
         </p>
       )}
-
-      {/* Tags row */}
-      {visibleTags.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 4,
-            marginTop: 10,
-          }}
-        >
-          {visibleTags.map((tag) => (
-            <Tag key={tag} variant="filled" color="gray" shape="round" size="small">
-              {tag}
-            </Tag>
-          ))}
-          {hiddenCount > 0 && (
-            <Tag variant="borderless" color="gray" shape="round" size="small">
-              +{hiddenCount}
-            </Tag>
+      {(version.git_commit_hash || tags.length > 0) && (
+        <div className="mt-0.5 flex items-center gap-1.5 text-caption">
+          {version.git_commit_hash && (
+            <span className="flex items-center gap-1 font-mono text-fg-muted">
+              <GitCommit className="size-3" />
+              {version.git_commit_hash.slice(0, 7)}
+            </span>
           )}
+          {tags.slice(0, TAG_LIMIT).map((t) => (
+            <span key={t} className="rounded-xs bg-recessed px-1.5 text-fg-muted">
+              {t}
+            </span>
+          ))}
+          {tags.length > TAG_LIMIT && <span className="text-fg-subtle">+{tags.length - TAG_LIMIT}</span>}
         </div>
       )}
-    </motion.div>
+    </motion.button>
   );
 }
 
