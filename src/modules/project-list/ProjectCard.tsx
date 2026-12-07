@@ -118,7 +118,9 @@ function ProjectCardComp({ project, index, onEdit }: ProjectCardProps): React.Re
       </h3>
       {project.description && <p className="m-0 mt-1 line-clamp-2 text-body text-fg-muted">{project.description}</p>}
 
-      <footer className="mt-auto flex items-center gap-1.5 border-t border-hairline pt-2.5 text-caption text-fg-subtle">
+      {/* Grows to align footers across a row, but never closer than 12px. */}
+      <div className="min-h-3 flex-1" />
+      <footer className="flex items-center gap-1.5 border-t border-hairline pt-2.5 text-caption text-fg-subtle">
         {tags.slice(0, TAG_LIMIT).map((tag) => (
           <span key={tag} className="max-w-[120px] truncate rounded-xs bg-recessed px-1.5 py-px text-fg-muted">
             {tag}
