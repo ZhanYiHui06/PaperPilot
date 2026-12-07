@@ -6,7 +6,7 @@ export { Input, SearchInput, PasswordInput, Textarea, Field, TagInput } from './
 export { Select, type SelectOption } from './Select';
 export { Checkbox, Switch, Segmented, Tabs, RadioCards } from './Controls';
 export { Dialog, ConfirmHost, confirm } from './Dialog';
-export { Menu, Tooltip, TooltipProvider, Popover, type MenuItemSpec } from './Overlay';
+export { Menu, ContextMenu, Tooltip, TooltipProvider, Popover, type MenuItemSpec } from './Overlay';
 export { toast, ToastHost } from './Toast';
 export { Panel, Card, PageHeader, EmptyState, Stat, PageScroll } from './Layout';
 export { Badge, StatusDot, Kbd, Spinner, Skeleton, Markdown, type Tone } from './Display';

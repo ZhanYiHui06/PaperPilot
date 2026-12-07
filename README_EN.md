@@ -46,8 +46,8 @@ PaperPilot brings the entire lifecycle of a paper onto a single desktop: **topic
 ## Tech Stack
 
 - **Runtime**: Electron 33 + Vite 6 + React 19 + TypeScript 5.7
-- **UI**: [@lobehub/ui](https://github.com/lobeHub/lobe-ui) + Ant Design 6 + lucide-react
-- **Animation**: [motion](https://github.com/motiondivision/motion) (spring physics)
+- **UI**: in-house kit in `src/ui` ([Base UI](https://base-ui.com) unstyled primitives + Tailwind CSS 4, design tokens in `src/theme/tokens.ts`) + lucide-react + Geist fonts
+- **Animation**: [motion](https://github.com/motiondivision/motion) (one set of enter / leave / move transitions, see `src/lib/motion.ts`)
 - **Database**: better-sqlite3 (local-first, data never leaves the device)
 - **AI**: LangChain + OpenAI-compatible API (DeepSeek by default)
 - **Email**: imapflow + mailparser

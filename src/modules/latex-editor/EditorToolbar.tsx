@@ -1,7 +1,6 @@
-import { memo, type ReactNode } from 'react';
-import { Button, Tooltip } from '@lobehub/ui';
-import { Play, Save, SaveAll } from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { memo, type ReactNode } from "react";
+import { History, Play, Save } from "lucide-react";
+import { Button, Tooltip } from "@renderer/ui";
 
 interface EditorToolbarProps {
   onCompile: () => void;
@@ -10,70 +9,62 @@ interface EditorToolbarProps {
   saving?: boolean;
   savingVersion?: boolean;
   compiling?: boolean;
+  /** Left side: file tree toggle and the open file. */
+  leading?: ReactNode;
   versionSelector?: ReactNode;
   extraButtons?: ReactNode;
 }
 
-function EditorToolbarComp(props: EditorToolbarProps): React.ReactElement {
-  const {
-    onCompile,
-    onSave,
-    onSaveVersion,
-    saving,
-    savingVersion,
-    compiling,
-    versionSelector,
-    extraButtons,
-  } = props;
-  const theme = useTheme();
+const IS_MAC = navigator.platform.toLowerCase().includes("mac");
 
+/** One row of chrome: what's open on the left, versions in the middle, actions on the right. */
+function EditorToolbarComp({
+  onCompile,
+  onSave,
+  onSaveVersion,
+  saving,
+  savingVersion,
+  compiling,
+  leading,
+  versionSelector,
+  extraButtons,
+}: EditorToolbarProps): React.ReactElement {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '12px 16px',
-        border: `1px solid ${theme.colorBorderSecondary}`,
-        borderRadius: 8,
-        marginBottom: 12,
-        background: theme.colorBgContainer,
-        flexShrink: 0,
-        flexWrap: 'wrap',
-      }}
-    >
-      <Tooltip title={compiling ? '正在编译…' : '编译 LaTeX 文档'}>
-        <Button icon={<Play size={16} />} loading={compiling} onClick={onCompile}>
-          编译
-        </Button>
-      </Tooltip>
-
-      <Tooltip title="保存文件 (Ctrl+S)">
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline bg-canvas px-2">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">{leading}</div>
+      <div className="flex items-center gap-1.5">
+        {versionSelector}
+        {extraButtons}
+        <Tooltip content="把当前所有文件存为一个版本快照">
+          <Button
+            size="sm"
+            icon={<History />}
+            loading={savingVersion}
+            onClick={onSaveVersion}
+          >
+            记录版本
+          </Button>
+        </Tooltip>
+      </div>
+      <span className="mx-1 h-4 w-px bg-line" />
+      <Tooltip content="保存文件" shortcut={IS_MAC ? "⌘S" : "Ctrl+S"}>
         <Button
-          icon={<Save size={16} />}
+          size="sm"
+          icon={<Save />}
+          aria-label="保存文件"
           loading={saving}
           onClick={onSave}
-        >
-          保存
-        </Button>
+        />
       </Tooltip>
-
-      <div style={{ flex: 1 }} />
-
-      {extraButtons}
-
-      {versionSelector}
-
-      <Tooltip title="保存当前内容为新版本记录">
-        <Button
-          type="primary"
-          icon={<SaveAll size={16} />}
-          loading={savingVersion}
-          onClick={onSaveVersion}
-        >
-          记录版本
-        </Button>
-      </Tooltip>
+      <Button
+        size="sm"
+        variant="primary"
+        icon={<Play />}
+        loading={compiling}
+        onClick={onCompile}
+      >
+        编译
+      </Button>
     </div>
   );
 }

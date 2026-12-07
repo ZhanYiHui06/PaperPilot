@@ -1,0 +1,72 @@
+/* CodeMirror 5 (LaTeX editor), themed entirely from --pp-* tokens so it
+   follows light/dark without swapping CodeMirror themes. */
+
+.latex-codemirror-host .CodeMirror {
+  height: 100%;
+  font-family: var(--pp-font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  background: var(--pp-surface);
+  color: var(--pp-text-strong);
+}
+.latex-codemirror-host .CodeMirror-lines {
+  padding: 12px 0;
+}
+.latex-codemirror-host .CodeMirror pre.CodeMirror-line,
+.latex-codemirror-host .CodeMirror pre.CodeMirror-line-like {
+  padding: 0 16px;
+}
+.latex-codemirror-host .CodeMirror-gutters {
+  background: var(--pp-surface);
+  border-right: 1px solid var(--pp-hairline);
+}
+.latex-codemirror-host .CodeMirror-linenumber {
+  min-width: 28px;
+  padding: 0 10px 0 6px;
+  font-family: var(--pp-font-mono);
+  font-size: 11px;
+  color: var(--pp-text-subtle);
+}
+.latex-codemirror-host .CodeMirror-cursor {
+  border-left: 1.5px solid var(--pp-accent);
+}
+.latex-codemirror-host .CodeMirror-selected,
+.latex-codemirror-host .CodeMirror-focused .CodeMirror-selected,
+.latex-codemirror-host .CodeMirror-line::selection,
+.latex-codemirror-host .CodeMirror-line > span::selection,
+.latex-codemirror-host .CodeMirror-line > span > span::selection {
+  background: var(--pp-accent-soft);
+}
+.latex-codemirror-host .CodeMirror-matchingbracket {
+  color: var(--pp-text-strong) !important;
+  background: var(--pp-fill);
+}
+
+/* stex token classes */
+.latex-codemirror-host .cm-tag {
+  color: var(--pp-accent);
+}
+.latex-codemirror-host .cm-bracket {
+  color: var(--pp-text-muted);
+}
+.latex-codemirror-host .cm-atom,
+.latex-codemirror-host .cm-builtin {
+  color: var(--pp-series-3);
+}
+.latex-codemirror-host .cm-keyword {
+  color: var(--pp-series-6);
+}
+.latex-codemirror-host .cm-number {
+  color: var(--pp-series-4);
+}
+.latex-codemirror-host .cm-string,
+.latex-codemirror-host .cm-variable-2 {
+  color: var(--pp-series-5);
+}
+.latex-codemirror-host .cm-comment {
+  color: var(--pp-text-subtle);
+  font-style: italic;
+}
+.latex-codemirror-host .cm-error {
+  color: var(--pp-danger);
+}

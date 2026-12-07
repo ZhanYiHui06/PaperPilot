@@ -1,14 +1,11 @@
 import React, { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import App from './App';
-import { ThemeProvider, ConfigProvider, ToastHost as LegacyToastHost } from '@lobehub/ui';
-import { LazyMotion, domAnimation } from 'motion/react';
-import * as m from 'motion/react-m';
 import { injectApiMockIfMissing } from './lib/apiMock';
 import { useUIStore } from './stores/uiStore';
 import { applyCssVariables } from './theme/tokens';
-import { buildAntdTheme } from './theme/antdTheme';
 import { ConfirmHost, ToastHost, TooltipProvider } from './ui';
 import './index.css';
 
@@ -19,9 +16,9 @@ injectApiMockIfMissing();
 applyCssVariables('light');
 
 /**
- * Wraps @lobehub/ui ThemeProvider so the `appearance` prop reactively tracks
- * the persisted theme mode stored in uiStore. On first mount, it hydrates the
- * store from the DB-backed app config so the user's last choice is restored.
+ * Keeps the --pp-* CSS variables in step with the persisted theme mode. On
+ * first mount it hydrates uiStore from the DB-backed app config so the user's
+ * last choice is restored.
  */
 function AppThemeProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const themeMode = useUIStore((s) => s.themeMode);
@@ -53,36 +50,19 @@ function AppThemeProvider({ children }: { children: React.ReactNode }): React.Re
     applyCssVariables(themeMode);
   }, [themeMode]);
 
-  // Transitional: antd / @lobehub/ui components not yet migrated to src/ui
-  // render from the same tokens. Web fonts from CDNs are disabled — fonts
-  // are bundled locally.
-  const antdTheme = React.useMemo(() => buildAntdTheme(themeMode), [themeMode]);
-
-  return (
-    <ThemeProvider
-      appearance={themeMode}
-      defaultAppearance="light"
-      enableCustomFonts={false}
-      theme={antdTheme}
-    >
-      <TooltipProvider delay={400}>{children}</TooltipProvider>
-    </ThemeProvider>
-  );
+  return <TooltipProvider delay={400}>{children}</TooltipProvider>;
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <LazyMotion features={domAnimation}>
-      <ConfigProvider motion={m}>
-        <AppThemeProvider>
-          <HashRouter>
-            <App />
-          </HashRouter>
-          <ToastHost />
-          <ConfirmHost />
-          <LegacyToastHost />
-        </AppThemeProvider>
-      </ConfigProvider>
-    </LazyMotion>
+    <MotionConfig reducedMotion="user">
+      <AppThemeProvider>
+        <HashRouter>
+          <App />
+        </HashRouter>
+        <ToastHost />
+        <ConfirmHost />
+      </AppThemeProvider>
+    </MotionConfig>
   </React.StrictMode>,
 );

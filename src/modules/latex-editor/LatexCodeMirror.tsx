@@ -1,10 +1,14 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useRef } from 'react';
-import CodeMirror from 'codemirror';
-import type { Editor as CodeMirrorEditor } from 'codemirror';
-import 'codemirror/lib/codemirror.css';
-import 'codemirror/mode/stex/stex';
-import 'codemirror/theme/material.css';
-import { useTheme } from 'antd-style';
+import {
+  forwardRef,
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from "react";
+import CodeMirror from "codemirror";
+import type { Editor as CodeMirrorEditor } from "codemirror";
+import "codemirror/lib/codemirror.css";
+import "codemirror/mode/stex/stex";
 
 interface LatexCodeMirrorProps {
   value: string;
@@ -22,8 +26,6 @@ function LatexCodeMirrorComp(
   ref: React.Ref<LatexCodeMirrorHandle>,
 ): React.ReactElement {
   const { value, onChange } = props;
-  const theme = useTheme();
-  const isDark = theme.appearance === 'dark';
   const hostRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<CodeMirrorEditor | null>(null);
 
@@ -41,7 +43,7 @@ function LatexCodeMirrorComp(
         const cm = editorRef.current;
         if (!cm) return;
         const cursor = cm.getCursor();
-        cm.replaceRange(text, cursor, undefined, '+input');
+        cm.replaceRange(text, cursor, undefined, "+input");
         cm.focus();
       },
       focus: () => {
@@ -57,8 +59,7 @@ function LatexCodeMirrorComp(
 
     const editor = CodeMirror(hostRef.current, {
       value,
-      mode: 'stex',
-      theme: isDark ? 'material' : 'default',
+      mode: "stex",
       lineNumbers: true,
       lineWrapping: true,
       indentUnit: 2,
@@ -68,7 +69,7 @@ function LatexCodeMirrorComp(
 
     editorRef.current = editor;
 
-    editor.on('change', () => {
+    editor.on("change", () => {
       onChangeRef.current(editor.getValue());
     });
 
@@ -76,7 +77,7 @@ function LatexCodeMirrorComp(
       // CodeMirror 5 has no public destroy method; removing the host children
       // detaches its DOM and lets GC reclaim the instance.
       if (hostRef.current) {
-        hostRef.current.innerHTML = '';
+        hostRef.current.innerHTML = "";
       }
       editorRef.current = null;
     };
@@ -95,13 +96,6 @@ function LatexCodeMirrorComp(
     }
   }, [value]);
 
-  // Switch CodeMirror theme when app appearance changes
-  useEffect(() => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    editor.setOption('theme', isDark ? 'material' : 'default');
-  }, [isDark]);
-
   // Refresh after mount so CodeMirror measures the correct visible size
   useEffect(() => {
     const editor = editorRef.current;
@@ -113,8 +107,7 @@ function LatexCodeMirrorComp(
   return (
     <div
       ref={hostRef}
-      style={{ width: '100%', height: '100%', overflow: 'hidden' }}
-      className="latex-codemirror-host"
+      className="latex-codemirror-host h-full w-full overflow-hidden"
     />
   );
 }

@@ -115,8 +115,8 @@ npm run dist:linux   # Linux x64 + arm64
 <summary><b>技术栈</b></summary>
 
 - **运行时**：Electron 33 + Vite 6 + React 19 + TypeScript 5.7
-- **UI**：[@lobehub/ui](https://github.com/lobeHub/lobe-ui) + Ant Design 6 + lucide-react
-- **动画**：[motion](https://github.com/motiondivision/motion)（spring 物理动画）
+- **UI**：自建组件库 `src/ui`（[Base UI](https://base-ui.com) 无样式原语 + Tailwind CSS 4，设计令牌见 `src/theme/tokens.ts`）+ lucide-react + Geist 字体
+- **动画**：[motion](https://github.com/motiondivision/motion)（统一的进入 / 离开 / 移动过渡，见 `src/lib/motion.ts`）
 - **数据库**：better-sqlite3（本地优先，数据不出设备）
 - **AI**：LangChain + OpenAI 兼容接口（默认 DeepSeek）
 - **邮件**：imapflow + mailparser

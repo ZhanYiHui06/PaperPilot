@@ -1,11 +1,9 @@
 // PaperPilot design tokens — the single source of truth for colour, type,
 // radius, elevation and motion.
 //
-// The same values feed two consumers:
-//   1. CSS custom properties (`--pp-*`), written to <html> by applyCssVariables()
-//      and used by our own components and global CSS.
-//   2. The antd / @lobehub/ui theme (see antdTheme.ts), so library components
-//      render with exactly the same palette and metrics.
+// Values are written to <html> as CSS custom properties (`--pp-*`) by
+// applyCssVariables(); src/styles/tailwind.css maps them to Tailwind
+// utilities (bg-surface, text-fg, rounded-md, shadow-sm …).
 //
 // Direction: "paper & ink". Warm, low-chroma neutrals (stone), near-black ink
 // for primary actions, and a single restrained accent (vermilion, like a

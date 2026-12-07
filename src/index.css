@@ -3,5 +3,4 @@
 @import './styles/tailwind.css';
 @import './styles/base.css' layer(base);
 @import './styles/ui.css';
-@import './styles/components.css';
-@import './styles/layout.css';
+@import './styles/codemirror.css';

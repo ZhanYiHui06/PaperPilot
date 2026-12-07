@@ -1,23 +1,33 @@
-import { memo, useState, useCallback } from 'react';
-import { motion } from 'motion/react';
-import { Button, Input, Modal, toast } from '@lobehub/ui';
+import { memo, useCallback, useState } from "react";
 import {
-  Folder,
-  FolderOpen,
-  FileText,
+  ChevronRight,
+  File,
   FileCode,
   FileImage,
-  File,
-  Plus,
-  Trash2,
+  FilePlus,
+  FileText,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  MoreHorizontal,
   Pencil,
   Star,
+  Trash2,
   Upload,
-  ChevronRight,
-  ChevronDown,
-} from 'lucide-react';
-import { useTheme } from 'antd-style';
-import type { LatexFileNode } from '@shared/types';
+} from "lucide-react";
+import {
+  Button,
+  ContextMenu,
+  Dialog,
+  Input,
+  Menu,
+  Tooltip,
+  cn,
+  confirm,
+  toast,
+  type MenuItemSpec,
+} from "@renderer/ui";
+import type { LatexFileNode } from "@shared/types";
 
 interface FileTreePanelProps {
   projectId: string;
@@ -29,13 +39,13 @@ interface FileTreePanelProps {
   onImportZip: (zipPath: string) => void;
 }
 
-// Get the appropriate icon for a file based on its extension
-function getFileIcon(name: string): React.ReactElement {
-  const ext = name.split('.').pop()?.toLowerCase();
-  if (ext === 'tex') return <FileCode size={14} />;
-  if (ext === 'bib') return <FileText size={14} />;
-  if (['png', 'jpg', 'jpeg', 'pdf', 'eps'].includes(ext ?? '')) return <FileImage size={14} />;
-  return <File size={14} />;
+function FileIcon({ name }: { name: string }): React.ReactElement {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "tex") return <FileCode />;
+  if (ext === "bib") return <FileText />;
+  if (["png", "jpg", "jpeg", "pdf", "eps", "svg"].includes(ext))
+    return <FileImage />;
+  return <File />;
 }
 
 interface TreeNodeProps {
@@ -43,7 +53,7 @@ interface TreeNodeProps {
   depth: number;
   activeFile: string | null;
   onFileSelect: (path: string) => void;
-  onContextMenu: (node: LatexFileNode, e: React.MouseEvent) => void;
+  menuFor: (node: LatexFileNode) => MenuItemSpec[];
 }
 
 const TreeNode = memo(function TreeNode({
@@ -51,283 +61,290 @@ const TreeNode = memo(function TreeNode({
   depth,
   activeFile,
   onFileSelect,
-  onContextMenu,
-}: TreeNodeProps): React.ReactElement | null {
-  const theme = useTheme();
+  menuFor,
+}: TreeNodeProps): React.ReactElement {
   const [expanded, setExpanded] = useState(true);
-
-  const isActive = node.type === 'file' && activeFile === node.path;
+  const isDir = node.type === "directory";
+  const isActive = !isDir && activeFile === node.path;
   const isMain = node.isMain === true;
-
-  const handleClick = () => {
-    if (node.type === 'directory') {
-      setExpanded((prev) => !prev);
-    } else {
-      onFileSelect(node.path);
-    }
-  };
-
-  const handleContextMenu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    onContextMenu(node, e);
-  };
+  const items = menuFor(node);
 
   return (
     <>
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-        onClick={handleClick}
-        onContextMenu={handleContextMenu}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '4px 8px',
-          paddingLeft: depth * 12 + 8,
-          cursor: 'pointer',
-          borderRadius: 4,
-          fontSize: 13,
-          background: isActive ? theme.colorPrimaryBg : 'transparent',
-          color: isActive ? theme.colorPrimaryText : theme.colorText,
-        }}
-        onMouseEnter={(e) => {
-          if (!isActive) e.currentTarget.style.background = theme.colorFillTertiary;
-        }}
-        onMouseLeave={(e) => {
-          if (!isActive) e.currentTarget.style.background = 'transparent';
-        }}
-      >
-        {node.type === 'directory' ? (
-          <>
-            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-            {expanded ? (
-              <FolderOpen size={14} style={{ color: theme.colorTextSecondary, flexShrink: 0 }} />
-            ) : (
-              <Folder size={14} style={{ color: theme.colorTextSecondary, flexShrink: 0 }} />
-            )}
-          </>
-        ) : (
-          <>
-            <span style={{ width: 12, flexShrink: 0 }} />
-            {getFileIcon(node.name)}
-          </>
-        )}
-        <span
-          style={{
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            fontWeight: isMain ? 600 : 400,
+      <ContextMenu items={items}>
+        <div
+          role="treeitem"
+          aria-selected={isActive}
+          aria-expanded={isDir ? expanded : undefined}
+          tabIndex={0}
+          onClick={() =>
+            isDir ? setExpanded((v) => !v) : onFileSelect(node.path)
+          }
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              if (isDir) setExpanded((v) => !v);
+              else onFileSelect(node.path);
+            }
           }}
+          style={{ paddingLeft: 6 + depth * 14 }}
+          className={cn(
+            "group flex h-7 cursor-default items-center gap-1.5 rounded-sm pr-1 text-body outline-none select-none",
+            "focus-visible:ring-2 focus-visible:ring-accent-line",
+            "[&_svg]:size-3.5 [&_svg]:shrink-0",
+            isActive
+              ? "bg-tint text-fg-strong"
+              : "text-fg hover:bg-tint/60 hover:text-fg-strong",
+          )}
         >
-          {node.name}
-        </span>
-        {isMain && (
-          <Star size={11} style={{ flexShrink: 0, color: theme.colorPrimary, marginLeft: 'auto' }} />
-        )}
-      </motion.div>
-      {node.type === 'directory' && expanded && node.children && (
-        <>
-          {node.children.map((child) => (
-            <TreeNode
-              key={child.path}
-              node={child}
-              depth={depth + 1}
-              activeFile={activeFile}
-              onFileSelect={onFileSelect}
-              onContextMenu={onContextMenu}
+          {isDir ? (
+            <ChevronRight
+              className={cn(
+                "text-fg-subtle transition-transform duration-150",
+                expanded && "rotate-90",
+              )}
             />
-          ))}
-        </>
-      )}
+          ) : (
+            <span className="w-3.5 shrink-0" />
+          )}
+          <span
+            className={cn("flex", isActive ? "text-accent" : "text-fg-muted")}
+          >
+            {isDir ? (
+              expanded ? (
+                <FolderOpen />
+              ) : (
+                <Folder />
+              )
+            ) : (
+              <FileIcon name={node.name} />
+            )}
+          </span>
+          <span
+            className={cn("min-w-0 flex-1 truncate", isMain && "font-medium")}
+          >
+            {node.name}
+          </span>
+          {isMain && (
+            <Tooltip content="主文件">
+              <Star className="fill-current text-accent" aria-label="主文件" />
+            </Tooltip>
+          )}
+          <Menu
+            items={items}
+            trigger={
+              <button
+                type="button"
+                aria-label={`${node.name} 操作`}
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "flex size-5 items-center justify-center rounded-xs text-fg-muted opacity-0",
+                  "group-hover:opacity-100 hover:bg-fill hover:text-fg-strong focus-visible:opacity-100",
+                  "data-[popup-open]:opacity-100",
+                )}
+              >
+                <MoreHorizontal />
+              </button>
+            }
+          />
+        </div>
+      </ContextMenu>
+      {isDir &&
+        expanded &&
+        node.children?.map((child) => (
+          <TreeNode
+            key={child.path}
+            node={child}
+            depth={depth + 1}
+            activeFile={activeFile}
+            onFileSelect={onFileSelect}
+            menuFor={menuFor}
+          />
+        ))}
     </>
   );
 });
 
+type NameDialog =
+  | { mode: "create"; isDir: boolean }
+  | { mode: "rename"; node: LatexFileNode };
+
 function FileTreePanelComp(props: FileTreePanelProps): React.ReactElement {
-  const { projectId, files, mainFile, activeFile, onFileSelect, onRefresh, onImportZip } = props;
-  const theme = useTheme();
+  const { projectId, files, activeFile, onFileSelect, onRefresh, onImportZip } =
+    props;
 
-  const [newFileModalOpen, setNewFileModalOpen] = useState(false);
-  const [newFileName, setNewFileName] = useState('');
-  const [newFileIsDir, setNewFileIsDir] = useState(false);
-  const [renameModalOpen, setRenameModalOpen] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<LatexFileNode | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<LatexFileNode | null>(null);
+  const [dialog, setDialog] = useState<NameDialog | null>(null);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
-  const handleCreate = useCallback(async () => {
-    if (!newFileName.trim()) return;
+  const openCreate = (isDir: boolean) => {
+    setName("");
+    setDialog({ mode: "create", isDir });
+  };
+
+  const submitName = async () => {
+    const value = name.trim();
+    if (!dialog || !value) return;
+    setBusy(true);
     try {
-      await window.api.latex.createFile(projectId, newFileName.trim(), newFileIsDir);
-      setNewFileModalOpen(false);
-      setNewFileName('');
-      onRefresh();
-    } catch (e) {
-      toast.error({ title: '创建失败', description: (e as Error).message });
-    }
-  }, [projectId, newFileName, newFileIsDir, onRefresh]);
-
-  const handleRename = useCallback(async () => {
-    if (!renameTarget || !renameValue.trim()) return;
-    const dir = renameTarget.path.includes('/')
-      ? renameTarget.path.substring(0, renameTarget.path.lastIndexOf('/') + 1)
-      : '';
-    const newPath = dir + renameValue.trim();
-    try {
-      await window.api.latex.renameFile(projectId, renameTarget.path, newPath);
-      setRenameModalOpen(false);
-      setRenameTarget(null);
-      onRefresh();
-    } catch (e) {
-      toast.error({ title: '重命名失败', description: (e as Error).message });
-    }
-  }, [projectId, renameTarget, renameValue, onRefresh]);
-
-  const handleDelete = useCallback(async () => {
-    if (!deleteTarget) return;
-    try {
-      await window.api.latex.deleteFile(projectId, deleteTarget.path);
-      setDeleteTarget(null);
-      onRefresh();
-    } catch (e) {
-      toast.error({ title: '删除失败', description: (e as Error).message });
-    }
-  }, [projectId, deleteTarget, onRefresh]);
-
-  const handleSetMain = useCallback(
-    async (node: LatexFileNode) => {
-      if (node.type !== 'file') return;
-      try {
-        await window.api.latex.setMainFile(projectId, node.path);
-        onRefresh();
-      } catch (e) {
-        toast.error({ title: '设置主文件失败', description: (e as Error).message });
+      if (dialog.mode === "create") {
+        await window.api.latex.createFile(projectId, value, dialog.isDir);
+      } else {
+        const p = dialog.node.path;
+        const dir = p.includes("/") ? p.slice(0, p.lastIndexOf("/") + 1) : "";
+        await window.api.latex.renameFile(projectId, p, dir + value);
       }
+      setDialog(null);
+      onRefresh();
+    } catch (e) {
+      toast.error({
+        title: dialog.mode === "create" ? "创建失败" : "重命名失败",
+        description: (e as Error).message,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const menuFor = useCallback(
+    (node: LatexFileNode): MenuItemSpec[] => {
+      const isTex =
+        node.type === "file" && node.name.toLowerCase().endsWith(".tex");
+      const items: MenuItemSpec[] = [];
+      if (isTex && !node.isMain) {
+        items.push({
+          key: "main",
+          label: "设为主文件",
+          icon: <Star />,
+          onSelect: () => {
+            window.api.latex
+              .setMainFile(projectId, node.path)
+              .then(onRefresh)
+              .catch((e: Error) =>
+                toast.error({
+                  title: "设置主文件失败",
+                  description: e.message,
+                }),
+              );
+          },
+        });
+      }
+      items.push(
+        {
+          key: "rename",
+          label: "重命名",
+          icon: <Pencil />,
+          onSelect: () => {
+            setName(node.name);
+            setDialog({ mode: "rename", node });
+          },
+        },
+        {
+          key: "delete",
+          label: "删除",
+          icon: <Trash2 />,
+          danger: true,
+          separatorBefore: true,
+          onSelect: () => {
+            void confirm({
+              title: `删除${node.type === "directory" ? "文件夹" : "文件"}「${node.name}」？`,
+              description: "此操作不可撤销。",
+              confirmText: "删除",
+              danger: true,
+              onConfirm: async () => {
+                await window.api.latex.deleteFile(projectId, node.path);
+                onRefresh();
+              },
+            });
+          },
+        },
+      );
+      return items;
     },
     [projectId, onRefresh],
   );
 
-  const handleContextMenu = useCallback(
-    (node: LatexFileNode, _e: React.MouseEvent) => {
-      const isTex = node.type === 'file' && node.name.toLowerCase().endsWith('.tex');
-      const action = window.prompt(
-        `${node.name}\n\n输入操作：\n${isTex ? '1 = 设为主文件\n' : ''}2 = 重命名\n3 = 删除`,
-        '2',
-      );
-      if (action === '1' && isTex) {
-        void handleSetMain(node);
-      } else if (action === '2') {
-        setRenameTarget(node);
-        setRenameValue(node.name);
-        setRenameModalOpen(true);
-      } else if (action === '3') {
-        setDeleteTarget(node);
-      }
-    },
-    [handleSetMain],
-  );
-
-  const handleNewFile = (isDir: boolean) => {
-    setNewFileIsDir(isDir);
-    setNewFileName('');
-    setNewFileModalOpen(true);
+  const importFile = (file: File | undefined) => {
+    if (!file) return;
+    const zipPath = window.api.latex.getFilePath(file);
+    if (zipPath) onImportZip(zipPath);
   };
 
+  const pickZip = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".zip";
+    input.onchange = () => importFile(input.files?.[0]);
+    input.click();
+  };
+
+  const dialogTitle =
+    dialog?.mode === "rename"
+      ? "重命名"
+      : dialog?.mode === "create" && dialog.isDir
+        ? "新建文件夹"
+        : "新建文件";
+
   return (
-    <div
-      style={{
-        width: 240,
-        flexShrink: 0,
-        background: theme.colorBgContainer,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 12px',
-          height: 40,
-          boxSizing: 'border-box',
-          borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-          flexShrink: 0,
-        }}
-      >
-        <span style={{ fontSize: 13, fontWeight: 600, color: theme.colorText }}>文件</span>
-        <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          <Button
-            type="text"
-            size="small"
-            icon={<Plus size={14} />}
-            onClick={() => handleNewFile(false)}
-            title="新建文件"
-          />
-          <Button
-            type="text"
-            size="small"
-            icon={<Folder size={14} />}
-            onClick={() => handleNewFile(true)}
-            title="新建文件夹"
-          />
+    <div className="flex h-full w-[240px] flex-col bg-canvas">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-hairline pr-1.5 pl-3">
+        <span className="text-caption font-medium tracking-wide text-fg-muted uppercase">
+          文件
+        </span>
+        <div className="flex items-center">
+          <Tooltip content="新建文件">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<FilePlus />}
+              aria-label="新建文件"
+              onClick={() => openCreate(false)}
+            />
+          </Tooltip>
+          <Tooltip content="新建文件夹">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<FolderPlus />}
+              aria-label="新建文件夹"
+              onClick={() => openCreate(true)}
+            />
+          </Tooltip>
         </div>
       </div>
 
-      {/* File tree or empty state */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '4px 4px' }}>
+      <div role="tree" className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {files.length === 0 ? (
-          <div
+          <button
+            type="button"
+            onClick={pickZip}
             onDragOver={(e) => {
               e.preventDefault();
-              e.dataTransfer.dropEffect = 'copy';
+              e.dataTransfer.dropEffect = "copy";
+              setDragOver(true);
             }}
+            onDragLeave={() => setDragOver(false)}
             onDrop={(e) => {
               e.preventDefault();
-              const file = e.dataTransfer.files[0];
-              if (file) {
-                const zipPath = window.api.latex.getFilePath(file);
-                if (zipPath) {
-                  onImportZip(zipPath);
-                }
-              }
+              setDragOver(false);
+              importFile(e.dataTransfer.files[0]);
             }}
-            style={{
-              margin: '12px 8px',
-              padding: '24px 12px',
-              border: `2px dashed ${theme.colorBorder}`,
-              borderRadius: 8,
-              textAlign: 'center',
-              cursor: 'pointer',
-            }}
-            onClick={() => {
-              // Trigger file input
-              const input = document.createElement('input');
-              input.type = 'file';
-              input.accept = '.zip,.rar,.7z';
-              input.onchange = () => {
-                const file = input.files?.[0];
-                if (file) {
-                  const zipPath = window.api.latex.getFilePath(file);
-                  if (zipPath) onImportZip(zipPath);
-                }
-              };
-              input.click();
-            }}
+            className={cn(
+              "m-1.5 flex w-[calc(100%-12px)] flex-col items-center gap-2 rounded-md border border-dashed px-3 py-6 text-center",
+              "transition-colors duration-150",
+              dragOver
+                ? "border-accent-line bg-accent-soft text-accent"
+                : "border-line-strong text-fg-muted hover:border-accent-line hover:text-fg",
+            )}
           >
-            <Upload size={24} style={{ color: theme.colorTextSecondary, marginBottom: 8 }} />
-            <div style={{ fontSize: 12, color: theme.colorTextSecondary, lineHeight: 1.6 }}>
-              拖拽 LaTeX 模板压缩包到此处
+            <Upload className="size-5" />
+            <span className="text-caption leading-relaxed">
+              拖入 LaTeX 模板压缩包
               <br />
-              或点击选择文件
-            </div>
-          </div>
+              或点击选择 .zip 文件
+            </span>
+          </button>
         ) : (
           files.map((node) => (
             <TreeNode
@@ -336,65 +353,49 @@ function FileTreePanelComp(props: FileTreePanelProps): React.ReactElement {
               depth={0}
               activeFile={activeFile}
               onFileSelect={onFileSelect}
-              onContextMenu={handleContextMenu}
+              menuFor={menuFor}
             />
           ))
         )}
       </div>
 
-      {/* New file modal */}
-      <Modal
-        title={newFileIsDir ? '新建文件夹' : '新建文件'}
-        open={newFileModalOpen}
-        onCancel={() => setNewFileModalOpen(false)}
-        onOk={handleCreate}
-        okText="创建"
-        cancelText="取消"
+      <Dialog
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        title={dialogTitle}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDialog(null)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={!name.trim()}
+              onClick={() => void submitName()}
+            >
+              {dialog?.mode === "rename" ? "重命名" : "创建"}
+            </Button>
+          </>
+        }
       >
         <Input
-          value={newFileName}
-          onChange={(e) => setNewFileName(e.target.value)}
-          placeholder={newFileIsDir ? '文件夹名称' : '文件名称（如 main.tex）'}
+          value={name}
           autoFocus
-          onPressEnter={handleCreate}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void submitName();
+          }}
+          placeholder={
+            dialog?.mode === "create"
+              ? dialog.isDir
+                ? "文件夹名称，如 figures"
+                : "文件名，可含路径，如 sections/intro.tex"
+              : ""
+          }
         />
-      </Modal>
-
-      {/* Rename modal */}
-      <Modal
-        title="重命名"
-        open={renameModalOpen}
-        onCancel={() => {
-          setRenameModalOpen(false);
-          setRenameTarget(null);
-        }}
-        onOk={handleRename}
-        okText="确认"
-        cancelText="取消"
-      >
-        <Input
-          value={renameValue}
-          onChange={(e) => setRenameValue(e.target.value)}
-          autoFocus
-          onPressEnter={handleRename}
-        />
-      </Modal>
-
-      {/* Delete confirmation */}
-      <Modal
-        title="确认删除"
-        open={deleteTarget !== null}
-        onCancel={() => setDeleteTarget(null)}
-        onOk={handleDelete}
-        okText="删除"
-        cancelText="取消"
-        okButtonProps={{ danger: true }}
-      >
-        <span>
-          确定要删除 {deleteTarget?.type === 'directory' ? '文件夹' : '文件'}「{deleteTarget?.name}
-          」吗？此操作不可撤销。
-        </span>
-      </Modal>
+      </Dialog>
     </div>
   );
 }

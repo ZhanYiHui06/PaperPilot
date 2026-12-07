@@ -1,20 +1,23 @@
-import { memo, useState } from 'react';
-import { motion } from 'motion/react';
-import { Button, Empty, Markdown, NeuralNetworkLoading, Skeleton, Tag } from '@lobehub/ui';
+import { memo, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   CheckCircle2,
   Download,
   FileText,
   Lightbulb,
-  Loader2,
   RefreshCw,
   Terminal,
-} from 'lucide-react';
-import { useTheme } from 'antd-style';
-import type { LatexEngineProgress, LatexEngineStatus, LatexEngineType } from '@shared/types';
+} from "lucide-react";
+import { Button, EmptyState, Markdown, Spinner, cn } from "@renderer/ui";
+import { TRANSITIONS } from "@renderer/lib/motion";
+import type {
+  LatexEngineProgress,
+  LatexEngineStatus,
+  LatexEngineType,
+} from "@shared/types";
 
-export type CompilePhase = 'idle' | 'compiling' | 'success' | 'error';
+export type CompilePhase = "idle" | "compiling" | "success" | "error";
 
 export interface PreviewPanelProps {
   engineStatus: LatexEngineStatus | null;
@@ -30,6 +33,93 @@ export interface PreviewPanelProps {
   analyzingError?: boolean;
   onInstallEngine: () => void;
   onRetryCompile: () => void;
+}
+
+/** Keep the tail of long logs: LaTeX reports the fatal error last. */
+const LOG_TAIL = 400;
+
+function LogPane({
+  log,
+  follow,
+}: {
+  log: string;
+  follow?: boolean;
+}): React.ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const lines = log ? log.split("\n") : [];
+  const hidden = Math.max(0, lines.length - LOG_TAIL);
+  const text = hidden ? lines.slice(hidden).join("\n") : log;
+
+  useEffect(() => {
+    if (follow && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [text, follow]);
+
+  return (
+    <div
+      ref={ref}
+      className="min-h-0 flex-1 overflow-auto bg-recessed font-mono text-caption leading-5 text-fg"
+    >
+      {hidden > 0 && (
+        <div className="border-b border-hairline px-4 py-1.5 text-fg-subtle">
+          … 省略前 {hidden} 行
+        </div>
+      )}
+      {log ? (
+        <pre className="px-4 py-3 break-words whitespace-pre-wrap">{text}</pre>
+      ) : (
+        <div className="px-4 py-3 text-fg-subtle">等待输出…</div>
+      )}
+    </div>
+  );
+}
+
+function StatusBar({
+  icon,
+  label,
+  tone,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  tone?: "success" | "danger" | "muted";
+  children?: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-hairline bg-canvas pr-1.5 pl-3 [&>svg]:size-3.5">
+      <span
+        className={cn(
+          "flex [&_svg]:size-3.5",
+          tone === "success" && "text-success",
+          tone === "danger" && "text-danger",
+          (!tone || tone === "muted") && "text-fg-subtle",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="text-caption font-medium text-fg">{label}</span>
+      <div className="ml-auto flex items-center gap-1">{children}</div>
+    </div>
+  );
+}
+
+function LogToggle({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle: () => void;
+}): React.ReactElement {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Terminal />}
+      aria-pressed={open}
+      onClick={onToggle}
+    >
+      {open ? "隐藏日志" : "日志"}
+    </Button>
+  );
 }
 
 function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
@@ -48,417 +138,168 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
     onInstallEngine,
     onRetryCompile,
   } = props;
-  const theme = useTheme();
   const [showLog, setShowLog] = useState(false);
+  const toggleLog = () => setShowLog((v) => !v);
 
-  const engineInstalled = engineStatus?.installed === true;
-  const lastProgress = engineProgress[engineProgress.length - 1];
-
-  // ---- 1. Engine not installed / installing ----
-  // Only show the Tectonic install screen when Tectonic is the selected engine.
-  // System engines (pdflatex/xelatex/lualatex) don't need Tectonic installed.
-  if (engineType === 'tectonic' && (!engineInstalled || engineInstalling)) {
+  // Only Tectonic is managed by the app; system engines need no install step.
+  if (
+    engineType === "tectonic" &&
+    (engineStatus?.installed !== true || engineInstalling)
+  ) {
+    const last = engineProgress[engineProgress.length - 1];
+    const percent =
+      last?.stage === "download" && typeof last.percent === "number"
+        ? last.percent
+        : null;
     return (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          padding: 24,
-          background: theme.colorBgLayout,
-        }}
-      >
+      <div className="flex h-full flex-col items-center justify-center p-6">
         {engineInstalling ? (
-          <>
-            <NeuralNetworkLoading size={120} />
-            <div style={{ fontSize: 14, color: theme.colorTextSecondary, textAlign: 'center' }}>
-              {lastProgress?.message ?? '正在准备 LaTeX 引擎…'}
-            </div>
-            {lastProgress?.stage === 'download' && typeof lastProgress.percent === 'number' && (
-              <div
-                style={{
-                  width: 240,
-                  height: 4,
-                  background: theme.colorBorderSecondary,
-                  borderRadius: 2,
-                  overflow: 'hidden',
-                }}
-              >
+          <div className="flex w-full max-w-[280px] flex-col items-center gap-3 text-center">
+            <Spinner className="size-5" />
+            <p className="text-body text-fg">
+              {last?.message ?? "正在准备 LaTeX 引擎…"}
+            </p>
+            {percent !== null && (
+              <div className="h-1 w-full overflow-hidden rounded-full bg-recessed">
                 <div
-                  style={{
-                    width: `${lastProgress.percent}%`,
-                    height: '100%',
-                    background: theme.colorPrimary,
-                    transition: 'width 0.2s ease-out',
-                  }}
+                  className="h-full rounded-full bg-accent transition-[width] duration-200 ease-out"
+                  style={{ width: `${percent}%` }}
                 />
               </div>
             )}
             {engineError && (
-              <div
-                style={{
-                  maxWidth: 360,
-                  padding: 12,
-                  background: theme.colorErrorBg,
-                  border: `1px solid ${theme.colorErrorBorder}`,
-                  borderRadius: 8,
-                  color: theme.colorErrorText,
-                  fontSize: 12,
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
+              <p className="w-full rounded-sm bg-danger-soft px-3 py-2 text-left text-caption whitespace-pre-wrap text-danger">
                 {engineError}
-              </div>
+              </p>
             )}
-          </>
+          </div>
         ) : (
-          <>
-            <Empty
-              icon={Download}
-              title="尚未安装 LaTeX 引擎"
-              description="编译功能需要 Tectonic 引擎。点击下方按钮下载并安装（约 30 MB，首次编译会按需下载宏包）。"
-              type="default"
-              action={
-                <Button
-                  type="primary"
-                  icon={<Download size={16} />}
-                  onClick={onInstallEngine}
-                >
-                  安装 Tectonic 引擎
-                </Button>
-              }
-            />
-          </>
-        )}
-      </div>
-    );
-  }
-
-  // ---- 2. Compiling in progress ----
-  if (compilePhase === 'compiling') {
-    return (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          background: theme.colorBgLayout,
-        }}
-      >
-        <div
-          style={{
-            padding: '24px 24px 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 8,
-            flexShrink: 0,
-          }}
-        >
-          <NeuralNetworkLoading size={96} />
-          <div style={{ fontSize: 13, color: theme.colorTextSecondary }}>
-            正在编译…首次编译会下载所需宏包，请耐心等待
-          </div>
-        </div>
-        <LogPane log={compileLog} theme={theme} />
-      </div>
-    );
-  }
-
-  // ---- 3. Compile error ----
-  if (compilePhase === 'error') {
-    return (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          background: theme.colorBgLayout,
-        }}
-      >
-        <div
-          style={{
-            padding: '16px 24px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            flex: '0 1 auto',
-            overflow: 'auto',
-            minHeight: 0,
-            borderBottom: `1px solid ${theme.colorErrorBorder}`,
-            background: theme.colorErrorBg,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertTriangle size={18} color={theme.colorErrorText} />
-            <span style={{ fontSize: 14, fontWeight: 600, color: theme.colorErrorText }}>
-              编译失败
-            </span>
-            <Button
-              size="small"
-              icon={<RefreshCw size={14} />}
-              onClick={onRetryCompile}
-              style={{ marginLeft: 'auto' }}
-            >
-              重试
-            </Button>
-          </div>
-          {compileErrors.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {compileErrors.slice(0, 8).map((err, i) => (
-                <Tag
-                  key={i}
-                  color="error"
-                  style={{ alignSelf: 'flex-start', maxWidth: '100%' }}
-                >
-                  {err}
-                </Tag>
-              ))}
-            </div>
-          )}
-          {/* LLM error analysis */}
-          {(analyzingError || errorAnalysis) && (
-            <div
-              style={{
-                display: 'flex',
-                gap: 8,
-                padding: '10px 12px',
-                background: theme.colorBgContainer,
-                border: `1px solid ${theme.colorBorderSecondary}`,
-                borderRadius: 8,
-                fontSize: 13,
-                lineHeight: 1.6,
-                color: theme.colorText,
-              }}
-            >
-              <Lightbulb size={16} style={{ flexShrink: 0, color: theme.colorPrimary, marginTop: 2 }} />
-              {analyzingError ? (
-                <span style={{ color: theme.colorTextSecondary, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-                  正在分析失败原因…
-                </span>
-              ) : (
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Markdown variant="chat" fontSize={13}>
-                    {errorAnalysis ?? ''}
-                  </Markdown>
-                </div>
-              )}
-            </div>
-          )}
-          <Button
-            size="small"
-            type="text"
-            icon={<Terminal size={14} />}
-            onClick={() => setShowLog((v) => !v)}
-            style={{ alignSelf: 'flex-start' }}
-          >
-            {showLog ? '隐藏编译日志' : '查看完整编译日志'}
-          </Button>
-        </div>
-        <motion.div
-          animate={{
-            opacity: showLog ? 1 : 0,
-          }}
-          transition={{
-            opacity: { duration: showLog ? 0.2 : 0.1, ease: [0.4, 0, 0.2, 1] },
-          }}
-          style={{ overflow: 'hidden', flex: showLog ? 1 : 0, minHeight: 0, display: 'flex', flexDirection: 'column', willChange: 'opacity, flex' }}
-        >
-          {showLog && <LogPane log={compileLog} theme={theme} />}
-        </motion.div>
-      </div>
-    );
-  }
-
-  // ---- 4. Compile success — show PDF ----
-  if (compilePhase === 'success' && pdfBase64) {
-    const pdfDataUrl = `data:application/pdf;base64,${pdfBase64}`;
-    return (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          background: theme.colorBgLayout,
-        }}
-      >
-        <div
-          style={{
-            padding: '0 12px',
-            height: 40,
-            boxSizing: 'border-box',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            borderBottom: `1px solid ${theme.colorBorderSecondary}`,
-            background: theme.colorBgContainer,
-            flexShrink: 0,
-          }}
-        >
-          <CheckCircle2 size={14} color={theme.colorSuccess} />
-          <span style={{ fontSize: 12, color: theme.colorTextSecondary }}>编译成功</span>
-          <Button
-            size="small"
-            type="text"
-            icon={<Terminal size={12} />}
-            onClick={() => setShowLog((v) => !v)}
-            style={{ marginLeft: 'auto' }}
-          >
-            {showLog ? '隐藏日志' : '查看日志'}
-          </Button>
-        </div>
-        <motion.div
-          animate={{
-            opacity: showLog ? 1 : 0,
-          }}
-          transition={{
-            opacity: { duration: showLog ? 0.2 : 0.1, ease: [0.4, 0, 0.2, 1] },
-          }}
-          style={{ overflow: 'hidden', flex: showLog ? 1 : 0, minHeight: 0, display: 'flex', flexDirection: 'column', willChange: 'opacity, flex' }}
-        >
-          {showLog && <LogPane log={compileLog} theme={theme} />}
-        </motion.div>
-        {!showLog && (
-          <iframe
-            title="PDF Preview"
-            src={pdfDataUrl}
-            style={{
-              flex: 1,
-              width: '100%',
-              border: 'none',
-              background: theme.colorBgContainer,
-            }}
+          <EmptyState
+            icon={<Download />}
+            title="尚未安装 LaTeX 引擎"
+            description="编译需要 Tectonic 引擎（约 30 MB），首次编译时按需下载宏包。也可以在设置里改用系统已安装的 TeX。"
+            action={
+              <Button
+                variant="primary"
+                icon={<Download />}
+                onClick={onInstallEngine}
+              >
+                安装 Tectonic
+              </Button>
+            }
           />
         )}
       </div>
     );
   }
 
-  // ---- 5. Idle ----
-  return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: theme.colorBgLayout,
-        padding: 24,
-      }}
-    >
-      <Empty
-        icon={FileText}
-        title="尚未编译"
-        description="点击工具栏的「编译」按钮生成 PDF 预览。"
-        type="default"
-      />
-    </div>
-  );
-}
-
-interface LogPaneProps {
-  log: string;
-  theme: ReturnType<typeof useTheme>;
-}
-
-function LogPane({ log, theme }: LogPaneProps): React.ReactElement {
-  if (!log) {
+  if (compilePhase === "compiling") {
     return (
-      <div
-        style={{
-          flex: 1,
-          margin: 12,
-          padding: 12,
-          border: `1px solid ${theme.colorBorderSecondary}`,
-          borderRadius: 8,
-          overflow: 'hidden',
-        }}
-      >
-        <Skeleton active />
+      <div className="flex h-full flex-col">
+        <StatusBar icon={<Spinner />} label="正在编译…">
+          <span className="text-caption text-fg-subtle">
+            首次编译会下载宏包
+          </span>
+        </StatusBar>
+        <LogPane log={compileLog} follow />
       </div>
     );
   }
+
+  if (compilePhase === "error") {
+    return (
+      <div className="flex h-full flex-col">
+        <StatusBar icon={<AlertTriangle />} tone="danger" label="编译失败">
+          <LogToggle open={showLog} onToggle={toggleLog} />
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<RefreshCw />}
+            onClick={onRetryCompile}
+          >
+            重试
+          </Button>
+        </StatusBar>
+        {showLog ? (
+          <LogPane log={compileLog} follow />
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+            {compileErrors.length > 0 && (
+              <ul className="flex flex-col overflow-hidden rounded-md border border-danger/25 bg-danger-soft">
+                {compileErrors.slice(0, 8).map((err, i) => (
+                  <li
+                    key={i}
+                    className="border-b border-danger/15 px-3 py-2 font-mono text-caption break-words text-danger last:border-b-0"
+                  >
+                    {err}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(analyzingError || errorAnalysis) && (
+              <div className="flex gap-2.5 rounded-md border border-hairline bg-surface px-3 py-2.5 shadow-xs">
+                <Lightbulb className="mt-0.5 size-4 shrink-0 text-accent" />
+                {analyzingError ? (
+                  <span className="flex items-center gap-2 text-body text-fg-muted">
+                    <Spinner /> 正在分析失败原因…
+                  </span>
+                ) : (
+                  <Markdown className="min-w-0 flex-1">
+                    {errorAnalysis ?? ""}
+                  </Markdown>
+                )}
+              </div>
+            )}
+            {compileErrors.length === 0 &&
+              !analyzingError &&
+              !errorAnalysis && (
+                <p className="text-body text-fg-muted">
+                  没有解析到具体错误，查看日志了解详情。
+                </p>
+              )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (compilePhase === "success" && pdfBase64) {
+    return (
+      <div className="flex h-full flex-col">
+        <StatusBar icon={<CheckCircle2 />} tone="success" label="编译成功">
+          <LogToggle open={showLog} onToggle={toggleLog} />
+        </StatusBar>
+        <div className="relative min-h-0 flex-1">
+          <iframe
+            title="PDF 预览"
+            src={`data:application/pdf;base64,${pdfBase64}`}
+            className="absolute inset-0 h-full w-full border-0 bg-surface"
+          />
+          <AnimatePresence>
+            {showLog && (
+              <motion.div
+                key="log"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: TRANSITIONS.enter }}
+                exit={{ opacity: 0, transition: TRANSITIONS.leave }}
+                className="absolute inset-0 flex flex-col"
+              >
+                <LogPane log={compileLog} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div
-      style={{
-        flex: 1,
-        minHeight: 0,
-        margin: 12,
-        border: `1px solid ${theme.colorBorderSecondary}`,
-        borderRadius: 8,
-        overflow: 'hidden',
-        background: theme.colorFillQuaternary,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      {(() => {
-        const lines = log.split('\n');
-        if (lines.length <= 200) {
-          return (
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                padding: 12,
-                overflow: 'auto',
-                fontFamily:
-                  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-                fontSize: 12,
-                lineHeight: 1.6,
-                color: theme.colorText,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {log}
-            </div>
-          );
-        }
-        const visibleLines = lines.slice(0, 200);
-        return (
-          <>
-            <div
-              style={{
-                flex: 1,
-                minHeight: 0,
-                padding: 12,
-                overflow: 'auto',
-                fontFamily:
-                  'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-                fontSize: 12,
-                lineHeight: 1.6,
-                color: theme.colorText,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-              }}
-            >
-              {visibleLines.join('\n')}
-            </div>
-            <div
-              style={{
-                padding: '8px 12px',
-                color: theme.colorTextTertiary,
-                fontSize: 12,
-                textAlign: 'center',
-                borderTop: `1px solid ${theme.colorBorderSecondary}`,
-                flexShrink: 0,
-              }}
-            >
-              … (省略 {lines.length - 200} 行)
-            </div>
-          </>
-        );
-      })()}
+    <div className="flex h-full items-center justify-center p-6">
+      <EmptyState
+        icon={<FileText />}
+        title="尚未编译"
+        description="点击工具栏的「编译」生成 PDF 预览。"
+      />
     </div>
   );
 }

@@ -1,8 +1,7 @@
-import { memo, useMemo } from 'react';
-import { Select } from '@lobehub/ui';
-import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
-import type { LatexVersion } from '@shared/types';
+import { memo, useMemo } from "react";
+import { format } from "date-fns";
+import type { LatexVersion } from "@shared/types";
+import { Select } from "@renderer/ui";
 
 interface VersionDropdownProps {
   versions: LatexVersion[];
@@ -12,33 +11,43 @@ interface VersionDropdownProps {
 }
 
 function formatTimestamp(timestamp: string): string {
-  try {
-    return format(new Date(timestamp), 'yyyy-MM-dd HH:mm', { locale: zhCN });
-  } catch {
-    return timestamp;
-  }
+  const d = new Date(timestamp);
+  return Number.isNaN(d.getTime()) ? timestamp : format(d, "MM-dd HH:mm");
 }
 
-function VersionDropdownComp(props: VersionDropdownProps): React.ReactElement {
-  const { versions, selectedId, loading, onChange } = props;
-
+function VersionDropdownComp({
+  versions,
+  selectedId,
+  loading,
+  onChange,
+}: VersionDropdownProps): React.ReactElement {
   const options = useMemo(
     () =>
       versions.map((v) => ({
-        label: `${v.version_label}  ·  ${formatTimestamp(v.timestamp)}`,
         value: v.id,
+        label: (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{v.version_label}</span>
+            <span className="pp-num shrink-0 text-caption text-fg-subtle">
+              {formatTimestamp(v.timestamp)}
+            </span>
+          </span>
+        ),
       })),
     [versions],
   );
-
   return (
     <Select
-      style={{ minWidth: 260, maxWidth: 360 }}
-      placeholder="选择版本"
-      value={selectedId ?? undefined}
-      loading={loading}
+      aria-label="版本"
+      size="sm"
+      className="w-[240px]"
+      placeholder={
+        loading ? "加载中…" : versions.length ? "选择版本" : "还没有版本"
+      }
+      disabled={versions.length === 0}
+      value={selectedId}
       options={options}
-      onChange={(value) => onChange(String(value))}
+      onChange={onChange}
     />
   );
 }

@@ -12,7 +12,6 @@
 //    never feel slow.
 //  - prefers-reduced-motion collapses everything to opacity only.
 
-import { useReducedMotion } from 'motion/react';
 import { DURATION_MS, EASE } from '@renderer/theme/tokens';
 
 const s = (ms: number): number => ms / 1000;
@@ -82,58 +81,3 @@ export const listItemVariants = {
   }),
   exit: { opacity: 0, transition: leave },
 };
-
-/** Chrome is static: these exist so older call sites keep working. */
-export const headerVariants = fadeVariants;
-export const sidebarVariants = fadeVariants;
-
-export const modalVariants = {
-  hidden: { opacity: 0, y: 8, scale: 0.98 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: enter },
-  exit: { opacity: 0, transition: leave },
-};
-
-/** Dashboard main pane mounts one frame after the shell. */
-export const DASHBOARD_MAIN_ENTER_DELAY_MS = 16;
-
-/**
- * Card hover is handled in CSS (ring + shadow change, no lift), so motion
- * props are intentionally empty. Kept for call sites not yet migrated.
- */
-export function cardHoverPropsFor(_isDark?: boolean): Record<string, never> {
-  return {};
-}
-export const cardHoverProps = {};
-
-type NodeStatus = 'pending' | 'in_progress' | 'done' | 'skipped';
-
-/** Progress-node colours, as CSS variables so they follow the theme. */
-export const dotColors: Record<NodeStatus, string> = {
-  pending: 'var(--pp-fill)',
-  in_progress: 'var(--pp-accent)',
-  done: 'var(--pp-success)',
-  skipped: 'var(--pp-text-subtle)',
-};
-
-export function dotColorsFor(_isDark?: boolean): Record<NodeStatus, string> {
-  return dotColors;
-}
-
-/** Only the current step breathes; everything else is still. */
-export const breathingDotAnimation = {
-  pending: { scale: 1, opacity: 1 },
-  in_progress: {
-    opacity: [1, 0.55, 1],
-    transition: { duration: 2.4, repeat: Infinity, ease: 'easeInOut' as const },
-  },
-  done: { scale: 1, opacity: 1 },
-  skipped: { scale: 1, opacity: 0.6 },
-};
-
-export function useSafeMotion(): { transition: { duration: number }; animate: { opacity: number }; initial: { opacity: number } } | null {
-  const shouldReduceMotion = useReducedMotion();
-  if (shouldReduceMotion) {
-    return { transition: { duration: 0 }, animate: { opacity: 1 }, initial: { opacity: 0 } };
-  }
-  return null;
-}

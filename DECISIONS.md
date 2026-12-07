@@ -157,3 +157,25 @@ All decisions made during development are logged here per spec Section 0.9.
 **Date:** 2026-12-07
 **Context:** The regenerated `package-lock.json` pinned every `resolved` URL to `registry.npmmirror.com`, so installs only worked where that mirror is reachable.
 **Decision:** Keep `resolved` URLs on `registry.npmjs.org`. npm rewrites default-registry URLs to whatever registry the user configures (`replace-registry-host` defaults to `npmjs`), so users who set a mirror locally still download from it; the lockfile itself stays portable. Integrity hashes are unchanged, since the mirror serves identical tarballs.
+
+## Phase 6: Design System
+
+### D024 — Own UI Kit on Base UI + Tailwind, Legacy Kits Removed
+**Date:** 2026-12-07
+**Context:** The UI mixed `@lobehub/ui`, antd and inline `useTheme()` styles. There was no single source for colour, radius or type, nested radii did not match, and overriding antd needed high-specificity CSS.
+**Decision:** Build a small kit in `src/ui` (Button, Input, Select, Dialog, Menu/ContextMenu, Tooltip, Toast, Table, Panel …) on `@base-ui/react` primitives, styled with Tailwind v4 whose theme is reset to our tokens only. Remove `@lobehub/ui`, `@lobehub/icons`, `@lobehub/fluent-emoji`, `antd` and `antd-style`.
+**Rationale:** Base UI handles focus, keyboard and positioning without imposing a look, so every visual decision lives in one place. Resetting Tailwind's palette means an off-system colour fails to compile rather than slipping in.
+
+### D025 — Visual Direction: "Paper & Ink"
+**Date:** 2026-12-07
+**Decision:** Warm stone neutrals, near-black ink for primary actions, one vermilion accent (`#c2410c` light / `#ea6a33` dark) used only where the eye should land (current phase, active nav, the cursor). Buttons are slightly raised (gradient, 1px inner highlight, press drops 1px); inputs are slightly recessed. Radius scale xs 4 / sm 6 / md 8 / lg 12, with inner radius = outer − padding. Status colours are muted. Geist / Geist Mono are bundled locally.
+**Rationale:** The user asked for a restrained, tactile, slightly retro tool look (reference: Cloudflare's dashboard) instead of a thin generic one.
+
+### D026 — Layout and Motion Rules
+**Date:** 2026-12-07
+**Decision:** Content pages scroll in one container (`PageScroll`); full-height tools (code, writing, submission) use fixed panes separated by hairlines, each scrolling independently. Window chrome and the sidebar never animate; only content does, with three shared transitions (`enter`, `leave`, `move`) and a short list stagger. `MotionConfig reducedMotion="user"` honours the OS setting.
+
+### D027 — Project Phase Derived From the Progress Graph
+**Date:** 2026-12-07
+**Context:** `projects.phase` could disagree with the progress graph (e.g. a rejected project restarted on a branch).
+**Decision:** Project reads return the phase of the current `in_progress` node (main path before branches), falling back to the stored column. The sidebar, home cards and overview therefore always agree with the graph.
