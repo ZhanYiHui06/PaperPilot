@@ -12,7 +12,7 @@ import {
 import { spawn, execFile } from 'child_process';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LatexFileNode, LatexEngineType, LatexVersionFileInput } from '../../shared/types';
-import { createLatexVersion, listLatexVersionFiles, listLatexVersions } from '../../database/db';
+import { createLatexVersion, listLatexVersionFiles } from '../../database/db';
 
 // --- Config ---------------------------------------------------------------
 
@@ -242,6 +242,15 @@ export function snapshotProjectFiles(projectId: string): LatexVersionFileInput[]
   return snapshot;
 }
 
+// Label for the automatic pre-restore backup. Time-based rather than derived
+// from the restored version's label, so restoring a backup does not produce
+// nested names.
+export function backupVersionLabel(now: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const stamp = `${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  return `恢复前自动备份 · ${stamp}`;
+}
+
 // Write a version's snapshot back to disk: source files missing from the
 // snapshot are removed, snapshot files overwrite whatever is there now.
 // The current state is first saved as an automatic backup version, so a
@@ -255,10 +264,9 @@ export function restoreVersionFiles(
     throw new Error('该版本没有文件快照，无法恢复');
   }
 
-  const target = listLatexVersions(projectId).find((v) => v.id === versionId);
   const backup = createLatexVersion({
     project_id: projectId,
-    version_label: `自动备份（恢复「${target?.version_label ?? '旧版本'}」前）`,
+    version_label: backupVersionLabel(new Date()),
     files: snapshotProjectFiles(projectId),
   });
 

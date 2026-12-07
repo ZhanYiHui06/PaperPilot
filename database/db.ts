@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { app, safeStorage } from 'electron';
 import type {
@@ -71,15 +71,18 @@ export function initDatabase(): void {
   // avoid creating -wal/-shm sidecar files, which can fail on sandboxed dev environments.
   db.pragma(`journal_mode = ${getJournalMode()}`);
 
-  let schema: string;
-  try {
-    const devSchemaPath = join(__dirname, '..', '..', 'database', 'schema.sql');
-    schema = readFileSync(devSchemaPath, 'utf-8');
-  } catch {
-    const packagedSchemaPath = join(process.resourcesPath, 'database', 'schema.sql');
-    schema = readFileSync(packagedSchemaPath, 'utf-8');
+  // schema.sql lives next to this file in the source tree (tests), two levels up
+  // from the bundled main process (out/main) in dev, and in resources/ when packaged.
+  const schemaCandidates = [
+    join(__dirname, 'schema.sql'),
+    join(__dirname, '..', '..', 'database', 'schema.sql'),
+    ...(process.resourcesPath ? [join(process.resourcesPath, 'database', 'schema.sql')] : []),
+  ];
+  const schemaPath = schemaCandidates.find((p) => existsSync(p));
+  if (!schemaPath) {
+    throw new Error(`schema.sql not found (looked in: ${schemaCandidates.join(', ')})`);
   }
-  db.exec(schema);
+  db.exec(readFileSync(schemaPath, 'utf-8'));
 
   // Migration: add message_id column to emails table for existing databases.
   // CREATE TABLE IF NOT EXISTS won't add columns to an existing table, so we

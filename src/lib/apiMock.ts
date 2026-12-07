@@ -641,11 +641,12 @@ export function injectApiMockIfMissing(): void {
           }
           const current = filesOf(projectId);
           // Mirror the main process: save the current state as a backup version first.
-          const target = state.latexVersions.find((v) => v.id === versionId);
+          const now = new Date();
+          const pad = (n: number): string => String(n).padStart(2, '0');
           const backup: LatexVersion = {
             id: uuid(),
             project_id: projectId,
-            version_label: `自动备份（恢复「${target?.version_label ?? '旧版本'}」前）`,
+            version_label: `恢复前自动备份 · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
             ai_summary: null,
             timestamp: nowISO(),
             git_commit_hash: null,

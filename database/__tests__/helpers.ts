@@ -43,9 +43,6 @@ export function dbFilePath(userDataDir: string): string {
 export async function initTestDb(userDataDir: string): Promise<DbModule> {
   process.env.PAPER_TEST_USERDATA = userDataDir;
   normalizeDbEnv();
-  // db.ts falls back to <resourcesPath>/database/schema.sql when the path
-  // relative to __dirname does not exist — point it at the repo root.
-  (process as unknown as { resourcesPath?: string }).resourcesPath = process.cwd();
   vi.resetModules();
   const dbModule = await import('../db');
   dbModule.initDatabase();
