@@ -1,22 +1,17 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import {
-  FlaskConical,
-  Code,
-  FileText,
-  Mail,
-  CircleDot,
-} from 'lucide-react';
-import { useTheme } from 'antd-style';
+import { motion } from 'motion/react';
+import { useNavigate } from 'react-router-dom';
+import { Code, FileText, FlaskConical, History, Mail } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import type {
-  Experiment,
-  CodeVersion,
-  LatexVersion,
-  Email,
-} from '@shared/types';
+import type { CodeVersion, Email, EmailType, Experiment, ExperimentType, LatexVersion } from '@shared/types';
+import { listItemVariants } from '@renderer/lib/motion';
+import { EmptyState, Panel, Skeleton, Stat, cn } from '@renderer/ui';
 
-// ─── Types ──────────────────────────────────────────────────────────
+// Overview answers three questions, in this order:
+//   1. How much is there? (one stat strip — each number links to its module)
+//   2. What happened lately? (activity, the widest column)
+//   3. What is it made of? (compact composition bars)
 
 interface DashboardData {
   experiments: Experiment[];
@@ -25,35 +20,24 @@ interface DashboardData {
   emails: Email[];
 }
 
-interface OverviewDashboardProps {
-  projectId: string;
-}
+const EXPERIMENT_TYPES: { key: ExperimentType; label: string }[] = [
+  { key: 'comparison', label: '对比实验' },
+  { key: 'ablation', label: '消融实验' },
+  { key: 'sensitivity', label: '敏感性分析' },
+  { key: 'other', label: '其他' },
+];
 
-// ─── Constants ──────────────────────────────────────────────────────
+const EMAIL_TYPES: { key: EmailType; label: string }[] = [
+  { key: 'review', label: '审稿意见' },
+  { key: 'decision', label: '决定通知' },
+  { key: 'revision', label: '修改要求' },
+  { key: 'other', label: '其他' },
+];
 
-const EXPERIMENT_TYPE_META: Record<
-  Experiment['experiment_type'],
-  { label: string; color: string }
-> = {
-  comparison: { label: '对比实验', color: '#3b82f6' },
-  ablation: { label: '消融实验', color: '#8b5cf6' },
-  sensitivity: { label: '敏感性分析', color: '#f59e0b' },
-  other: { label: '其他', color: '#6b7280' },
-};
+// Categorical colors from the token series, ink first.
+const SERIES = ['var(--pp-series-1)', 'var(--pp-series-3)', 'var(--pp-series-4)', 'var(--pp-series-5)'];
 
-const EMAIL_TYPE_META: Record<string, { label: string; color: string }> = {
-  review: { label: '审稿', color: '#3b82f6' },
-  decision: { label: '决定', color: '#22c55e' },
-  revision: { label: '修改', color: '#f59e0b' },
-  other: { label: '其他', color: '#6b7280' },
-};
-
-// ─── Hooks ──────────────────────────────────────────────────────────
-
-function useDashboardData(projectId: string): {
-  data: DashboardData | null;
-  loading: boolean;
-} {
+function useDashboardData(projectId: string): { data: DashboardData | null; loading: boolean } {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -67,12 +51,10 @@ function useDashboardData(projectId: string): {
       window.api.db.emails.list(projectId),
     ])
       .then(([experiments, codeVersions, latexVersions, emails]) => {
-        if (!cancelled) {
-          setData({ experiments, codeVersions, latexVersions, emails });
-          setLoading(false);
-        }
+        if (!cancelled) setData({ experiments, codeVersions, latexVersions, emails });
       })
-      .catch(() => {
+      .catch(() => undefined)
+      .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => {
@@ -83,507 +65,228 @@ function useDashboardData(projectId: string): {
   return { data, loading };
 }
 
-// ─── Stat Card ──────────────────────────────────────────────────────
-
-interface StatCardProps {
-  icon: typeof FlaskConical;
-  label: string;
-  value: number;
-  sublabel?: string;
-  accent: string;
+function ago(ts: string | undefined): string | undefined {
+  if (!ts) return undefined;
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return formatDistanceToNow(d, { addSuffix: true, locale: zhCN });
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  sublabel,
-  accent,
-}: StatCardProps): React.ReactElement {
-  const token = useTheme();
-  return (
-    <div
-      style={{
-        flex: '1 1 200px',
-        minWidth: 200,
-        padding: 20,
-        background: token.colorBgContainer,
-        borderRadius: 12,
-        border: `1px solid ${token.colorBorderSecondary}`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 13, color: token.colorTextSecondary }}>{label}</span>
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 8,
-            background: `${accent}14`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon size={16} color={accent} />
-        </div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span style={{ fontSize: 28, fontWeight: 700, color: token.colorText, lineHeight: 1 }}>
-          {value}
-        </span>
-        {sublabel && (
-          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>{sublabel}</span>
-        )}
-      </div>
-    </div>
+function latest<T>(items: T[], ts: (t: T) => string): T | undefined {
+  return items.reduce<T | undefined>(
+    (best, it) => (!best || new Date(ts(it)) > new Date(ts(best)) ? it : best),
+    undefined,
   );
 }
 
-// ─── Donut Chart ────────────────────────────────────────────────────
+// ─── Composition bar ───────────────────────────────────────────────────
 
-interface DonutSegment {
+interface Segment {
   label: string;
   value: number;
   color: string;
 }
 
-interface DonutChartProps {
-  segments: DonutSegment[];
-  total: number;
-  centerLabel: string;
-  centerValue: number;
-}
-
-function DonutChart({
-  segments,
-  total,
-  centerLabel,
-  centerValue,
-}: DonutChartProps): React.ReactElement {
-  const token = useTheme();
-  const radius = 56;
-  const stroke = 16;
-  const circumference = 2 * Math.PI * radius;
-  const normalizedSegments = segments.filter((s) => s.value > 0);
-  let offset = 0;
-
+function Composition({ segments, unit }: { segments: Segment[]; unit: string }): React.ReactElement {
+  const total = segments.reduce((n, s) => n + s.value, 0);
+  if (total === 0) {
+    return <p className="m-0 py-1 text-body text-fg-subtle">暂无{unit}</p>;
+  }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-      <div style={{ position: 'relative', width: 140, height: 140, flexShrink: 0 }}>
-        <svg width={140} height={140} style={{ transform: 'rotate(-90deg)' }}>
-          <circle
-            cx={70}
-            cy={70}
-            r={radius}
-            fill="none"
-            stroke={token.colorFillSecondary}
-            strokeWidth={stroke}
-          />
-          {normalizedSegments.map((seg) => {
-            const fraction = seg.value / total;
-            const len = fraction * circumference;
-            const dasharray = `${len} ${circumference - len}`;
-            const circle = (
-              <circle
-                key={seg.label}
-                cx={70}
-                cy={70}
-                r={radius}
-                fill="none"
-                stroke={seg.color}
-                strokeWidth={stroke}
-                strokeDasharray={dasharray}
-                strokeDashoffset={-offset}
-                style={{ transition: 'stroke-dashoffset 0.3s ease' }}
-              />
-            );
-            offset += len;
-            return circle;
-          })}
-        </svg>
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <span style={{ fontSize: 24, fontWeight: 700, color: token.colorText }}>
-            {centerValue}
-          </span>
-          <span style={{ fontSize: 11, color: token.colorTextTertiary, marginTop: 2 }}>
-            {centerLabel}
-          </span>
-        </div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 0 }}>
-        {normalizedSegments.map((seg) => (
-          <div key={seg.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: seg.color,
-                flexShrink: 0,
-              }}
+    <div className="flex flex-col gap-3">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-recessed">
+        {segments
+          .filter((s) => s.value > 0)
+          .map((s) => (
+            <motion.div
+              key={s.label}
+              className="h-full first:rounded-l-full last:rounded-r-full"
+              style={{ background: s.color }}
+              initial={{ flexGrow: 0 }}
+              animate={{ flexGrow: s.value }}
+              transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}
             />
-            <span
-              style={{ fontSize: 12, color: token.colorTextSecondary, flex: 1, minWidth: 0 }}
-            >
-              {seg.label}
-            </span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: token.colorText }}>
-              {seg.value}
-            </span>
-            <span style={{ fontSize: 11, color: token.colorTextTertiary, width: 36, textAlign: 'right' }}>
-              {Math.round((seg.value / total) * 100)}%
-            </span>
-          </div>
-        ))}
-        {normalizedSegments.length === 0 && (
-          <span style={{ fontSize: 12, color: token.colorTextTertiary }}>暂无数据</span>
-        )}
+          ))}
       </div>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {segments.map((s) => (
+          <li key={s.label} className={cn('flex items-center gap-2 text-body', s.value === 0 && 'opacity-45')}>
+            <span className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
+            <span className="flex-1 text-fg-muted">{s.label}</span>
+            <span className="pp-num font-medium text-fg-strong">{s.value}</span>
+            <span className="pp-num w-10 text-right text-caption text-fg-subtle">
+              {Math.round((s.value / total) * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-// ─── Activity Timeline ───────────────────────────────────────────────
+// ─── Activity ──────────────────────────────────────────────────────────
+
+type ActivityType = 'experiment' | 'code' | 'latex' | 'email';
 
 interface ActivityItem {
   id: string;
-  type: 'experiment' | 'code' | 'latex' | 'email';
+  type: ActivityType;
   title: string;
   timestamp: string;
 }
 
-function buildActivityItems(data: DashboardData): ActivityItem[] {
-  const items: ActivityItem[] = [];
-  data.experiments.forEach((e) =>
-    items.push({
-      id: e.id,
-      type: 'experiment',
-      title: e.name,
-      timestamp: e.created_at,
-    }),
-  );
-  data.codeVersions.forEach((c) =>
-    items.push({
-      id: c.id,
-      type: 'code',
-      title: c.version_label,
-      timestamp: c.timestamp,
-    }),
-  );
-  data.latexVersions.forEach((l) =>
-    items.push({
-      id: l.id,
-      type: 'latex',
-      title: l.version_label,
-      timestamp: l.timestamp,
-    }),
-  );
-  data.emails.forEach((m) =>
-    items.push({
-      id: m.id,
-      type: 'email',
-      title: m.subject,
-      timestamp: m.received_at,
-    }),
-  );
-  return items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-}
-
-const ACTIVITY_META: Record<
-  ActivityItem['type'],
-  { icon: typeof FlaskConical; color: string; label: string }
-> = {
-  experiment: { icon: FlaskConical, color: '#8b5cf6', label: '实验' },
-  code: { icon: Code, color: '#3b82f6', label: '代码' },
-  latex: { icon: FileText, color: '#22c55e', label: '写作' },
-  email: { icon: Mail, color: '#f59e0b', label: '邮件' },
+const ACTIVITY_META: Record<ActivityType, { icon: typeof Code; label: string; tab: string }> = {
+  experiment: { icon: FlaskConical, label: '实验', tab: 'experiments' },
+  code: { icon: Code, label: '代码', tab: 'code' },
+  latex: { icon: FileText, label: '写作', tab: 'writing' },
+  email: { icon: Mail, label: '邮件', tab: 'submission' },
 };
 
-function ActivityTimeline({ items }: { items: ActivityItem[] }): React.ReactElement {
-  const token = useTheme();
-  const top = items.slice(0, 6);
+function buildActivity(data: DashboardData): ActivityItem[] {
+  return [
+    ...data.experiments.map((e) => ({ id: e.id, type: 'experiment' as const, title: e.name, timestamp: e.created_at })),
+    ...data.codeVersions.map((c) => ({ id: c.id, type: 'code' as const, title: c.version_label, timestamp: c.timestamp })),
+    ...data.latexVersions.map((l) => ({ id: l.id, type: 'latex' as const, title: l.version_label, timestamp: l.timestamp })),
+    ...data.emails.map((m) => ({ id: m.id, type: 'email' as const, title: m.subject, timestamp: m.received_at })),
+  ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+}
 
-  if (top.length === 0) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          color: token.colorTextTertiary,
-          fontSize: 13,
-        }}
-      >
-        暂无活动记录
-      </div>
-    );
+function ActivityList({ items, onOpen }: { items: ActivityItem[]; onOpen: (tab: string) => void }): React.ReactElement {
+  if (items.length === 0) {
+    return <EmptyState icon={<History />} title="还没有活动" description="记录实验、保存代码或写作版本后，会显示在这里。" />;
   }
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      {top.map((item, i) => {
+    <ul className="m-0 list-none p-0">
+      {items.slice(0, 8).map((item, i) => {
         const meta = ACTIVITY_META[item.type];
         const Icon = meta.icon;
         return (
-          <div
-            key={item.id}
-            style={{
-              display: 'flex',
-              gap: 12,
-              paddingBottom: i < top.length - 1 ? 18 : 0,
-              position: 'relative',
-            }}
-          >
-            {/* Connector extends through padding so gap under the line stays tight */}
-            {i < top.length - 1 && (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 13.5,
-                  top: 28,
-                  bottom: 0,
-                  width: 1,
-                  background: token.colorBorderSecondary,
-                  pointerEvents: 'none',
-                }}
-              />
-            )}
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: `${meta.color}14`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                position: 'relative',
-                zIndex: 1,
-              }}
+          <motion.li key={`${item.type}-${item.id}`} variants={listItemVariants} initial="hidden" animate="visible" custom={i}>
+            <button
+              type="button"
+              onClick={() => onOpen(meta.tab)}
+              className="flex w-full cursor-pointer items-center gap-3 border-0 border-b border-hairline bg-transparent px-4 py-2.5 text-left transition-colors duration-100 last:border-b-0 hover:bg-elevated"
             >
-              <Icon size={13} color={meta.color} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0, paddingBottom: 2 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: token.colorText,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  fontWeight: 500,
-                }}
-              >
-                {item.title}
-              </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: meta.color,
-                    fontWeight: 500,
-                  }}
-                >
-                  {meta.label}
-                </span>
-                <span style={{ fontSize: 11, color: token.colorTextTertiary }}>
-                  {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true, locale: zhCN })}
-                </span>
-              </div>
-            </div>
-          </div>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-recessed text-fg-muted">
+                <Icon className="size-3.5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-body text-fg-strong">{item.title}</span>
+              <span className="shrink-0 text-caption text-fg-subtle">{meta.label}</span>
+              <span className="w-[88px] shrink-0 text-right text-caption text-fg-subtle">{ago(item.timestamp)}</span>
+            </button>
+          </motion.li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
-// ─── Card Wrapper ────────────────────────────────────────────────────
+// ─── Main ──────────────────────────────────────────────────────────────
 
-interface CardProps {
-  title: string;
-  icon?: typeof FlaskConical;
-  children: React.ReactNode;
-  style?: React.CSSProperties;
-}
-
-function Card({ title, icon: Icon, children, style }: CardProps): React.ReactElement {
-  const token = useTheme();
-  return (
-    <div
-      style={{
-        background: token.colorBgContainer,
-        borderRadius: 12,
-        border: `1px solid ${token.colorBorderSecondary}`,
-        padding: 20,
-        display: 'flex',
-        flexDirection: 'column',
-        ...style,
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          marginBottom: 16,
-        }}
-      >
-        {Icon && <Icon size={15} color={token.colorTextSecondary} />}
-        <span style={{ fontSize: 14, fontWeight: 600, color: token.colorText }}>{title}</span>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-// ─── Main Component ──────────────────────────────────────────────────
-
-function OverviewDashboardComp({ projectId }: OverviewDashboardProps): React.ReactElement {
-  const token = useTheme();
+function OverviewDashboardComp({ projectId }: { projectId: string }): React.ReactElement {
+  const navigate = useNavigate();
   const { data, loading } = useDashboardData(projectId);
+  const open = (tab: string): void => {
+    void navigate(`/project/${projectId}/${tab}`);
+  };
 
-  const activityItems = useMemo(() => (data ? buildActivityItems(data) : []), [data]);
+  const activity = useMemo(() => (data ? buildActivity(data) : []), [data]);
 
-  const experimentSegments = useMemo<DonutSegment[]>(() => {
-    if (!data) return [];
-    const counts: Record<string, number> = {};
-    data.experiments.forEach((e) => {
-      counts[e.experiment_type] = (counts[e.experiment_type] ?? 0) + 1;
-    });
-    return (['comparison', 'ablation', 'sensitivity', 'other'] as const)
-      .map((t) => ({
-        label: EXPERIMENT_TYPE_META[t].label,
-        value: counts[t] ?? 0,
-        color: EXPERIMENT_TYPE_META[t].color,
-      }))
-      .filter((s) => s.value > 0);
-  }, [data]);
+  const experimentSegments = useMemo<Segment[]>(
+    () =>
+      EXPERIMENT_TYPES.map((t, i) => ({
+        label: t.label,
+        value: data?.experiments.filter((e) => e.experiment_type === t.key).length ?? 0,
+        color: SERIES[i],
+      })),
+    [data],
+  );
 
-  const emailSegments = useMemo<DonutSegment[]>(() => {
-    if (!data) return [];
-    const counts: Record<string, number> = {};
-    data.emails.forEach((m) => {
-      const key = m.email_type ?? 'other';
-      counts[key] = (counts[key] ?? 0) + 1;
-    });
-    return (['review', 'decision', 'revision', 'other'] as const)
-      .map((t) => ({
-        label: EMAIL_TYPE_META[t].label,
-        value: counts[t] ?? 0,
-        color: EMAIL_TYPE_META[t].color,
-      }))
-      .filter((s) => s.value > 0);
-  }, [data]);
+  const emailSegments = useMemo<Segment[]>(
+    () =>
+      EMAIL_TYPES.map((t, i) => ({
+        label: t.label,
+        value: data?.emails.filter((m) => (m.email_type ?? 'other') === t.key).length ?? 0,
+        color: SERIES[i],
+      })),
+    [data],
+  );
 
   if (loading || !data) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100%',
-          color: token.colorTextTertiary,
-          fontSize: 13,
-        }}
-      >
-        加载中…
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-[104px] rounded-lg" />
+        <Skeleton className="h-[280px] rounded-lg" />
       </div>
     );
   }
 
+  const unread = data.emails.filter((m) => !m.is_read).length;
+  const lastCode = latest(data.codeVersions, (c) => c.timestamp);
+  const lastLatex = latest(data.latexVersions, (l) => l.timestamp);
+  const lastExp = latest(data.experiments, (e) => e.created_at);
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-      }}
-    >
-      {/* ─── Stat Cards ─── */}
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <StatCard
-          icon={FlaskConical}
-          label="实验总数"
+    <div className="flex flex-col gap-4">
+      <Panel flush bodyClassName="grid grid-cols-4 divide-x divide-hairline">
+        <Stat
+          label="实验"
+          icon={<FlaskConical />}
           value={data.experiments.length}
-          sublabel="进行中"
-          accent="#8b5cf6"
+          hint={lastExp ? `最近 ${ago(lastExp.created_at)}` : '尚未记录'}
+          onClick={() => open('experiments')}
+          className="rounded-none first:rounded-l-md"
         />
-        <StatCard
-          icon={Code}
+        <Stat
           label="代码版本"
+          icon={<Code />}
           value={data.codeVersions.length}
-          sublabel="版本记录"
-          accent="#3b82f6"
+          hint={lastCode ? `最近 ${ago(lastCode.timestamp)}` : '尚未保存'}
+          onClick={() => open('code')}
+          className="rounded-none"
         />
-        <StatCard
-          icon={FileText}
+        <Stat
           label="写作版本"
+          icon={<FileText />}
           value={data.latexVersions.length}
-          sublabel="草稿记录"
-          accent="#22c55e"
+          hint={lastLatex ? `最近 ${ago(lastLatex.timestamp)}` : '尚未保存'}
+          onClick={() => open('writing')}
+          className="rounded-none"
         />
-        <StatCard
-          icon={Mail}
+        <Stat
           label="邮件"
-          value={data.emails.filter((m) => !m.is_read).length}
-          sublabel="未读"
-          accent="#f59e0b"
+          icon={<Mail />}
+          value={
+            <span>
+              {unread}
+              <span className="ml-1 text-body font-normal text-fg-subtle">/ {data.emails.length}</span>
+            </span>
+          }
+          hint={unread > 0 ? `${unread} 封未读` : '全部已读'}
+          onClick={() => open('submission')}
+          className="rounded-none last:rounded-r-md"
         />
-      </div>
+      </Panel>
 
-      {/* ─── Charts Row ─── */}
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <Card
-          title="实验类型分布"
-          icon={FlaskConical}
-          style={{ flex: '1 1 320px', minWidth: 320 }}
+      <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4">
+        <Panel
+          title="最近活动"
+          icon={<History />}
+          extra={<span className="pp-num text-caption text-fg-subtle">{activity.length} 条</span>}
+          flush
         >
-          <DonutChart
-            segments={experimentSegments}
-            total={data.experiments.length}
-            centerLabel="实验总数"
-            centerValue={data.experiments.length}
-          />
-        </Card>
-        <Card
-          title="邮件分类"
-          icon={Mail}
-          style={{ flex: '1 1 320px', minWidth: 320 }}
-        >
-          <DonutChart
-            segments={emailSegments}
-            total={data.emails.length}
-            centerLabel="邮件总数"
-            centerValue={data.emails.length}
-          />
-        </Card>
-      </div>
+          <ActivityList items={activity} onOpen={open} />
+        </Panel>
 
-      {/* ─── Activity Row ─── */}
-      <Card
-        title="最近活动"
-        icon={CircleDot}
-        style={{ flex: '1 1 100%', minWidth: 320 }}
-      >
-        <ActivityTimeline items={activityItems} />
-      </Card>
+        <div className="flex flex-col gap-4">
+          <Panel title="实验构成" icon={<FlaskConical />}>
+            <Composition segments={experimentSegments} unit="实验" />
+          </Panel>
+          <Panel title="邮件分类" icon={<Mail />}>
+            <Composition segments={emailSegments} unit="邮件" />
+          </Panel>
+        </div>
+      </div>
     </div>
   );
 }

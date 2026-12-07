@@ -1,18 +1,16 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Button, Empty, SearchBar } from '@lobehub/ui';
-import { Plus, Search, ArrowDownUp } from 'lucide-react';
-import { Select } from 'antd';
-import { useTheme } from 'antd-style';
-import { Hero } from './Hero';
+import { CircleAlert, FolderPlus, Plus, SearchX } from 'lucide-react';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './CreateProjectModal';
 import { EditProjectModal } from './EditProjectModal';
 import { useProjectStore } from '@renderer/stores/projectStore';
 import { useUIStore } from '@renderer/stores/uiStore';
+import { Button, EmptyState, PageHeader, SearchInput, Select, Skeleton, Tooltip } from '@renderer/ui';
 import type { Project } from '@shared/types';
 
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 200;
+const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 
 type SortKey = 'updated' | 'created' | 'title';
 
@@ -55,7 +53,6 @@ function matchesSearch(project: Project, query: string): boolean {
 }
 
 function ProjectListPageComp(): React.ReactElement {
-  const theme = useTheme();
   const projects = useProjectStore((s) => s.projects);
   const loading = useProjectStore((s) => s.loading);
   const error = useProjectStore((s) => s.error);
@@ -64,99 +61,81 @@ function ProjectListPageComp(): React.ReactElement {
   const setCreateModalOpen = useUIStore((s) => s.setCreateModalOpen);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('updated');
-
-  // Input value updates immediately; debouncedQuery follows after 300ms
-  const [inputValue, setInputValue] = useState('');
+  const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    fetchProjects();
+    void fetchProjects();
   }, [fetchProjects]);
 
   useEffect(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = setTimeout(() => {
-      setDebouncedQuery(inputValue);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, [inputValue]);
-
-  const filteredProjects = useMemo(
-    () => projects.filter((p) => matchesSearch(p, debouncedQuery)),
-    [projects, debouncedQuery],
-  );
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), query ? SEARCH_DEBOUNCE_MS : 0);
+    return () => clearTimeout(t);
+  }, [query]);
 
   const sortedProjects = useMemo(
-    () => sortProjects(filteredProjects, sortKey),
-    [filteredProjects, sortKey],
+    () => sortProjects(projects.filter((p) => matchesSearch(p, debouncedQuery)), sortKey),
+    [projects, debouncedQuery, sortKey],
   );
-
-  const handleSearchChange = (value: string): void => {
-    setInputValue(value);
-  };
-
-  const handleSearch = (value: string): void => {
-    setDebouncedQuery(value);
-  };
-
-  const handleRetry = (): void => {
-    fetchProjects();
-  };
 
   const handleEditProject = useCallback((project: Project): void => {
     setEditingProject(project);
   }, []);
 
-  const renderContent = (): React.ReactNode => {
-    if (loading) {
-      return null;
-    }
+  const newProjectButton = (
+    <Tooltip content="新建项目" shortcut={IS_MAC ? '⌘N' : 'Ctrl+N'}>
+      <Button variant="primary" icon={<Plus />} onClick={() => setCreateModalOpen(true)}>
+        新建项目
+      </Button>
+    </Tooltip>
+  );
 
+  const renderContent = (): React.ReactNode => {
+    if (loading && projects.length === 0) {
+      return (
+        <div className="grid grid-cols-2 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[172px] rounded-md" />
+          ))}
+        </div>
+      );
+    }
     if (error) {
       return (
-        <Empty
-          title="加载失败"
+        <EmptyState
+          size="page"
+          icon={<CircleAlert />}
+          title="项目加载失败"
           description={error}
-          type="page"
-          action={<Button onClick={handleRetry}>重试</Button>}
+          action={<Button onClick={() => void fetchProjects()}>重试</Button>}
         />
       );
     }
-
-    // Search yielded no matches
-    if (debouncedQuery && sortedProjects.length === 0) {
-      return (
-        <Empty
-          icon={Search}
-          title="未找到匹配项目"
-          description={`没有找到包含 "${debouncedQuery}" 的项目`}
-          type="page"
-        />
-      );
-    }
-
-    // No projects at all
     if (projects.length === 0) {
       return (
-        <Empty
-          title="暂无项目"
-          description="点击上方新建项目按钮开始"
-          type="page"
+        <EmptyState
+          size="page"
+          icon={<FolderPlus />}
+          title="开始第一个研究项目"
+          description="一个项目对应一篇论文：从选题、代码、实验到写作和投稿，都在这里跟进。"
+          action={newProjectButton}
         />
       );
     }
-
-    // Project list — single column with AnimatePresence for filter reflow
+    if (sortedProjects.length === 0) {
+      return (
+        <EmptyState
+          size="page"
+          icon={<SearchX />}
+          title="没有匹配的项目"
+          description={`标题、简介、目标会议和关键词中都不包含“${debouncedQuery}”。`}
+          action={<Button onClick={() => setQuery('')}>清除搜索</Button>}
+        />
+      );
+    }
     return (
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <AnimatePresence>
+      <div className="grid grid-cols-2 gap-3">
+        <AnimatePresence mode="popLayout">
           {sortedProjects.map((project, index) => (
             <ProjectCard key={project.id} project={project} index={index} onEdit={handleEditProject} />
           ))}
@@ -165,95 +144,46 @@ function ProjectListPageComp(): React.ReactElement {
     );
   };
 
+  const count = projects.length;
+
   return (
-    <div
-      style={{
-        height: '100%',
-        overflowY: 'auto',
-        background: theme.colorBgLayout,
-      }}
-    >
-      <div
-        style={{
-          maxWidth: 960,
-          margin: '0 auto',
-          padding: '0 24px 48px 24px',
-        }}
-      >
-        <Hero />
-
-        {/* Actions bar — centered */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-            marginTop: 20,
-            marginBottom: 52,
-          }}
-        >
-          <Button
-            type="primary"
-            icon={<Plus size={16} />}
-            onClick={() => setCreateModalOpen(true)}
-          >
-            新建项目
-          </Button>
-          <div style={{ width: 280 }}>
-            <SearchBar
-              placeholder="搜索关键词..."
-              value={inputValue}
-              onInputChange={handleSearchChange}
-              onSearch={handleSearch}
-              spotlight
-            />
-          </div>
-        </div>
-
-        {/* Divider between actions and project list */}
-        <div
-          style={{
-            height: 1,
-            background: theme.colorBorderSecondary,
-            marginBottom: 16,
-          }}
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[1040px] px-8 pt-8 pb-12">
+        <PageHeader
+          title="研究项目"
+          description={count > 0 ? `${count} 个进行中的项目，已归档的项目在「归档」中查看。` : '还没有项目。'}
+          actions={count > 0 ? newProjectButton : undefined}
         />
 
-        {/* Sort row — right aligned */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 6,
-            marginBottom: 16,
-            color: theme.colorTextTertiary,
-            fontSize: 13,
-          }}
-        >
-          <ArrowDownUp size={13} />
-          <span>排序：</span>
-          <Select
-            size="small"
-            value={sortKey}
-            onChange={(v) => setSortKey(v as SortKey)}
-            options={SORT_OPTIONS}
-            virtual={false}
-            style={{ width: 120 }}
-          />
-        </div>
+        {count > 0 && (
+          <div className="mt-6 mb-3 flex items-center gap-2">
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="搜索标题、会议或关键词"
+              wrapperClassName="w-[280px]"
+            />
+            <div className="ml-auto flex items-center gap-1 text-caption text-fg-muted">
+              {debouncedQuery && (
+                <span className="pp-num mr-2">
+                  {sortedProjects.length} / {count}
+                </span>
+              )}
+              <Select
+                appearance="ghost"
+                size="sm"
+                value={sortKey}
+                onChange={setSortKey}
+                options={SORT_OPTIONS}
+              />
+            </div>
+          </div>
+        )}
 
         {renderContent()}
       </div>
 
-      {/* Create project modal — owned by Subagent B */}
-      <CreateProjectModal
-        open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-      />
-
-      {/* Edit project modal */}
+      <CreateProjectModal open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
       <EditProjectModal
         open={editingProject !== null}
         onClose={() => setEditingProject(null)}

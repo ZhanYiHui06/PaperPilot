@@ -213,3 +213,12 @@
   font-size: 11px;
   color: var(--pp-text-subtle);
 }
+
+/* antd injects an unlayered `a { color: link-blue }` reset that beats every
+   layered Tailwind utility. Hand links with classes back to the layers.
+   Remove together with antd. */
+a[class][href]:not([class*='ant-']) {
+  color: revert-layer;
+  text-decoration: revert-layer;
+  outline: revert-layer;
+}

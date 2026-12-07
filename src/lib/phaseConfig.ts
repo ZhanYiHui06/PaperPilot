@@ -1,4 +1,5 @@
 import type { ProjectPhase } from '@shared/types';
+import type { Tone } from '@renderer/ui';
 
 interface PhaseMeta {
   label: string;
@@ -21,6 +22,22 @@ export const phaseConfig: Record<ProjectPhase, PhaseMeta> = {
   pending_revise: { label: '待返修', color: 'orange',     bg: '#ea580c' }, // orange
   revised:        { label: '已返修', color: 'geekblue',   bg: '#0369a1' }, // sky (shifted from cyan to avoid teal confusion)
   accepted:       { label: '已录用', color: 'green',      bg: '#16a34a' }, // green
+};
+
+// Restrained status tones for the new UI: grey while shaping the idea,
+// blue-grey while building, amber while out with reviewers, then the
+// outcome. The saturated `bg` hues above are legacy and go away with antd.
+export const phaseTone: Record<ProjectPhase, Tone> = {
+  ideation: 'neutral',
+  coding: 'info',
+  experiment: 'info',
+  writing: 'info',
+  pending_submit: 'warning',
+  submitted: 'warning',
+  pending_revise: 'warning',
+  revised: 'warning',
+  rejected: 'danger',
+  accepted: 'success',
 };
 
 // Core path phases — pre-created when a project is initialised.
