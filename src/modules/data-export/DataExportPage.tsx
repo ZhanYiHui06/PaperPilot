@@ -138,7 +138,7 @@ function DataExportPageComp(): React.ReactElement {
     }
   };
   return (
-    <Page title="导出" description="把这个项目的数据导出为文件，用于备份、汇报或交给其他工具处理。">
+    <Page title="导出">
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-4">
         <Panel
           title="内容"
@@ -194,13 +194,13 @@ function DataExportPageComp(): React.ReactElement {
               {
                 value: 'markdown',
                 label: 'Markdown',
-                description: '可读的项目报告，实验结果导出为表格，适合分享和汇报。',
+                description: '适合阅读和分享，实验结果为表格。',
                 extra: <span className="font-mono text-caption text-fg-subtle">.md</span>,
               },
               {
                 value: 'json',
                 label: 'JSON',
-                description: '完整的结构化数据，适合备份或交给脚本处理。',
+                description: '完整的结构化数据，适合备份或脚本处理。',
                 extra: <span className="font-mono text-caption text-fg-subtle">.json</span>,
               },
             ]}

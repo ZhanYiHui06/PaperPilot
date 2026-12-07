@@ -7,6 +7,7 @@ import {
   History,
   PanelLeftClose,
   PanelLeftOpen,
+  FileText,
   Play,
   RotateCcw,
   Save,
@@ -448,7 +449,6 @@ function LatexEditorPageComp(): React.ReactElement | null {
       layout="fill"
       width="full"
       title="写作"
-      description="编辑 LaTeX 工程、编译预览，并为整个工程记录版本。"
       bodyClassName="flex-col"
       actions={
         <>
@@ -458,12 +458,12 @@ function LatexEditorPageComp(): React.ReactElement | null {
             loading={loading}
             onChange={handleVersionChange}
           />
-          <Tooltip content="与当前文件对比，或恢复到这个版本">
+          <Tooltip content="与当前文件对比或恢复">
             <Button icon={<FileDiff />} disabled={!selectedVersion} onClick={() => setDiffModalOpen(true)}>
               对比 / 恢复
             </Button>
           </Tooltip>
-          <Tooltip content="把当前所有文件存为一个版本快照">
+          <Tooltip content="保存整个工程的快照">
             <Button icon={<History />} loading={saving} onClick={() => void handleSaveVersion()}>
               记录版本
             </Button>
@@ -536,8 +536,9 @@ function LatexEditorPageComp(): React.ReactElement | null {
               <EmptyState
                 size="page"
                 className="h-full"
-                title="还没有打开文件"
-                description="从左侧选择文件，或导入一个 LaTeX 模板压缩包开始写作。"
+                icon={<FileText />}
+                title="未打开文件"
+                description="从左侧选择文件，或导入模板压缩包。"
               />
             )}
           </section>

@@ -40,7 +40,7 @@ function DashboardPageComp(): React.ReactElement {
         className="h-full"
         icon={<FolderX />}
         title="项目不存在"
-        description="该项目可能已被删除或归档。"
+        description="它可能已被删除或归档。"
         action={<Button onClick={() => navigate('/')}>返回项目列表</Button>}
       />
     );
@@ -63,14 +63,7 @@ function DashboardPageComp(): React.ReactElement {
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         {isOverview ? (
-          <Page
-            title="概览"
-            description={
-              <span className="line-clamp-1">
-                {currentProject?.description || '研究进度、各模块的记录和最近动态。'}
-              </span>
-            }
-          >
+          <Page title="概览" description={<span className="line-clamp-1">{currentProject?.description}</span>}>
             {currentProject && (
               <>
                 <ProgressGraph projectId={id} targetVenue={currentProject.target_venue ?? null} />

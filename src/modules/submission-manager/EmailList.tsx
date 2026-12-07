@@ -58,7 +58,7 @@ function EmailListComp({ projectTitle }: EmailListProps): React.ReactElement {
         />
       }
     >
-      <div className="p-2">
+      <div className="flex min-h-full flex-col p-2">
         {loading && emails.length === 0 ? (
           <div className="flex flex-col gap-2">
             {[0, 1, 2, 3].map((i) => (
@@ -67,13 +67,9 @@ function EmailListComp({ projectTitle }: EmailListProps): React.ReactElement {
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState
+            size="page"
             icon={<Inbox />}
-            title={filterType === 'all' ? '还没有与本文相关的邮件' : '这个分类下没有邮件'}
-            description={
-              filterType === 'all'
-                ? '按论文标题匹配邮件主题。审稿意见、录用通知到达后会出现在这里。'
-                : '切换到「全部」查看其他邮件。'
-            }
+            title={filterType === 'all' ? '还没有相关邮件' : '这个分类下没有邮件'}
           />
         ) : (
           <div className="flex flex-col gap-0.5">

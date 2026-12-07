@@ -251,7 +251,7 @@ function FileTreeComp({
           onSelect: () => {
             void confirm({
               title: `删除${node.type === 'directory' ? '文件夹' : fileNoun}「${node.name}」？`,
-              description: node.type === 'directory' ? '文件夹里的所有内容都会被删除，不可撤销。' : '此操作不可撤销。',
+              description: node.type === 'directory' ? '文件夹内的所有内容会一并删除，不可撤销。' : '此操作不可撤销。',
               confirmText: '删除',
               danger: true,
               onConfirm: async () => {

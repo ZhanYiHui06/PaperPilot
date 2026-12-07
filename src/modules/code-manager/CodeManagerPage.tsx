@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { AlertCircle, Code, GitBranch, History, MousePointerClick, Plus } from 'lucide-react';
+import { AlertCircle, Code, GitBranch, History, Plus } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { Badge, Button, EmptyState, Page, Panel, Skeleton, Tooltip } from '@renderer/ui';
+import { Badge, Button, EmptyState, Page, Panel, Spinner, Tooltip } from '@renderer/ui';
 import { useCodeManagerStore } from './store';
 import { VersionCard } from './VersionCard';
 import { VersionDetail } from './VersionDetail';
@@ -54,89 +54,82 @@ function CodeManagerPageComp(): React.ReactElement {
     </Tooltip>
   );
 
-  const renderList = (): React.ReactNode => {
-    if (loading && versions.length === 0) {
-      return (
-        <div className="flex flex-col gap-2 p-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[76px] rounded-md" />
-          ))}
-        </div>
-      );
-    }
-    if (error) {
-      return (
+  // Keep the detail pane filled: select the newest version when none is.
+  useEffect(() => {
+    if (!selected && versions.length > 0) selectVersion(versions[0].id);
+  }, [selected, versions, selectVersion]);
+
+  const addButton = (
+    <Button variant="primary" icon={<Plus />} onClick={() => setModalOpen(true)}>
+      记录版本
+    </Button>
+  );
+
+  // Nothing to list: one centred state across the page, not an empty list
+  // beside an empty detail pane.
+  const renderEmpty = (): React.ReactNode => (
+    <Panel className="flex-1" bodyClassName="flex items-center justify-center">
+      {loading ? (
+        <Spinner />
+      ) : error ? (
         <EmptyState
+          size="page"
           icon={<AlertCircle />}
           title="加载失败"
           description={error}
           action={<Button onClick={() => id && void loadVersions(id)}>重试</Button>}
         />
-      );
-    }
-    if (versions.length === 0) {
-      return (
+      ) : (
         <EmptyState
+          size="page"
           icon={<Code />}
           title="还没有代码版本"
-          description="每次有值得记下的改动时记录一个版本，AI 会根据 diff 写摘要。"
-          action={
-            <Button size="sm" icon={<Plus />} onClick={() => setModalOpen(true)}>
-              记录版本
-            </Button>
-          }
+          description="每个版本附带 diff 和 AI 摘要。"
+          action={addButton}
         />
-      );
-    }
-    return (
-      <div className="flex flex-col gap-0.5 p-2">
-        <AnimatePresence initial={false}>
-          {versions.map((v, i) => (
-            <VersionCard key={v.id} version={v} index={i} selected={v.id === selectedId} onSelect={selectVersion} />
-          ))}
-        </AnimatePresence>
-      </div>
-    );
-  };
+      )}
+    </Panel>
+  );
 
   return (
     <Page
       layout="fill"
       title="代码"
-      description="把值得记下的改动存成版本，AI 根据 diff 写摘要。"
       actions={
         <>
           {gitBadge}
-          <Button variant="primary" icon={<Plus />} onClick={() => setModalOpen(true)}>
-            记录版本
-          </Button>
+          {versions.length > 0 && addButton}
         </>
       }
     >
-      <Panel
-        scroll
-        flush
-        title="版本"
-        icon={<History />}
-        extra={versions.length > 0 && <span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
-        className="w-[320px] shrink-0"
-      >
-        {renderList()}
-      </Panel>
-
-      {selected ? (
-        <VersionDetail key={selected.id} version={selected} />
+      {versions.length === 0 || error ? (
+        renderEmpty()
       ) : (
-        <Panel className="flex-1" bodyClassName="flex">
-          {versions.length > 0 && (
-            <EmptyState
-              className="flex-1"
-              icon={<MousePointerClick />}
-              title="选择一个版本"
-              description="在左侧列表中选择版本，查看摘要和代码变更。"
-            />
-          )}
-        </Panel>
+        <>
+          <Panel
+            scroll
+            flush
+            title="版本"
+            icon={<History />}
+            extra={<span className="pp-num text-caption text-fg-subtle">{versions.length}</span>}
+            className="w-[320px] shrink-0"
+          >
+            <div className="flex flex-col gap-0.5 p-2">
+              <AnimatePresence initial={false}>
+                {versions.map((v, i) => (
+                  <VersionCard
+                    key={v.id}
+                    version={v}
+                    index={i}
+                    selected={v.id === selectedId}
+                    onSelect={selectVersion}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
+          </Panel>
+          {selected ? <VersionDetail key={selected.id} version={selected} /> : <Panel className="flex-1" />}
+        </>
       )}
 
       {id && <AddVersionModal projectId={id} open={modalOpen} onClose={() => setModalOpen(false)} />}

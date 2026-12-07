@@ -202,9 +202,7 @@ export function LLMConfigSection(): React.ReactElement {
   // Switching provider fills its base URL and default model; loading a saved config does not.
   const handleProviderChange = (provider: string): void => {
     const preset = PROVIDER_PRESETS.find((p) => p.value === provider);
-    setValues((s) =>
-      s && preset ? { ...s, provider, base_url: preset.baseUrl, model: preset.defaultModel } : s,
-    );
+    setValues((s) => (s && preset ? { ...s, provider, base_url: preset.baseUrl, model: preset.defaultModel } : s));
   };
 
   const handleSave = async (): Promise<void> => {
@@ -240,7 +238,7 @@ export function LLMConfigSection(): React.ReactElement {
       id="llm"
       title="AI 模型"
       icon={<Sparkles />}
-      description="用于生成版本摘要、分类邮件。所有服务商都走 OpenAI 兼容接口，测试连接使用已保存的配置。"
+      description="用于版本摘要和邮件分类。所有服务商均通过 OpenAI 兼容接口调用。"
       loading={!values}
       footer={
         <>
@@ -262,7 +260,12 @@ export function LLMConfigSection(): React.ReactElement {
           </Field>
           <Field label="模型">
             {(id) => (
-              <Input id={id} placeholder="deepseek-chat" value={values.model} onChange={(e) => set('model', e.target.value)} />
+              <Input
+                id={id}
+                placeholder="deepseek-chat"
+                value={values.model}
+                onChange={(e) => set('model', e.target.value)}
+              />
             )}
           </Field>
           <Field label="API Key" className="col-span-2">

@@ -311,7 +311,6 @@ function NotesPageComp(): React.ReactElement | null {
       layout="fill"
       width="full"
       title="笔记"
-      description="选题阶段的想法、文献摘录和讨论记录，以 Markdown 文件保存在本地。"
       actions={
         <>
           <Segmented<ViewMode>
@@ -395,11 +394,7 @@ function NotesPageComp(): React.ReactElement | null {
               className="h-full"
               icon={<NotebookPen />}
               title={empty ? '还没有笔记' : '选择一篇笔记'}
-              description={
-                empty
-                  ? '记下选题想法、读过的文献和组会讨论。每篇笔记都是一个 .md 文件，可以用其他编辑器打开。'
-                  : '从左侧文件列表中选择，或新建一篇。'
-              }
+              description={empty ? '想法、文献摘录和组会记录。笔记是普通的 .md 文件。' : '从左侧选择，或新建一篇。'}
               action={
                 <>
                   <Button variant="primary" icon={<FilePlus />} onClick={() => void createNote()}>

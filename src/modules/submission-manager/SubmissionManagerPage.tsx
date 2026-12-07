@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo } from 'react';
-import { Mail, RefreshCw, Settings } from 'lucide-react';
+import { Inbox, Mail, RefreshCw, Settings } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import { Badge, Button, EmptyState, Page, Panel, Tooltip } from '@renderer/ui';
+import { Badge, Button, EmptyState, Page, Panel, Spinner, Tooltip } from '@renderer/ui';
 import { EmailList } from './EmailList';
 import { EmailDetail } from './EmailDetail';
 import { matchesPaperTitle, useSubmissionStore } from './store';
@@ -73,16 +73,15 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
   // Loading state — config check in progress
   if (!configChecked) return null;
 
-  const description = '按论文标题匹配的投稿邮件，AI 自动分类并写摘要。';
-
   if (!imapConfigured || !projectId) {
     return (
-      <Page title="投稿" description={description}>
-        <Panel>
+      <Page layout="fill" title="投稿">
+        <Panel className="flex-1" bodyClassName="flex">
           <EmptyState
+            size="page"
             icon={<Mail />}
             title="连接投稿邮箱"
-            description="配置 IMAP 邮箱后，审稿意见、录用通知会按论文标题自动归到这里。"
+            description="审稿意见和录用通知会按论文标题归到这里。"
             action={
               <Button variant="primary" icon={<Settings />} onClick={() => void navigate('/settings')}>
                 前往设置
@@ -98,7 +97,6 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
     <Page
       layout="fill"
       title="投稿"
-      description={description}
       meta={unread > 0 && <Badge tone="accent">{unread} 封未读</Badge>}
       actions={
         <Tooltip content="立即从邮箱拉取">
@@ -112,8 +110,26 @@ function SubmissionManagerPageComp(): React.ReactElement | null {
         </Tooltip>
       }
     >
-      <EmailList projectTitle={projectTitle} />
-      <EmailDetail loading={loading} />
+      {!hasPaperEmails ? (
+        // Nothing to list yet: one empty state, not an empty list beside an empty detail.
+        <Panel className="flex-1" bodyClassName="flex items-center justify-center">
+          {loading ? (
+            <Spinner />
+          ) : (
+            <EmptyState
+              size="page"
+              icon={<Inbox />}
+              title="还没有相关邮件"
+              description="主题包含论文标题的邮件会出现在这里。"
+            />
+          )}
+        </Panel>
+      ) : (
+        <>
+          <EmailList projectTitle={projectTitle} />
+          <EmailDetail loading={loading} />
+        </>
+      )}
     </Page>
   );
 }

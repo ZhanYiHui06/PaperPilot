@@ -186,9 +186,7 @@ function buildActivity(data: DashboardData): ActivityItem[] {
 
 function ActivityList({ items, onOpen }: { items: ActivityItem[]; onOpen: (tab: string) => void }): React.ReactElement {
   if (items.length === 0) {
-    return (
-      <EmptyState icon={<History />} title="还没有活动" description="记录实验、保存版本或写笔记后，会显示在这里。" />
-    );
+    return <EmptyState icon={<History />} title="还没有活动" />;
   }
   return (
     <ul className="m-0 list-none p-0">

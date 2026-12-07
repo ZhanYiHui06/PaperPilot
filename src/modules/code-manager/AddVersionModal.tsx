@@ -362,7 +362,6 @@ function AddVersionModalComp({ projectId, open, onClose }: AddVersionModalProps)
                   <FileDropZone
                     accept=".py,.js,.ts,.java,.cpp,.c,.h,.rs,.go,.rb,.txt,.md"
                     description="拖入代码文件，或点击选择"
-                    hint="上传当前版本的代码，系统会与上一个版本对比"
                     onFileContent={handleFileUpload}
                   />
                 ) : (
@@ -377,8 +376,8 @@ function AddVersionModalComp({ projectId, open, onClose }: AddVersionModalProps)
             <p className="m-0 flex gap-2 text-caption text-fg-muted">
               <Info className="mt-px size-3.5 shrink-0 text-info" />
               {isFirstVersion
-                ? '第一个版本没有可对比的上一版，AI 会直接总结上传的代码；之后的版本会与上一版对比并总结变更。'
-                : '会与上一个版本的代码对比生成 diff，再由 AI 总结变更。'}
+                ? '第一个版本会直接总结代码，之后的版本总结与上一版的差异。'
+                : 'AI 会总结与上一版的差异。'}
             </p>
           </>
         )}

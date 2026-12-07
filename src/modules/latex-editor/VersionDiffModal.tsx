@@ -63,7 +63,7 @@ function VersionDiffModalComp({
     if (!version) return;
     void confirm({
       title: `恢复到「${version.version_label}」？`,
-      description: '快照会覆盖当前工程文件。恢复前会自动把当前工程记录为一个备份版本，随时可以恢复回来。',
+      description: '当前文件会先自动存为一个备份版本。',
       confirmText: '恢复',
       onConfirm: async () => {
         await restoreVersion(projectId, version.id);
@@ -139,7 +139,7 @@ function VersionDiffModalComp({
       ) : loadError ? (
         <EmptyState title="对比失败" description={loadError} />
       ) : entries.length === 0 ? (
-        <EmptyState icon={<FileDiff />} title="没有差异" description="当前工程文件与该版本快照一致。" />
+        <EmptyState icon={<FileDiff />} title="没有差异" description="当前文件与这个版本一致。" />
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex gap-3 text-caption text-fg-muted">

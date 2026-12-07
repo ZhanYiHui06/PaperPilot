@@ -131,7 +131,8 @@ function AddExperimentModal({ projectId, open, onClose }: AddExperimentModalProp
           }
         }),
       );
-      if (files.length > 1) toast.success({ title: `已解析 ${files.length} 个日志`, description: '结果已合并到表格中' });
+      if (files.length > 1)
+        toast.success({ title: `已解析 ${files.length} 个日志`, description: '结果已合并到表格中' });
     },
     [applyMergedResults],
   );
@@ -208,7 +209,12 @@ function AddExperimentModal({ projectId, open, onClose }: AddExperimentModalProp
           </Field>
           <Field label="类型">
             {(id) => (
-              <Select id={id} value={values.experiment_type} onChange={(v) => set('experiment_type', v)} options={TYPE_OPTIONS} />
+              <Select
+                id={id}
+                value={values.experiment_type}
+                onChange={(v) => set('experiment_type', v)}
+                options={TYPE_OPTIONS}
+              />
             )}
           </Field>
           <Field label="数据集" className="col-span-2">
@@ -223,7 +229,7 @@ function AddExperimentModal({ projectId, open, onClose }: AddExperimentModalProp
           </Field>
         </div>
 
-        <Field label="实验结果" hint="每行一个方法，每列一个指标。也可以在下面上传日志，让 AI 自动填表。">
+        <Field label="实验结果" hint="每行一个方法，每列一个指标。也可以上传日志自动填表。">
           {() => <ExperimentResultsEditor value={values.results} onChange={(v) => set('results', v)} />}
         </Field>
 
@@ -274,14 +280,23 @@ const MultiFileUploadSection = memo(function MultiFileUploadSection({
       {logFiles.map((file, index) => {
         const st = STATUS[file.status];
         return (
-          <div key={index} className="flex h-9 items-center gap-2 rounded-sm bg-elevated pr-1 pl-3 ring-1 ring-hairline">
+          <div
+            key={index}
+            className="flex h-9 items-center gap-2 rounded-sm bg-elevated pr-1 pl-3 ring-1 ring-hairline"
+          >
             <FileText className="size-3.5 shrink-0 text-fg-subtle" />
             <span className="min-w-0 flex-1 truncate text-body text-fg">{file.name}</span>
             <span className={cn('flex shrink-0 items-center gap-1 text-caption', st.className)}>
               {st.icon}
               {st.label}
             </span>
-            <Button size="sm" variant="ghost" icon={<X />} aria-label={`移除 ${file.name}`} onClick={() => onRemove(index)} />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<X />}
+              aria-label={`移除 ${file.name}`}
+              onClick={() => onRemove(index)}
+            />
           </div>
         );
       })}
@@ -290,7 +305,7 @@ const MultiFileUploadSection = memo(function MultiFileUploadSection({
         multiple
         loading={parsing}
         description={logFiles.length === 0 ? '拖入实验日志，或点击选择' : '继续添加日志'}
-        hint="支持 .log .txt .csv .json .out，可多选；AI 会分别解析并合并到上面的表格"
+        hint=".log .txt .csv .json .out，可多选"
         onFilesContent={onFilesContent}
       />
     </div>

@@ -44,7 +44,7 @@ export function SaveVersionModal({ projectId, open, onClose }: SaveVersionModalP
       open={open}
       onClose={onClose}
       title="记录版本"
-      description="为整个工程拍一张快照，之后可以对比或恢复。"
+      description="保存整个工程的快照，之后可以对比或恢复。"
       size="sm"
       dismissible={!submitting}
       footer={
@@ -58,7 +58,7 @@ export function SaveVersionModal({ projectId, open, onClose }: SaveVersionModalP
         </>
       }
     >
-      <Field label="版本名称" required hint="记录后会调用 AI 模型生成本次改动摘要。">
+      <Field label="版本名称" required hint="AI 会在后台生成改动摘要。">
         {(id) => (
           <Input
             id={id}
