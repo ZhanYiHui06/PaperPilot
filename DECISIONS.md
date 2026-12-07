@@ -184,3 +184,9 @@ All decisions made during development are logged here per spec Section 0.9.
 **Date:** 2026-12-07
 **Context:** Each project tab had its own shape: the overview had no header, code and submission were full-bleed split panes, export was narrow and centred, the editor had its own toolbar. Switching tabs moved the title and changed the visual language.
 **Decision:** All six tabs use `Page` (src/ui/Layout.tsx): the same header (title, one-line purpose, actions on the right) at the same place, left-aligned against the sidebar, with content built from Panels. `layout="scroll"` pages scroll as a whole (overview, experiments, export); `layout="fill"` pages fill the window and their Panels scroll on their own (code and submission as list + detail Panels, writing as editor + preview Panels). Empty states sit inside a Panel too.
+
+### D029 — Notes as Plain Markdown Files on Disk
+**Date:** 2026-12-07
+**Context:** Issue #1 asked for a place to keep ideas during the ideation phase. Notes could live in SQLite like everything else, or as files.
+**Decision:** Each project gets a folder `<userData>/notes/<projectId>/` of `.md` files (plus `.markdown`/`.txt`), with pasted or dropped images saved under `assets/` and linked by relative path. The Notes tab reuses the writing tab's frame: file tree and editor in one Panel, live preview in another, and saves itself ~600 ms after typing stops. Notes appear in the overview's recent activity (by file mtime) and as an optional scope in data export. No backlinks, tags or full-text search for now.
+**Rationale:** Researchers already keep notes in Obsidian or Typora; plain files with relative image links open there unchanged and survive without PaperPilot. Every path from the renderer is resolved inside the project's notes folder and rejected if it escapes; files from disk come in only through the main-process open dialog, and dropped files are read in the renderer and written as content, so no absolute paths cross IPC.

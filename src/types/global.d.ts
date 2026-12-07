@@ -29,6 +29,7 @@ import type {
   LatexEngineInfo,
   LatexEngineType,
   LatexFileNode,
+  NoteSnapshot,
 } from '@shared/types';
 
 interface PaperPilotAPI {
@@ -158,6 +159,19 @@ interface PaperPilotAPI {
       versionId: string,
     ) => Promise<{ restored: number; removed: number; backupVersionId: string }>;
     getFilePath: (file: File) => string;
+  };
+  notes: {
+    list: (projectId: string) => Promise<LatexFileNode[]>;
+    read: (projectId: string, path: string) => Promise<string>;
+    readBinary: (projectId: string, path: string) => Promise<string>;
+    write: (projectId: string, path: string, content: string) => Promise<void>;
+    create: (projectId: string, path: string, isDirectory: boolean) => Promise<string>;
+    rename: (projectId: string, oldPath: string, newPath: string) => Promise<void>;
+    delete: (projectId: string, path: string) => Promise<void>;
+    importDialog: (projectId: string) => Promise<string[]>;
+    saveImage: (projectId: string, fileName: string, base64: string) => Promise<string>;
+    snapshot: (projectId: string) => Promise<NoteSnapshot[]>;
+    openFolder: (projectId: string) => Promise<void>;
   };
   window: {
     /** process.platform in Electron; 'web' in the browser preview. */

@@ -9,6 +9,7 @@ import { registerDialogIpc } from './ipc/dialog';
 import { registerLatexIpc } from './ipc/latex';
 import { registerLatexFileIpc } from './ipc/latex-files';
 import { registerWindowIpc, titleBarOptions } from './ipc/window';
+import { registerNotesIpc } from './ipc/notes';
 import { initDatabase } from '../database/db';
 import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
@@ -116,6 +117,7 @@ app.whenReady().then(() => {
   registerLatexIpc();
   registerLatexFileIpc();
   registerWindowIpc();
+  registerNotesIpc();
 
   createWindow();
 

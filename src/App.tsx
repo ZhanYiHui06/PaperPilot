@@ -13,6 +13,7 @@ import { ExperimentManagerPage } from './modules/experiment-manager';
 import { LatexEditorPage } from './modules/latex-editor';
 import { SubmissionManagerPage } from './modules/submission-manager';
 import { DataExportPage } from './modules/data-export';
+import { NotesPage } from './modules/notes';
 
 function App(): React.ReactElement {
   return (
@@ -23,6 +24,7 @@ function App(): React.ReactElement {
           <Route path="/project/:id" element={<DashboardPage />}>
             <Route index element={<Navigate to="overview" replace />} />
             <Route path="overview" element={<></>} />
+            <Route path="notes" element={<NotesPage />} />
             <Route path="code" element={<CodeManagerPage />} />
             <Route path="experiments" element={<ExperimentManagerPage />} />
             <Route path="writing" element={<LatexEditorPage />} />

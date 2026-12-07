@@ -37,6 +37,7 @@ const SECTION_LABEL: Record<string, string> = {
 
 const PROJECT_TAB_LABEL: Record<string, string> = {
   overview: '概览',
+  notes: '笔记',
   code: '代码',
   experiments: '实验',
   writing: '写作',

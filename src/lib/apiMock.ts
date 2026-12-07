@@ -43,6 +43,12 @@ interface MockLatexFile {
   is_binary: boolean;
 }
 
+interface MockNoteFile {
+  content: string;
+  is_binary: boolean;
+  modifiedAt: string;
+}
+
 interface MockDB {
   projects: Project[];
   progressNodes: ProgressNode[];
@@ -57,6 +63,8 @@ interface MockDB {
   appConfig: AppConfig;
   /** Virtual LaTeX project files: projectId → relative path → file. */
   latexFiles: Record<string, Record<string, MockLatexFile>>;
+  /** Markdown notes: projectId → relative path → file. Empty folders hold a ".keep". */
+  notes: Record<string, Record<string, MockNoteFile>>;
   /** Main .tex file per project. */
   latexMainFile: Record<string, string | null>;
 }
@@ -82,6 +90,7 @@ function emptyDB(): MockDB {
     appConfig: { id: 'default', theme: 'light' },
     latexFiles: {},
     latexMainFile: {},
+    notes: {},
   };
 }
 
@@ -209,6 +218,35 @@ export function injectApiMockIfMissing(): void {
       if (!state.latexFiles[projectId]) state.latexFiles[projectId] = {};
       return state.latexFiles[projectId];
     };
+    // ─── Virtual notes helpers ───
+    const notesOf = (projectId: string): Record<string, MockNoteFile> => {
+      if (!state.notes) state.notes = {};
+      if (!state.notes[projectId]) state.notes[projectId] = {};
+      return state.notes[projectId];
+    };
+    const isNote = (p: string): boolean => /\.(md|markdown|txt)$/i.test(p);
+    const noteTree = (projectId: string): LatexFileNode[] => {
+      const files = notesOf(projectId);
+      const strip = (nodes: LatexFileNode[]): LatexFileNode[] =>
+        nodes
+          .filter((n) => n.name !== '.keep')
+          .map((n) =>
+            n.type === 'directory'
+              ? { ...n, children: strip(n.children ?? []) }
+              : { name: n.name, path: n.path, type: 'file' as const, modifiedAt: files[n.path]?.modifiedAt },
+          )
+          .sort((a, b) => (a.type !== b.type ? (a.type === 'directory' ? -1 : 1) : a.name.localeCompare(b.name, 'zh-CN')));
+      return strip(buildFileTree(Object.keys(files), null));
+    };
+    const uniqueNotePath = (files: Record<string, MockNoteFile>, path: string): string => {
+      if (!files[path]) return path;
+      const dot = path.lastIndexOf('.');
+      const stem = dot > path.lastIndexOf('/') ? path.slice(0, dot) : path;
+      const ext = dot > path.lastIndexOf('/') ? path.slice(dot) : '';
+      for (let i = 2; ; i++) if (!files[`${stem} ${i}${ext}`]) return `${stem} ${i}${ext}`;
+    };
+    const now = (): string => new Date().toISOString();
+
     const mainFileOf = (projectId: string): string | null =>
       state.latexMainFile[projectId] ?? null;
 
@@ -678,6 +716,68 @@ export function injectApiMockIfMissing(): void {
           return { restored, removed, backupVersionId: backup.id };
         },
         getFilePath: () => '',
+      },
+      notes: {
+        list: async (projectId) => noteTree(projectId),
+        read: async (projectId, path) => {
+          const f = notesOf(projectId)[path];
+          if (!f) throw new Error(`文件不存在: ${path}`);
+          return f.content;
+        },
+        readBinary: async (projectId, path) => {
+          const f = notesOf(projectId)[path];
+          if (!f) throw new Error(`文件不存在: ${path}`);
+          return f.content;
+        },
+        write: async (projectId, path, content) => {
+          notesOf(projectId)[path] = { content, is_binary: false, modifiedAt: now() };
+          persist();
+        },
+        create: async (projectId, path, isDirectory) => {
+          const files = notesOf(projectId);
+          let p = path.trim();
+          if (!isDirectory && !/\.[^/]+$/.test(p)) p += '.md';
+          if (files[p] || files[`${p}/.keep`]) throw new Error(`已存在: ${p}`);
+          if (isDirectory) files[`${p}/.keep`] = { content: '', is_binary: false, modifiedAt: now() };
+          else {
+            const title = (p.split('/').pop() ?? p).replace(/\.[^.]+$/, '');
+            files[p] = { content: `# ${title}\n\n`, is_binary: false, modifiedAt: now() };
+          }
+          persist();
+          return p;
+        },
+        rename: async (projectId, oldPath, newPath) => {
+          const files = notesOf(projectId);
+          for (const key of Object.keys(files)) {
+            if (key === oldPath || key.startsWith(`${oldPath}/`)) {
+              files[newPath + key.slice(oldPath.length)] = files[key];
+              delete files[key];
+            }
+          }
+          persist();
+        },
+        delete: async (projectId, path) => {
+          const files = notesOf(projectId);
+          for (const key of Object.keys(files)) if (key === path || key.startsWith(`${path}/`)) delete files[key];
+          persist();
+        },
+        importDialog: async () => {
+          throw new Error('浏览器预览不能打开文件对话框，可以把 .md 文件拖进文件列表');
+        },
+        saveImage: async (projectId, fileName, base64) => {
+          const files = notesOf(projectId);
+          const path = uniqueNotePath(files, `assets/${fileName.replace(/[^\w.\u4e00-\u9fa5-]+/g, '-') || 'image.png'}`);
+          files[path] = { content: base64, is_binary: true, modifiedAt: now() };
+          persist();
+          return path;
+        },
+        snapshot: async (projectId) =>
+          Object.entries(notesOf(projectId))
+            .filter(([p, f]) => isNote(p) && !f.is_binary)
+            .map(([path, f]) => ({ path, content: f.content, modifiedAt: f.modifiedAt })),
+        openFolder: async () => {
+          throw new Error('浏览器预览没有本地笔记文件夹');
+        },
       },
       window: {
         platform: 'web',

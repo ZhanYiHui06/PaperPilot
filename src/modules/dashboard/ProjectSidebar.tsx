@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { motion } from 'motion/react';
-import { Code, Download, FileText, FlaskConical, LayoutGrid, Send } from 'lucide-react';
+import { Code, Download, FileText, FlaskConical, LayoutGrid, NotebookPen, Send } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { TRANSITIONS } from '@renderer/lib/motion';
 import { phaseConfig, phaseTone } from '@renderer/lib/phaseConfig';
@@ -9,6 +9,7 @@ import { Badge, cn } from '@renderer/ui';
 
 const NAV_ITEMS = [
   { tab: 'overview', label: '概览', icon: LayoutGrid },
+  { tab: 'notes', label: '笔记', icon: NotebookPen },
   { tab: 'code', label: '代码', icon: Code },
   { tab: 'experiments', label: '实验', icon: FlaskConical },
   { tab: 'writing', label: '写作', icon: FileText },

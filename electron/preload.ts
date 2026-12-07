@@ -28,6 +28,7 @@ import type {
   LatexEngineInfo,
   LatexEngineType,
   LatexFileNode,
+  NoteSnapshot,
 } from '../shared/types';
 
 const api = {
@@ -237,6 +238,29 @@ const api = {
       ipcRenderer.invoke(IPC_CHANNELS.LATEX_RESTORE_VERSION, projectId, versionId),
     // Get the filesystem path of a dropped File object (Electron drag-and-drop).
     getFilePath: (file: File): string => webUtils.getPathForFile(file),
+  },
+  notes: {
+    list: (projectId: string): Promise<LatexFileNode[]> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_LIST, projectId),
+    read: (projectId: string, path: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_READ, projectId, path),
+    readBinary: (projectId: string, path: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_READ_BINARY, projectId, path),
+    write: (projectId: string, path: string, content: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_WRITE, projectId, path, content),
+    /** Returns the created path (".md" is added to names without an extension). */
+    create: (projectId: string, path: string, isDirectory: boolean): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_CREATE, projectId, path, isDirectory),
+    rename: (projectId: string, oldPath: string, newPath: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_RENAME, projectId, oldPath, newPath),
+    delete: (projectId: string, path: string): Promise<void> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_DELETE, projectId, path),
+    importDialog: (projectId: string): Promise<string[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_IMPORT_DIALOG, projectId),
+    /** Save an image under assets/; returns its path from the notes root. */
+    saveImage: (projectId: string, fileName: string, base64: string): Promise<string> =>
+      ipcRenderer.invoke(IPC_CHANNELS.NOTES_SAVE_IMAGE, projectId, fileName, base64),
+    snapshot: (projectId: string): Promise<NoteSnapshot[]> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_SNAPSHOT, projectId),
+    openFolder: (projectId: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_OPEN_FOLDER, projectId),
   },
   window: {
     /** 'darwin' | 'win32' | 'linux' — the title bar reserves room for native controls. */

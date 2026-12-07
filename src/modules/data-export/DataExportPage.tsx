@@ -7,7 +7,7 @@ import { exportToJSON, exportToMarkdown, type ExportData } from './exporters';
 
 type ExportFormat = 'json' | 'markdown';
 
-type ExportScope = 'project' | 'progressNodes' | 'codeVersions' | 'experiments' | 'latexVersions' | 'emails';
+type ExportScope = 'project' | 'progressNodes' | 'codeVersions' | 'experiments' | 'latexVersions' | 'emails' | 'notes';
 
 const SCOPE_OPTIONS: Array<{ label: string; hint: string; value: ExportScope }> = [
   { value: 'project', label: '项目信息', hint: '标题、简介、目标会议、关键词' },
@@ -16,6 +16,7 @@ const SCOPE_OPTIONS: Array<{ label: string; hint: string; value: ExportScope }> 
   { value: 'experiments', label: '实验', hint: '设置、结果表与备注' },
   { value: 'latexVersions', label: '写作版本', hint: 'LaTeX 版本记录（不含源文件）' },
   { value: 'emails', label: '投稿邮件', hint: '与本文标题匹配的邮件' },
+  { value: 'notes', label: '笔记', hint: 'Markdown 笔记全文（不含图片）' },
 ];
 
 function DataExportPageComp(): React.ReactElement {
@@ -93,6 +94,13 @@ function DataExportPageComp(): React.ReactElement {
           data.emails = emails.filter((e) => matchesPaperTitle(e, projectTitle));
         } catch (e) {
           throw new Error('加载邮件失败: ' + (e instanceof Error ? e.message : String(e)));
+        }
+      }
+      if (scopes.includes('notes')) {
+        try {
+          data.notes = await window.api.notes.snapshot(id);
+        } catch (e) {
+          throw new Error('加载笔记失败: ' + (e instanceof Error ? e.message : String(e)));
         }
       }
       const content = format === 'json' ? exportToJSON(data) : exportToMarkdown(data);

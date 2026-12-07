@@ -1,10 +1,19 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
-import { Code, FileText, FlaskConical, History, Mail } from 'lucide-react';
+import { Code, FileText, FlaskConical, History, Mail, NotebookPen } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import type { CodeVersion, Email, EmailType, Experiment, ExperimentType, LatexVersion } from '@shared/types';
+import type {
+  CodeVersion,
+  Email,
+  EmailType,
+  Experiment,
+  ExperimentType,
+  LatexFileNode,
+  LatexVersion,
+} from '@shared/types';
+import { flattenFiles, NOTE_RE, noteTitle } from '@renderer/modules/notes/paths';
 import { listItemVariants } from '@renderer/lib/motion';
 import { EmptyState, Panel, Skeleton, Stat, cn } from '@renderer/ui';
 
@@ -18,6 +27,7 @@ interface DashboardData {
   codeVersions: CodeVersion[];
   latexVersions: LatexVersion[];
   emails: Email[];
+  notes: LatexFileNode[];
 }
 
 const EXPERIMENT_TYPES: { key: ExperimentType; label: string }[] = [
@@ -49,9 +59,12 @@ function useDashboardData(projectId: string): { data: DashboardData | null; load
       window.api.db.codeVersions.list(projectId),
       window.api.db.latexVersions.list(projectId),
       window.api.db.emails.list(projectId),
+      // Notes live on disk; a missing folder must not break the overview.
+      window.api.notes.list(projectId).catch(() => [] as LatexFileNode[]),
     ])
-      .then(([experiments, codeVersions, latexVersions, emails]) => {
-        if (!cancelled) setData({ experiments, codeVersions, latexVersions, emails });
+      .then(([experiments, codeVersions, latexVersions, emails, noteTree]) => {
+        const notes = flattenFiles(noteTree).filter((f) => NOTE_RE.test(f.path) && f.modifiedAt);
+        if (!cancelled) setData({ experiments, codeVersions, latexVersions, emails, notes });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -126,13 +139,15 @@ function Composition({ segments, unit }: { segments: Segment[]; unit: string }):
 
 // ─── Activity ──────────────────────────────────────────────────────────
 
-type ActivityType = 'experiment' | 'code' | 'latex' | 'email';
+type ActivityType = 'experiment' | 'code' | 'latex' | 'email' | 'note';
 
 interface ActivityItem {
   id: string;
   type: ActivityType;
   title: string;
   timestamp: string;
+  /** Route under the project, when it is more specific than the module tab. */
+  to?: string;
 }
 
 const ACTIVITY_META: Record<ActivityType, { icon: typeof Code; label: string; tab: string }> = {
@@ -140,20 +155,40 @@ const ACTIVITY_META: Record<ActivityType, { icon: typeof Code; label: string; ta
   code: { icon: Code, label: '代码', tab: 'code' },
   latex: { icon: FileText, label: '写作', tab: 'writing' },
   email: { icon: Mail, label: '邮件', tab: 'submission' },
+  note: { icon: NotebookPen, label: '笔记', tab: 'notes' },
 };
 
 function buildActivity(data: DashboardData): ActivityItem[] {
   return [
     ...data.experiments.map((e) => ({ id: e.id, type: 'experiment' as const, title: e.name, timestamp: e.created_at })),
-    ...data.codeVersions.map((c) => ({ id: c.id, type: 'code' as const, title: c.version_label, timestamp: c.timestamp })),
-    ...data.latexVersions.map((l) => ({ id: l.id, type: 'latex' as const, title: l.version_label, timestamp: l.timestamp })),
+    ...data.codeVersions.map((c) => ({
+      id: c.id,
+      type: 'code' as const,
+      title: c.version_label,
+      timestamp: c.timestamp,
+    })),
+    ...data.latexVersions.map((l) => ({
+      id: l.id,
+      type: 'latex' as const,
+      title: l.version_label,
+      timestamp: l.timestamp,
+    })),
     ...data.emails.map((m) => ({ id: m.id, type: 'email' as const, title: m.subject, timestamp: m.received_at })),
+    ...data.notes.map((n) => ({
+      id: n.path,
+      type: 'note' as const,
+      title: noteTitle(n.path),
+      timestamp: n.modifiedAt ?? '',
+      to: `notes?open=${encodeURIComponent(n.path)}`,
+    })),
   ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 }
 
 function ActivityList({ items, onOpen }: { items: ActivityItem[]; onOpen: (tab: string) => void }): React.ReactElement {
   if (items.length === 0) {
-    return <EmptyState icon={<History />} title="还没有活动" description="记录实验、保存代码或写作版本后，会显示在这里。" />;
+    return (
+      <EmptyState icon={<History />} title="还没有活动" description="记录实验、保存版本或写笔记后，会显示在这里。" />
+    );
   }
   return (
     <ul className="m-0 list-none p-0">
@@ -161,10 +196,16 @@ function ActivityList({ items, onOpen }: { items: ActivityItem[]; onOpen: (tab: 
         const meta = ACTIVITY_META[item.type];
         const Icon = meta.icon;
         return (
-          <motion.li key={`${item.type}-${item.id}`} variants={listItemVariants} initial="hidden" animate="visible" custom={i}>
+          <motion.li
+            key={`${item.type}-${item.id}`}
+            variants={listItemVariants}
+            initial="hidden"
+            animate="visible"
+            custom={i}
+          >
             <button
               type="button"
-              onClick={() => onOpen(meta.tab)}
+              onClick={() => onOpen(item.to ?? meta.tab)}
               className="flex w-full cursor-pointer items-center gap-3 border-0 border-b border-hairline bg-transparent px-4 py-2.5 text-left transition-colors duration-100 last:border-b-0 hover:bg-elevated"
             >
               <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-recessed text-fg-muted">

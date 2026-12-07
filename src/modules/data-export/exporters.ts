@@ -1,11 +1,4 @@
-﻿import type {
-  Project,
-  ProgressNode,
-  CodeVersion,
-  Experiment,
-  LatexVersion,
-  Email,
-} from '@shared/types';
+﻿import type { Project, ProgressNode, CodeVersion, Experiment, LatexVersion, Email, NoteSnapshot } from '@shared/types';
 
 export interface ExportData {
   project?: Project;
@@ -14,6 +7,7 @@ export interface ExportData {
   experiments?: Experiment[];
   latexVersions?: LatexVersion[];
   emails?: Email[];
+  notes?: NoteSnapshot[];
 }
 
 function escapeCell(value: string): string {
@@ -37,6 +31,25 @@ function fmtJson(value: Record<string, unknown> | null | undefined): string {
   } catch {
     return '\u2014';
   }
+}
+
+/** Push a note's headings down `by` levels so they nest under the export's
+ *  own headings. Fenced code is left alone. */
+export function demoteHeadings(markdown: string, by: number): string {
+  let fence: string | null = null;
+  return markdown
+    .split(/\r?\n/)
+    .map((line) => {
+      const f = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+      if (f) {
+        if (!fence) fence = f[1][0];
+        else if (f[1][0] === fence) fence = null;
+        return line;
+      }
+      if (fence) return line;
+      return line.replace(/^(#{1,6})(?=\s)/, (h) => '#'.repeat(Math.min(6, h.length + by)));
+    })
+    .join('\n');
 }
 
 export function exportToJSON(data: ExportData): string {
@@ -76,9 +89,7 @@ export function exportToMarkdown(data: ExportData): string {
     lines.push('| Order | Label | Phase | Status | Created |');
     lines.push('|-------|-------|-------|--------|---------|');
     for (const n of data.progressNodes) {
-      lines.push(
-        `| ${n.order_index} | ${fmt(n.label)} | ${fmt(n.phase)} | ${fmt(n.status)} | ${fmt(n.created_at)} |`,
-      );
+      lines.push(`| ${n.order_index} | ${fmt(n.label)} | ${fmt(n.phase)} | ${fmt(n.status)} | ${fmt(n.created_at)} |`);
     }
     lines.push('');
   }
@@ -88,9 +99,7 @@ export function exportToMarkdown(data: ExportData): string {
     lines.push('| Version Label | Timestamp | Git Commit | Tags |');
     lines.push('|---------------|-----------|------------|------|');
     for (const v of data.codeVersions) {
-      lines.push(
-        `| ${fmt(v.version_label)} | ${fmt(v.timestamp)} | ${fmt(v.git_commit_hash)} | ${fmtTags(v.tags)} |`,
-      );
+      lines.push(`| ${fmt(v.version_label)} | ${fmt(v.timestamp)} | ${fmt(v.git_commit_hash)} | ${fmtTags(v.tags)} |`);
     }
     lines.push('');
     for (const v of data.codeVersions) {
@@ -155,9 +164,7 @@ export function exportToMarkdown(data: ExportData): string {
     lines.push('| Version Label | Timestamp | Git Commit |');
     lines.push('|---------------|-----------|------------|');
     for (const v of data.latexVersions) {
-      lines.push(
-        `| ${fmt(v.version_label)} | ${fmt(v.timestamp)} | ${fmt(v.git_commit_hash)} |`,
-      );
+      lines.push(`| ${fmt(v.version_label)} | ${fmt(v.timestamp)} | ${fmt(v.git_commit_hash)} |`);
     }
     lines.push('');
     for (const v of data.latexVersions) {
@@ -194,6 +201,19 @@ export function exportToMarkdown(data: ExportData): string {
         lines.push(e.raw_content);
         lines.push('```');
       }
+      lines.push('');
+    }
+  }
+
+  if (data.notes && data.notes.length > 0) {
+    lines.push('## Notes');
+    lines.push('');
+    for (const n of data.notes) {
+      lines.push(`### ${n.path}`);
+      lines.push('');
+      lines.push(`- **Modified At**: ${n.modifiedAt}`);
+      lines.push('');
+      lines.push(demoteHeadings(n.content.trim(), 3));
       lines.push('');
     }
   }
