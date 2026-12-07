@@ -56,6 +56,7 @@
     "react-router-dom": "^7.1.0",
     "simple-git": "^3.27.0",
     "uuid": "^11.0.0",
+    "yauzl": "^3.4.0",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
@@ -64,6 +65,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/uuid": "^10.0.0",
+    "@types/yauzl": "^3.4.0",
     "@vitejs/plugin-react": "^4.3.0",
     "cross-env": "^7.0.3",
     "electron": "^33.0.0",
