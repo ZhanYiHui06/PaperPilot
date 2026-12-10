@@ -4,6 +4,7 @@ import { Database } from 'lucide-react';
 import { listItemVariants } from '@renderer/lib/motion';
 import type { Experiment } from '@shared/types';
 import { EXPERIMENT_STATUS_LABELS } from '@shared/experimentStatus';
+import { AgentBadge } from '@renderer/components/agent/AgentBadge';
 import { ExperimentTypeBadge } from './experimentTypes';
 import { parseResultsTable } from './resultsUtils';
 
@@ -13,10 +14,12 @@ interface ExperimentCardProps {
   experiment: Experiment;
   index: number;
   onClick: (id: string) => void;
+  /** The agent whose change is the latest on this experiment. */
+  agentName?: string;
 }
 
 // Reading order: type → name → dataset → a peek at the results.
-function ExperimentCardComp({ experiment, index, onClick }: ExperimentCardProps): React.ReactElement {
+function ExperimentCardComp({ experiment, index, onClick, agentName }: ExperimentCardProps): React.ReactElement {
   const table = parseResultsTable(experiment.metrics);
   const firstMetric = table?.metric_names[0];
   const methods = table?.methods ?? [];
@@ -36,6 +39,7 @@ function ExperimentCardComp({ experiment, index, onClick }: ExperimentCardProps)
     >
       <div className="flex w-full items-center gap-2">
         <ExperimentTypeBadge type={experiment.experiment_type} />
+        {agentName && <AgentBadge name={agentName} />}
         {experiment.status && (
           <span className="ml-auto text-caption text-fg-subtle">
             {EXPERIMENT_STATUS_LABELS[experiment.status] ?? experiment.status}

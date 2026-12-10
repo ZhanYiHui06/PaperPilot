@@ -1,6 +1,7 @@
 // API type declarations for the renderer process
 // This file declares the window.api interface that's exposed by the preload script
 
+import type { AgentConfig, ChangeLogEntry, ExternalChange } from '@shared/types';
 import type { McpLaunch } from '@shared/mcpClientConfig';
 import type {
   Project,
@@ -186,6 +187,12 @@ interface PaperPilotAPI {
   };
   mcp: {
     getLaunch: () => Promise<McpLaunch>;
+    getConfig: () => Promise<AgentConfig>;
+    setAllowWrites: (allow: boolean) => Promise<AgentConfig>;
+    listActivity: (projectId: string) => Promise<ChangeLogEntry[]>;
+    undoBatch: (batchId: string) => Promise<number>;
+    undoSession: (sessionId: string) => Promise<number>;
+    onExternalChange: (callback: (changes: ExternalChange[]) => void) => () => void;
   };
   window: {
     /** process.platform in Electron; 'web' in the browser preview. */

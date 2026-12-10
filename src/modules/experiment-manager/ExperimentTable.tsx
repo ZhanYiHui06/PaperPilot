@@ -2,24 +2,35 @@ import { memo, useMemo } from 'react';
 import { format } from 'date-fns';
 import type { Experiment } from '@shared/types';
 import { Table, type Column } from '@renderer/ui';
+import { AgentBadge } from '@renderer/components/agent/AgentBadge';
 import { ExperimentTypeBadge } from './experimentTypes';
 import { parseResultsTable } from './resultsUtils';
 
 interface ExperimentTableProps {
   experiments: Experiment[];
   onRowClick: (id: string) => void;
+  /** Experiment id → the agent whose change is the latest on it. */
+  agentNames?: ReadonlyMap<string, string>;
 }
 
 const methodCount = (e: Experiment): number => parseResultsTable(e.metrics)?.methods.length ?? 0;
 
-function ExperimentTableComp({ experiments, onRowClick }: ExperimentTableProps): React.ReactElement {
+function ExperimentTableComp({ experiments, onRowClick, agentNames }: ExperimentTableProps): React.ReactElement {
   const columns = useMemo<Column<Experiment>[]>(
     () => [
       {
         key: 'name',
         title: '名称',
         sort: (a, b) => a.name.localeCompare(b.name, 'zh-Hans'),
-        render: (e) => <span className="font-medium text-fg-strong">{e.name}</span>,
+        render: (e) => {
+          const agent = agentNames?.get(e.id);
+          return (
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium text-fg-strong">{e.name}</span>
+              {agent && <AgentBadge name={agent} />}
+            </span>
+          );
+        },
       },
       {
         key: 'type',
@@ -55,7 +66,7 @@ function ExperimentTableComp({ experiments, onRowClick }: ExperimentTableProps):
         render: (e) => <span className="pp-num text-fg-muted">{format(new Date(e.created_at), 'yyyy-MM-dd HH:mm')}</span>,
       },
     ],
-    [],
+    [agentNames],
   );
 
   return (

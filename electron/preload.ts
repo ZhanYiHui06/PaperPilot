@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { IPC_CHANNELS } from '../shared/types';
+import type { AgentConfig, ChangeLogEntry, ExternalChange } from '../shared/types';
 import type { McpLaunch } from '../shared/mcpClientConfig';
 import type {
   Project,
@@ -280,6 +281,23 @@ const api = {
   mcp: {
     /** How agent clients start PaperPilot's MCP server on this machine. */
     getLaunch: (): Promise<McpLaunch> => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_LAUNCH),
+    getConfig: (): Promise<AgentConfig> => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_CONFIG),
+    setAllowWrites: (allow: boolean): Promise<AgentConfig> =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_SET_ALLOW_WRITES, allow),
+    /** The project's change log, newest first (people and agents). */
+    listActivity: (projectId: string): Promise<ChangeLogEntry[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_LIST_ACTIVITY, projectId),
+    undoBatch: (batchId: string): Promise<number> => ipcRenderer.invoke(IPC_CHANNELS.MCP_UNDO_BATCH, batchId),
+    undoSession: (sessionId: string): Promise<number> =>
+      ipcRenderer.invoke(IPC_CHANNELS.MCP_UNDO_SESSION, sessionId),
+    /** Another process (an agent) changed the database. Returns an unsubscribe function. */
+    onExternalChange: (callback: (changes: ExternalChange[]) => void): (() => void) => {
+      const handler = (_e: unknown, changes: ExternalChange[]): void => callback(changes);
+      ipcRenderer.on(IPC_CHANNELS.DB_EXTERNAL_CHANGE, handler);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.DB_EXTERNAL_CHANGE, handler);
+      };
+    },
   },
   window: {
     /** 'darwin' | 'win32' | 'linux' — the title bar reserves room for native controls. */

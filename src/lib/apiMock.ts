@@ -44,6 +44,9 @@ import {
   type ProgressPlan,
 } from '@shared/progressFlow';
 
+/** Settings > Agent 接入 write switch in the browser preview. */
+let mockAgentWrites = false;
+
 const STORAGE_KEY = 'paperpilot-mock-db';
 
 /** One file inside the virtual LaTeX project tree. Binary files store base64 in `content`. */
@@ -842,6 +845,15 @@ export function injectApiMockIfMissing(): void {
           script: '/Applications/PaperPilot.app/Contents/Resources/app.asar/out/main/mcp.js',
           dbPath: '~/Library/Application Support/PaperPilot/paperpilot.db',
         }),
+        getConfig: async () => ({ allow_writes: mockAgentWrites, updated_at: null }),
+        setAllowWrites: async (allow: boolean) => {
+          mockAgentWrites = allow;
+          return { allow_writes: allow, updated_at: null };
+        },
+        listActivity: async () => [],
+        undoBatch: async () => 0,
+        undoSession: async () => 0,
+        onExternalChange: () => () => {},
       },
       window: {
         platform: 'web',

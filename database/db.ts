@@ -14,6 +14,7 @@ import type {
   Email,
   ProgressFlowResult,
   ProjectPhase,
+  AgentConfig,
   ChangeActor,
   ChangeLogEntry,
 } from '../shared/types';
@@ -23,6 +24,7 @@ import {
   normalizeExperimentStatus,
 } from '../shared/experimentStatus';
 import {
+  PHASE_LABELS,
   planAdvance,
   planBranch,
   planEndFlow,
@@ -72,7 +74,7 @@ function mapProject(row: Record<string, unknown>): Project {
  * open the same file (the MCP server) compare against it and refuse to write
  * to a database whose version they do not know.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface InitDatabaseOptions {
   /** Absolute path of the SQLite file. */
@@ -262,6 +264,15 @@ export function initDatabase(options: InitDatabaseOptions): void {
   // Migration (schema 1): experiment status becomes one of four values.
   migrateExperimentStatuses(db);
 
+  // Migration (schema 2): change_log.batch_id groups the rows of one action for undo.
+  const changeLogCols = db.prepare('PRAGMA table_info(change_log)').all() as { name: string }[];
+  if (!changeLogCols.some((c) => c.name === 'batch_id')) {
+    db.exec('ALTER TABLE change_log ADD COLUMN batch_id TEXT');
+  }
+  db.exec('UPDATE change_log SET batch_id = CAST(id AS TEXT) WHERE batch_id IS NULL');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_change_log_batch ON change_log(batch_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_change_log_session ON change_log(session_id)');
+
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
 
@@ -292,6 +303,20 @@ function cleanupDuplicateEmails(database: Database.Database): void {
 
 export const HUMAN_ACTOR: ChangeActor = { kind: 'human' };
 
+// Rows logged inside one inBatch() call share a batch_id; nested calls join the
+// outer batch, so applying an agent record and the change it makes are one batch.
+let currentBatch: string | null = null;
+
+export function inBatch<T>(fn: (batchId: string) => T): T {
+  if (currentBatch) return fn(currentBatch);
+  currentBatch = crypto.randomUUID();
+  try {
+    return fn(currentBatch);
+  } finally {
+    currentBatch = null;
+  }
+}
+
 function logChange(
   actor: ChangeActor,
   entity: ChangeLogEntry['entity'],
@@ -300,11 +325,11 @@ function logChange(
   op: ChangeLogEntry['op'],
   before: Record<string, unknown> | null | undefined,
   after: Record<string, unknown> | null | undefined,
-): void {
-  getDatabase()
+): number {
+  const result = getDatabase()
     .prepare(
-      `INSERT INTO change_log (actor_kind, actor_name, session_id, tool, entity, entity_id, project_id, op, before_json, after_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO change_log (actor_kind, actor_name, session_id, tool, entity, entity_id, project_id, op, before_json, after_json, batch_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       actor.kind,
@@ -317,7 +342,9 @@ function logChange(
       op,
       before ? JSON.stringify(before) : null,
       after ? JSON.stringify(after) : null,
+      currentBatch ?? crypto.randomUUID(),
     );
+  return Number(result.lastInsertRowid);
 }
 
 /** Newest first. */
@@ -325,6 +352,183 @@ export function listChangeLog(projectId: string, limit = 100): ChangeLogEntry[] 
   return getDatabase()
     .prepare('SELECT * FROM change_log WHERE project_id = ? ORDER BY id DESC LIMIT ?')
     .all(projectId, limit) as ChangeLogEntry[];
+}
+
+/** Every change since the given change_log id, oldest first (for the app's watcher). */
+export function listChangeLogSince(afterId: number, limit = 500): ChangeLogEntry[] {
+  return getDatabase()
+    .prepare('SELECT * FROM change_log WHERE id > ? ORDER BY id LIMIT ?')
+    .all(afterId, limit) as ChangeLogEntry[];
+}
+
+export function maxChangeLogId(): number {
+  const row = getDatabase().prepare('SELECT MAX(id) AS id FROM change_log').get() as { id: number | null };
+  return row.id ?? 0;
+}
+
+/** Changes when another connection commits; cheap enough to poll. */
+export function getDataVersion(): number {
+  return getDatabase().pragma('data_version', { simple: true }) as number;
+}
+
+// ============ Agent access ============
+
+/** Off unless the user turned it on in Settings. */
+export function getAgentConfig(): AgentConfig {
+  const row = getDatabase().prepare("SELECT * FROM agent_config WHERE id = 'default'").get() as
+    | { allow_writes: number; updated_at: string }
+    | undefined;
+  return { allow_writes: row?.allow_writes === 1, updated_at: row?.updated_at ?? null };
+}
+
+export function setAgentWritesAllowed(allow: boolean): AgentConfig {
+  getDatabase()
+    .prepare(
+      `INSERT INTO agent_config (id, allow_writes, updated_at) VALUES ('default', ?, datetime('now', 'localtime'))
+       ON CONFLICT(id) DO UPDATE SET allow_writes = excluded.allow_writes, updated_at = excluded.updated_at`,
+    )
+    .run(allow ? 1 : 0);
+  return getAgentConfig();
+}
+
+/**
+ * Run fn with writes allowed on a connection opened with query_only (the MCP
+ * server keeps reads on a read-only connection and lifts it only for a write).
+ */
+export function withWritable<T>(fn: () => T): T {
+  const database = getDatabase();
+  const wasQueryOnly = database.pragma('query_only', { simple: true }) === 1;
+  if (wasQueryOnly) database.pragma('query_only = OFF');
+  try {
+    return fn();
+  } finally {
+    if (wasQueryOnly) database.pragma('query_only = ON');
+  }
+}
+
+export function findAppliedRecord(recordId: string): { op: string; entity_id: string | null } | null {
+  return (
+    (getDatabase()
+      .prepare('SELECT op, entity_id FROM inbox_applied WHERE record_id = ?')
+      .get(recordId) as { op: string; entity_id: string | null } | undefined) ?? null
+  );
+}
+
+export function markRecordApplied(recordId: string, op: string, entityId: string | null, batchId: string): void {
+  getDatabase()
+    .prepare('INSERT INTO inbox_applied (record_id, op, entity_id, batch_id) VALUES (?, ?, ?, ?)')
+    .run(recordId, op, entityId, batchId);
+}
+
+// ============ Undo ============
+// Undo writes each row's before back, newest change first, but only while the
+// row still equals what the change left behind. If anyone changed it since, the
+// whole undo is refused and nothing is written: it never overwrites later work.
+
+const ENTITY_TABLES: Record<ChangeLogEntry['entity'], string> = {
+  experiment: 'experiments',
+  progress_node: 'progress_nodes',
+  project: 'projects',
+};
+
+/** Raised when a row changed after the change being undone. */
+export class UndoConflictError extends Error {
+  constructor(
+    readonly entity: ChangeLogEntry['entity'],
+    readonly entityId: string,
+    readonly label: string,
+  ) {
+    super(`「${label}」在这次改动之后又被修改过，不能撤销。请先撤销它之后的改动，或手动改回。`);
+    this.name = 'UndoConflictError';
+  }
+}
+
+function rowLabel(entity: ChangeLogEntry['entity'], row: Record<string, unknown> | null): string {
+  if (!row) return entity;
+  if (entity === 'experiment') return String(row.name ?? '实验');
+  if (entity === 'project') return String(row.title ?? '项目');
+  const phase = String(row.phase ?? '');
+  return String(row.label ?? PHASE_LABELS[phase as ProjectPhase] ?? phase);
+}
+
+function sameRow(current: Record<string, unknown>, expected: Record<string, unknown>): boolean {
+  return Object.keys(expected).every((k) => JSON.stringify(current[k] ?? null) === JSON.stringify(expected[k] ?? null));
+}
+
+function revertEntry(entry: ChangeLogEntry, actor: ChangeActor): void {
+  const database = getDatabase();
+  const table = ENTITY_TABLES[entry.entity];
+  const columns = new Set(
+    (database.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name),
+  );
+  const before = entry.before_json ? (JSON.parse(entry.before_json) as Record<string, unknown>) : null;
+  const after = entry.after_json ? (JSON.parse(entry.after_json) as Record<string, unknown>) : null;
+  const select = (): Record<string, unknown> | null =>
+    (database.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(entry.entity_id) as Record<string, unknown>) ?? null;
+  const current = select();
+
+  const unchanged = after ? current !== null && sameRow(current, after) : current === null;
+  if (!unchanged) throw new UndoConflictError(entry.entity, entry.entity_id, rowLabel(entry.entity, current ?? before));
+
+  if (entry.op === 'insert') {
+    database.prepare(`DELETE FROM ${table} WHERE id = ?`).run(entry.entity_id);
+  } else if (before) {
+    const keys = Object.keys(before).filter((k) => columns.has(k));
+    if (entry.op === 'delete') {
+      database
+        .prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
+        .run(...keys.map((k) => before[k] ?? null));
+    } else {
+      const sets = keys.filter((k) => k !== 'id');
+      database
+        .prepare(`UPDATE ${table} SET ${sets.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`)
+        .run(...sets.map((k) => before[k] ?? null), entry.entity_id);
+    }
+  }
+  const op: ChangeLogEntry['op'] = entry.op === 'insert' ? 'delete' : entry.op === 'delete' ? 'insert' : 'update';
+  const undoId = logChange(actor, entry.entity, entry.entity_id, entry.project_id, op, current, select());
+  database.prepare('UPDATE change_log SET reverted_by = ? WHERE id = ?').run(undoId, entry.id);
+}
+
+function revertBatches(batchIds: string[], actor: ChangeActor): number {
+  const database = getDatabase();
+  const run = database.transaction(() =>
+    inBatch(() => {
+      let reverted = 0;
+      for (const batchId of batchIds) {
+        const entries = database
+          .prepare('SELECT * FROM change_log WHERE batch_id = ? AND reverted_by IS NULL ORDER BY id DESC')
+          .all(batchId) as ChangeLogEntry[];
+        for (const entry of entries) {
+          revertEntry(entry, actor);
+          reverted++;
+        }
+      }
+      return reverted;
+    }),
+  );
+  return run.immediate();
+}
+
+/** Undo one action (all rows of its batch). Returns how many rows were restored. */
+export function undoBatch(batchId: string, actor: ChangeActor = HUMAN_ACTOR): number {
+  const reverted = revertBatches([batchId], actor);
+  if (reverted === 0) throw new Error('这次改动已经撤销过了');
+  return reverted;
+}
+
+/** Undo everything one agent session changed, newest first, all or nothing. */
+export function undoSession(sessionId: string, actor: ChangeActor = HUMAN_ACTOR): number {
+  const batches = getDatabase()
+    .prepare(
+      `SELECT batch_id FROM change_log WHERE session_id = ? AND reverted_by IS NULL
+       GROUP BY batch_id ORDER BY MAX(id) DESC`,
+    )
+    .all(sessionId) as { batch_id: string }[];
+  return revertBatches(
+    batches.map((b) => b.batch_id),
+    actor,
+  );
 }
 
 // Statuses were free text before schema 1. Map each to one of the four values
@@ -629,10 +833,12 @@ function runProgressAction(
   actor: ChangeActor,
 ): ProgressFlowResult {
   const db = getDatabase();
-  const run = db.transaction(() => {
-    if (!getProject(projectId)) throw new Error('项目不存在');
-    applyProgressPlan(projectId, makePlan(listProgressNodes(projectId)), actor);
-  });
+  const run = db.transaction(() =>
+    inBatch(() => {
+      if (!getProject(projectId)) throw new Error('项目不存在');
+      applyProgressPlan(projectId, makePlan(listProgressNodes(projectId)), actor);
+    }),
+  );
   run.immediate();
   return { nodes: listProgressNodes(projectId), project: getProject(projectId)! };
 }
@@ -801,6 +1007,27 @@ function mapExperiment(row: Record<string, unknown>): Experiment {
   };
 }
 
+// experiments.updated_at is the version agents pass back as expected_updated_at,
+// so it has millisecond precision and every write moves it strictly forward,
+// even two writes in the same millisecond. Local time, like the other columns.
+function localStamp(t: number): string {
+  const d = new Date(t);
+  const p = (n: number, w = 2): string => String(n).padStart(w, '0');
+  return (
+    `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ` +
+    `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`
+  );
+}
+
+function nextStamp(previous?: unknown): string {
+  let t = Date.now();
+  if (typeof previous === 'string') {
+    const prev = Date.parse(previous.replace(' ', 'T'));
+    if (!Number.isNaN(prev) && prev >= t) t = prev + 1;
+  }
+  return localStamp(t);
+}
+
 function selectExperimentRow(id: string): Record<string, unknown> | undefined {
   return getDatabase().prepare('SELECT * FROM experiments WHERE id = ?').get(id) as
     | Record<string, unknown>
@@ -833,26 +1060,29 @@ export function createExperiment(
   assertExperimentStatus(input.status);
   const db = getDatabase();
   const id = input.id ?? crypto.randomUUID();
-  const run = db.transaction(() => {
-    db.prepare(
-      `INSERT INTO experiments (id, project_id, name, experiment_type, dataset, model, hyperparameters, metrics, notes, status, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`,
-    ).run(
-      id,
-      input.project_id,
-      input.name,
-      input.experiment_type,
-      input.dataset ?? null,
-      input.model ?? null,
-      input.hyperparameters ? JSON.stringify(input.hyperparameters) : null,
-      input.metrics ? JSON.stringify(input.metrics) : null,
-      input.notes ?? null,
-      input.status ?? 'running',
-    );
-    const after = selectExperimentRow(id)!;
-    logChange(actor, 'experiment', id, after.project_id as string, 'insert', null, after);
-    return after;
-  });
+  const run = db.transaction(() =>
+    inBatch(() => {
+      db.prepare(
+        `INSERT INTO experiments (id, project_id, name, experiment_type, dataset, model, hyperparameters, metrics, notes, status, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        input.project_id,
+        input.name,
+        input.experiment_type,
+        input.dataset ?? null,
+        input.model ?? null,
+        input.hyperparameters ? JSON.stringify(input.hyperparameters) : null,
+        input.metrics ? JSON.stringify(input.metrics) : null,
+        input.notes ?? null,
+        input.status ?? 'running',
+        nextStamp(),
+      );
+      const after = selectExperimentRow(id)!;
+      logChange(actor, 'experiment', id, after.project_id as string, 'insert', null, after);
+      return after;
+    }),
+  );
   return mapExperiment(run.immediate());
 }
 
@@ -899,27 +1129,35 @@ export function updateExperiment(
     values.push(input.status);
   }
 
-  const run = db.transaction(() => {
-    const before = selectExperimentRow(id);
-    if (!before) throw new Error('实验不存在');
-    if (fields.length === 0) return before;
-    fields.push("updated_at = datetime('now', 'localtime')");
-    db.prepare(`UPDATE experiments SET ${fields.join(', ')} WHERE id = ?`).run(...values, id);
-    const after = selectExperimentRow(id)!;
-    logChange(actor, 'experiment', id, before.project_id as string, 'update', before, after);
-    return after;
-  });
+  const run = db.transaction(() =>
+    inBatch(() => {
+      const before = selectExperimentRow(id);
+      if (!before) throw new Error('实验不存在');
+      if (fields.length === 0) return before;
+      fields.push('updated_at = ?');
+      db.prepare(`UPDATE experiments SET ${fields.join(', ')} WHERE id = ?`).run(
+        ...values,
+        nextStamp(before.updated_at),
+        id,
+      );
+      const after = selectExperimentRow(id)!;
+      logChange(actor, 'experiment', id, before.project_id as string, 'update', before, after);
+      return after;
+    }),
+  );
   return mapExperiment(run.immediate());
 }
 
 export function deleteExperiment(id: string, actor: ChangeActor = HUMAN_ACTOR): void {
   const db = getDatabase();
-  const run = db.transaction(() => {
-    const before = selectExperimentRow(id);
-    if (!before) return;
-    db.prepare('DELETE FROM experiments WHERE id = ?').run(id);
-    logChange(actor, 'experiment', id, before.project_id as string, 'delete', before, null);
-  });
+  const run = db.transaction(() =>
+    inBatch(() => {
+      const before = selectExperimentRow(id);
+      if (!before) return;
+      db.prepare('DELETE FROM experiments WHERE id = ?').run(id);
+      logChange(actor, 'experiment', id, before.project_id as string, 'delete', before, null);
+    }),
+  );
   run.immediate();
 }
 

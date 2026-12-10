@@ -84,6 +84,27 @@ export interface ChangeLogEntry {
   after_json: string | null;
   /** The change_log id of the entry that undid this one. */
   reverted_by: number | null;
+  /** Rows changed by one action share it; undo works per batch. */
+  batch_id: string;
+}
+
+/** What the renderer is told about one change another process made. */
+export interface ExternalChange {
+  id: number;
+  actor_kind: ChangeActor['kind'];
+  actor_name: string | null;
+  tool: string | null;
+  entity: ChangeLogEntry['entity'];
+  entity_id: string;
+  project_id: string | null;
+  op: ChangeLogEntry['op'];
+  /** Experiment name, node label or project title, when known. */
+  label: string | null;
+}
+
+export interface AgentConfig {
+  allow_writes: boolean;
+  updated_at: string | null;
 }
 
 /** The graph and project after a progress flow action (advance, branch, go back, end). */
@@ -404,4 +425,11 @@ export const IPC_CHANNELS = {
   WINDOW_SET_THEME: 'window:setTheme',
 
   MCP_GET_LAUNCH: 'mcp:getLaunch',
+  MCP_GET_CONFIG: 'mcp:getConfig',
+  MCP_SET_ALLOW_WRITES: 'mcp:setAllowWrites',
+  MCP_LIST_ACTIVITY: 'mcp:listActivity',
+  MCP_UNDO_BATCH: 'mcp:undoBatch',
+  MCP_UNDO_SESSION: 'mcp:undoSession',
+  /** main → renderer: another process (an agent) committed changes. */
+  DB_EXTERNAL_CHANGE: 'db:externalChange',
 } as const;

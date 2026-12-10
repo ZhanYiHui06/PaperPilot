@@ -5,6 +5,9 @@ import { useParams } from 'react-router-dom';
 import type { Experiment, ExperimentType } from '@shared/types';
 import { Button, EmptyState, Page, Panel, SearchInput, Segmented, Select, Skeleton } from '@renderer/ui';
 import { useExperimentStore } from './store';
+import { useExternalChangeStore } from '@renderer/stores/externalChangeStore';
+import { useAgentActivity } from '@renderer/hooks/useAgentActivity';
+import { agentMarkedExperiments } from '@renderer/lib/agentActivity';
 import type { ExperimentViewMode } from './store';
 import { ExperimentTable } from './ExperimentTable';
 import { ExperimentCard } from './ExperimentCard';
@@ -40,6 +43,15 @@ function ExperimentManagerPageComp(): React.ReactElement {
   useEffect(() => {
     if (id) void loadExperiments(id);
   }, [id, loadExperiments]);
+
+  const { entries: activity } = useAgentActivity(id);
+  const agentNames = useMemo(() => agentMarkedExperiments(activity), [activity]);
+
+  const revision = useExternalChangeStore((s) => s.revision);
+  const refreshExperiments = useExperimentStore((s) => s.refreshExperiments);
+  useEffect(() => {
+    if (id && revision > 0) void refreshExperiments(id);
+  }, [id, revision, refreshExperiments]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), query ? SEARCH_DEBOUNCE_MS : 0);
@@ -111,7 +123,7 @@ function ExperimentManagerPageComp(): React.ReactElement {
       return (
         <Panel flush>
           <div className="overflow-hidden rounded-md">
-            <ExperimentTable experiments={filtered} onRowClick={selectExperiment} />
+            <ExperimentTable experiments={filtered} onRowClick={selectExperiment} agentNames={agentNames} />
           </div>
         </Panel>
       );
@@ -120,7 +132,13 @@ function ExperimentManagerPageComp(): React.ReactElement {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
         <AnimatePresence initial={false} mode="popLayout">
           {filtered.map((e, i) => (
-            <ExperimentCard key={e.id} experiment={e} index={i} onClick={selectExperiment} />
+            <ExperimentCard
+              key={e.id}
+              experiment={e}
+              index={i}
+              onClick={selectExperiment}
+              agentName={agentNames.get(e.id)}
+            />
           ))}
         </AnimatePresence>
       </div>

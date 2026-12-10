@@ -8,6 +8,7 @@ import { Button, EmptyState, Page } from '@renderer/ui';
 import { ProjectSidebar } from './ProjectSidebar';
 import { ProgressGraph } from './ProgressGraph';
 import { OverviewDashboard } from './OverviewDashboard';
+import { AgentActivityPanel } from './AgentActivityPanel';
 
 function DashboardPageComp(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
@@ -67,6 +68,7 @@ function DashboardPageComp(): React.ReactElement {
             {currentProject && (
               <>
                 <ProgressGraph projectId={id} targetVenue={currentProject.target_venue ?? null} />
+                <AgentActivityPanel projectId={id} />
                 <OverviewDashboard projectId={id} />
               </>
             )}
