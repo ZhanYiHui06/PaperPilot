@@ -66,13 +66,13 @@ afterEach(() => {
 describe('explainSshFailure', () => {
   it('names the usual ssh problems in plain words', async () => {
     const { explainSshFailure } = await import('../remote/ssh');
-    expect(explainSshFailure(255, 'Host key verification failed.', 'python3')).toContain('主机指纹');
+    expect(explainSshFailure(255, 'Host key verification failed.', 'python3')).toContain('指纹');
     expect(explainSshFailure(255, 'me@h: Permission denied (publickey).', 'python3')).toContain('免密');
     expect(explainSshFailure(255, 'ssh: connect to host h port 22: Connection timed out', 'python3')).toContain('超时');
     expect(explainSshFailure(127, 'bash: python3.11: command not found', 'python3.11')).toContain('找不到 python3.11');
     expect(
       explainSshFailure(2, "python3: can't open file '/home/me/.paperpilot/bin/pp-outbox': [Errno 2] No such file", 'python3'),
-    ).toContain('还没安装');
+    ).toContain('未安装');
   });
 });
 
@@ -123,13 +123,13 @@ describe.skipIf(!python || !posix)('over (fake) ssh', () => {
   it('turns ssh failures into readable errors, and sync records them', async () => {
     const ssh = await import('../remote/ssh');
     await expect(ssh.installTool(server({ ssh_target: 'unknown-host' }), { sshCommand: fakeSsh })).rejects.toThrow(
-      '找不到这台主机',
+      '找不到主机',
     );
     await expect(ssh.runSsh(server({ ssh_target: 'locked' }), 'true', { sshCommand: fakeSsh })).rejects.toThrow('免密');
     await expect(ssh.runSsh(server(), 'true', { sshCommand: join(dir, 'no-such-ssh') })).rejects.toThrow('找不到 ssh');
     await expect(ssh.runSsh(server(), 'sleep 5', { sshCommand: fakeSsh, timeoutMs: 200 })).rejects.toThrow('超时');
     // Not installed yet.
-    await expect(ssh.sshTransport(server(), { sshCommand: fakeSsh }).run('_export')).rejects.toThrow('还没安装');
+    await expect(ssh.sshTransport(server(), { sshCommand: fakeSsh }).run('_export')).rejects.toThrow('未安装');
   });
 
   it('refuses unsafe targets before spawning anything', async () => {

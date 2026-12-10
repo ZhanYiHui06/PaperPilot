@@ -67,7 +67,7 @@ export function McpSection(): React.ReactElement {
       loading={!launch || !config}
       description={
         <>
-          让 Claude Code、Cursor 等 AI agent 通过 MCP 读取和更新这里的项目、实验和投稿进度。服务在本机运行，数据不会离开这台电脑。
+          让 Claude Code、Cursor 等 agent 读写项目和实验。只在本机运行。
         </>
       }
     >
@@ -77,7 +77,7 @@ export function McpSection(): React.ReactElement {
             允许 agent 写入
           </label>
           <p className="m-0 mt-0.5 max-w-[56ch] text-caption text-fg-muted">
-            打开后，agent 可以新建和更新实验、推进投稿进度，但不能删除任何内容，也不能标记录用或拒稿。每处改动都会标出来，可以在项目概览里撤销。关闭后立即生效。
+            可新建、更新实验和推进进度，不能删除。改动可在概览里撤销。
           </p>
         </div>
         <Switch

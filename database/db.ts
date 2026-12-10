@@ -452,7 +452,7 @@ export class UndoConflictError extends Error {
     readonly entityId: string,
     readonly label: string,
   ) {
-    super(`「${label}」在这次改动之后又被修改过，不能撤销。请先撤销它之后的改动，或手动改回。`);
+    super(`「${label}」在这次改动之后又被改过，无法撤销。`);
     this.name = 'UndoConflictError';
   }
 }

@@ -35,7 +35,7 @@ export interface OutboxTransport {
 export function checkSshTarget(target: string): string {
   const t = target.trim();
   if (!/^[A-Za-z0-9_.@\-[\]:%]+$/.test(t) || t.startsWith('-')) {
-    throw new Error('SSH 主机只能是 ~/.ssh/config 里的别名，或 user@host 这样的地址，不能有空格，也不能以 - 开头。');
+    throw new Error('SSH 主机格式不对，应为别名或 user@host。');
   }
   return t;
 }
@@ -44,7 +44,7 @@ export function checkSshTarget(target: string): string {
 export function checkPython(python: string | undefined): string {
   const p = (python ?? 'python3').trim() || 'python3';
   if (!/^[A-Za-z0-9_./~+-]+$/.test(p) || p.startsWith('-')) {
-    throw new Error('Python 命令只能是 python3 或一个路径，例如 /opt/conda/bin/python。');
+    throw new Error('Python 命令应为 python3 或一个路径。');
   }
   return p;
 }
@@ -88,7 +88,7 @@ export function getRemoteServer(id: string): RemoteServer | null {
 
 export function saveRemoteServer(input: RemoteServerInput, id?: string): RemoteServer {
   const name = input.name.trim();
-  if (!name || name.length > 60) throw new Error('名称不能为空，最多 60 个字符。');
+  if (!name || name.length > 60) throw new Error('名称需为 1–60 个字符。');
   const target = checkSshTarget(input.ssh_target);
   const python = checkPython(input.python);
   const projects = [...new Set(input.project_ids)].filter((p) => getProject(p));
@@ -188,12 +188,12 @@ export function resolveRemoteConflict(recordId: string, choice: 'remote' | 'loca
   const row = db.prepare("SELECT * FROM remote_conflicts WHERE record_id = ? AND status = 'open'").get(recordId) as
     | { record_json: string; experiment_id: string | null }
     | undefined;
-  if (!row) throw new Error('这条冲突已经处理过了');
+  if (!row) throw new Error('这条冲突已处理');
   let status: RemoteConflict['status'] = 'discarded';
   if (choice === 'remote') {
     const record = JSON.parse(row.record_json) as Record<string, unknown>;
     const current = row.experiment_id ? getExperiment(row.experiment_id) : null;
-    if (!current) throw new Error('这个实验已经不存在了，只能保留 PaperPilot 的版本');
+    if (!current) throw new Error('实验已删除，只能保留本地');
     delete record.base_record_id;
     record.base_updated_at = current.updated_at;
     applyRecord(record);
@@ -218,10 +218,10 @@ function parseExport(stdout: string): { records: ExportedRecord[]; toolVersion: 
   try {
     data = JSON.parse(stdout);
   } catch {
-    throw new Error('服务器上的 pp-outbox 返回了无法识别的内容。请在设置里重新安装。');
+    throw new Error('服务器返回内容无法识别，请重新安装工具。');
   }
   const records = (data as { records?: unknown })?.records;
-  if (!Array.isArray(records)) throw new Error('服务器上的 pp-outbox 返回了无法识别的内容。请在设置里重新安装。');
+  if (!Array.isArray(records)) throw new Error('服务器返回内容无法识别，请重新安装工具。');
   const version = (data as { tool_version?: unknown }).tool_version;
   return {
     records: records
@@ -307,7 +307,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
         .prepare("SELECT status FROM remote_conflicts WHERE record_id = ?")
         .get(record.record_id) as { status: string } | undefined;
       if (open?.status === 'open') {
-        held.push({ name, reason: '和 PaperPilot 里的改动冲突，等用户处理' });
+        held.push({ name, reason: '与本地改动冲突，待处理' });
         result.held++;
         continue;
       }
@@ -326,7 +326,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
 
       const project = targetProject(record);
       if (project && !bound.has(project)) {
-        reject(`这台服务器没有绑定这个项目（${project}），请在 PaperPilot 的「设置 → 远程服务器」里绑定后重试。`);
+        reject(`服务器没有绑定这个项目（${project}）`);
         continue;
       }
 
@@ -341,7 +341,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
             `INSERT OR IGNORE INTO remote_conflicts (record_id, server_id, file_name, experiment_id, project_id, record_json)
              VALUES (?, ?, ?, ?, ?, ?)`,
           ).run(record.record_id, server.id, name, e.current.id, e.current.project_id, JSON.stringify(record));
-          held.push({ name, reason: '和 PaperPilot 里的改动冲突，等用户处理' });
+          held.push({ name, reason: '与本地改动冲突，待处理' });
           result.held++;
         } else if (e instanceof RecordError) {
           reject(e.message);
@@ -361,7 +361,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
     try {
       await transport.run('_manifest', JSON.stringify(buildManifest(server)));
     } catch (e) {
-      result.error = `没能把项目快照推到服务器：${e instanceof Error ? e.message : String(e)}`;
+      result.error = `推送项目快照失败：${e instanceof Error ? e.message : String(e)}`;
     }
   }
 
@@ -371,7 +371,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
     .all(server.id) as { record_id: string; file_name: string; status: string }[];
   for (const r of resolved) {
     if (r.status === 'applied') done.push(r.file_name);
-    else rejected.push({ name: r.file_name, reason: '用户在 PaperPilot 里选择保留本地版本，这条改动没有导入。' });
+    else rejected.push({ name: r.file_name, reason: '用户选择保留本地版本' });
   }
 
   if (done.length || rejected.length || held.length) {
@@ -382,7 +382,7 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
     } catch (e) {
       // Applied records are safe: next sync sees them again, finds them in
       // inbox_applied and acks them then.
-      result.error ??= `已导入，但没能通知服务器：${e instanceof Error ? e.message : String(e)}`;
+      result.error ??= `已导入，但通知服务器失败：${e instanceof Error ? e.message : String(e)}`;
     }
   }
 

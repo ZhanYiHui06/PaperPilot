@@ -95,10 +95,10 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
     setBusy(c.record_id);
     try {
       await window.api.remote.resolveConflict(c.record_id, choice);
-      toast.success({ title: choice === 'remote' ? `已采用 ${c.server_name} 的改动` : '已保留 PaperPilot 里的版本' });
+      toast.success({ title: choice === 'remote' ? `已采用 ${c.server_name} 的版本` : '已保留本地版本' });
       setOpen(null);
     } catch (e) {
-      toast.error({ title: '没有处理成功', description: ipcErrorMessage(e) });
+      toast.error({ title: '处理失败', description: ipcErrorMessage(e) });
     } finally {
       setBusy(null);
       bump();
@@ -131,9 +131,9 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
             <li key={c.record_id} className="flex items-center gap-3 border-b border-hairline px-4 py-2.5 last:border-b-0">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-body text-fg-strong">
-                  {c.server_name} 想修改实验「{exp?.name ?? '已删除的实验'}」的{summary(rows) || '内容'}
+                  {c.server_name} 修改了「{exp?.name ?? '已删除的实验'}」的{summary(rows) || '内容'}
                 </div>
-                <div className="truncate text-caption text-fg-subtle">这个实验在服务器读取之后被改过，先暂存，等你决定</div>
+                <div className="truncate text-caption text-fg-subtle">本机也改过，请选择保留哪边</div>
               </div>
               <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => setOpen(c)}>
                 对比
@@ -147,12 +147,12 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
         onClose={() => setOpen(null)}
         size="lg"
         title={`实验「${openExp?.name ?? '已删除的实验'}」`}
-        description={open ? `${open.server_name} 的改动和 PaperPilot 里现在的内容冲突。选一边保留。` : undefined}
+        description={open ? '两边都改过，选一边保留' : undefined}
         footer={
           open && (
             <>
               <Button disabled={busy !== null} loading={busy === open.record_id} onClick={() => void resolve(open, 'local')}>
-                保留 PaperPilot 的
+                保留本地
               </Button>
               <Button
                 variant="primary"
@@ -160,7 +160,7 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
                 loading={busy === open.record_id}
                 onClick={() => void resolve(open, 'remote')}
               >
-                采用 {open.server_name} 的
+                采用 {open.server_name}
               </Button>
             </>
           )
@@ -168,8 +168,8 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
       >
         <div className="grid grid-cols-[88px_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 text-body">
           <div />
-          <div className="text-caption font-medium text-fg-muted">PaperPilot 现在</div>
-          <div className="text-caption font-medium text-fg-muted">{open?.server_name} 的改动</div>
+          <div className="text-caption font-medium text-fg-muted">本地</div>
+          <div className="text-caption font-medium text-fg-muted">{open?.server_name}</div>
           {openRows.map((r) => (
             <div key={r.label} className="contents">
               <div className="pt-1.5 text-caption text-fg-muted">{r.label}</div>
@@ -182,9 +182,6 @@ function RemoteConflictsPanelComp({ projectId }: { projectId: string }): React.R
             </div>
           ))}
         </div>
-        <p className="m-0 mt-4 text-caption text-fg-muted">
-          采用服务器的改动只会改上面这几项，其他内容保持 PaperPilot 里的样子，之后也可以在「Agent 改动」里撤销。
-        </p>
       </Dialog>
     </Panel>
   );

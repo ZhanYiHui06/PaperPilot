@@ -18,24 +18,24 @@ function ago(ts: string | null): string {
 export function describeSync(r: RemoteSyncResult): string {
   const parts: string[] = [];
   if (r.applied) parts.push(`导入 ${r.applied} 条`);
-  if (r.held) parts.push(`${r.held} 条有冲突，等你处理`);
-  if (r.rejected) parts.push(`${r.rejected} 条格式不对，已退回`);
-  if (r.paused) parts.push(`${r.paused} 条因「允许 agent 写入」关闭而留在服务器上`);
-  if (r.waiting_newer) parts.push(`${r.waiting_newer} 条需要更新 PaperPilot 才能导入`);
-  return parts.length ? parts.join('，') : '没有新的改动';
+  if (r.held) parts.push(`${r.held} 条冲突待处理`);
+  if (r.rejected) parts.push(`${r.rejected} 条格式错误`);
+  if (r.paused) parts.push(`${r.paused} 条未导入（agent 写入已关闭）`);
+  if (r.waiting_newer) parts.push(`${r.waiting_newer} 条需新版 PaperPilot`);
+  return parts.length ? parts.join('，') : '没有新改动';
 }
 
 /** Commands to run on the server so its agent can record into the outbox. */
 function agentSnippet(server: RemoteServer): string {
   const py = server.python;
   return [
-    '# Claude Code（在服务器上运行一次）',
+    '# Claude Code',
     `claude mcp add --transport stdio --scope user paperpilot-outbox -- ${py} ~/.paperpilot/bin/pp-outbox mcp`,
     '',
-    '# 其他支持 MCP 的 agent：stdio 服务器，命令如下',
+    '# 其他 MCP 客户端（stdio）',
     `${py} ~/.paperpilot/bin/pp-outbox mcp`,
     '',
-    '# 训练脚本里也可以直接记录结果',
+    '# 训练脚本',
     `${py} ~/.paperpilot/bin/pp-outbox add-result --experiment <实验ID> --method Ours --metrics "Acc=91.2,F1=88.0"`,
   ].join('\n');
 }
@@ -102,7 +102,7 @@ function ServerDialog({
       onClose={onClose}
       dismissible={false}
       title={initial ? '编辑远程服务器' : '添加远程服务器'}
-      description="PaperPilot 用这台电脑上的 ssh 免密登录服务器，不保存任何密码。"
+      description="通过本机 SSH 免密登录，不保存密码。"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -120,13 +120,13 @@ function ServerDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label="名称" required hint="显示为改动的来源，例如 gpu01。">
+        <Field label="名称" required hint="显示为改动来源">
           {(id) => <Input id={id} value={form.name} maxLength={60} onChange={(e) => set('name', e.target.value)} />}
         </Field>
         <Field
           label="SSH 主机"
           required
-          hint="~/.ssh/config 里的别名，或 user@host。跳板机、端口等请写在 ~/.ssh/config 里。"
+          hint="~/.ssh/config 里的别名，或 user@host"
         >
           {(id) => (
             <Input
@@ -138,7 +138,7 @@ function ServerDialog({
             />
           )}
         </Field>
-        <Field label="Python 命令" hint="服务器上的 Python 3.6 或更新版本。">
+        <Field label="Python 命令" hint="需要 3.6 以上">
           {(id) => (
             <Input
               id={id}
@@ -152,7 +152,7 @@ function ServerDialog({
         <div className="flex flex-col gap-1.5">
           <div className="text-body font-medium text-fg">允许写入的项目</div>
           <p className="m-0 text-caption text-fg-muted">
-            服务器只能看到这些项目和其中实验的名称与 ID，也只能往这些项目里写。
+            服务器只能看到、写入这些项目
           </p>
           <div className="mt-1 flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-sm border border-hairline p-2.5">
             {projects.length === 0 ? (
@@ -176,7 +176,7 @@ function ServerDialog({
               推送项目快照
             </label>
             <p className="m-0 mt-0.5 max-w-[48ch] text-caption text-fg-muted">
-              每次同步后把上面项目的名称、实验名称和 ID 发到服务器，agent 才能找到要更新的实验。不含结果、笔记或邮件。
+              把项目和实验的名称、ID 发到服务器，不含结果和笔记
             </p>
           </div>
           <Switch id="remote-manifest" checked={form.push_manifest !== false} onChange={(v) => set('push_manifest', v)} />
@@ -186,7 +186,7 @@ function ServerDialog({
             <label htmlFor="remote-enabled" className="text-body font-medium text-fg">
               自动同步
             </label>
-            <p className="m-0 mt-0.5 text-caption text-fg-muted">打开 PaperPilot 时和之后每 5 分钟同步一次。</p>
+            <p className="m-0 mt-0.5 text-caption text-fg-muted">启动时及每 5 分钟</p>
           </div>
           <Switch id="remote-enabled" checked={form.enabled !== false} onChange={(v) => set('enabled', v)} />
         </div>
@@ -219,8 +219,8 @@ function ServerRow({
     setBusy('install');
     try {
       const { version, result } = await window.api.remote.install(server.id);
-      if (result.error) toast.error({ title: `已安装 pp-outbox ${version}，但同步失败`, description: result.error });
-      else toast.success({ title: `已在 ${server.name} 上安装 pp-outbox ${version}`, description: describeSync(result) });
+      if (result.error) toast.error({ title: `已安装，但同步失败`, description: result.error });
+      else toast.success({ title: `已安装到 ${server.name}`, description: describeSync(result) });
       setShowAgent(true);
     } catch (e) {
       toast.error({ title: '安装失败', description: ipcErrorMessage(e) });
@@ -249,7 +249,7 @@ function ServerRow({
   const remove = async (): Promise<void> => {
     const ok = await confirm({
       title: `解绑 ${server.name}？`,
-      description: '已经导入的改动会保留，仍可撤销。服务器上的 pp-outbox 和未导入的记录不会被删除，之后重新绑定还能继续导入。',
+      description: '已导入的改动会保留。',
       confirmText: '解绑',
       danger: true,
     });
@@ -275,7 +275,7 @@ function ServerRow({
   const projects = server.project_ids.map((id) => projectNames.get(id)).filter(Boolean);
 
   let status: React.ReactNode;
-  if (!server.installed_version) status = <span className="text-fg-muted">还没安装 pp-outbox</span>;
+  if (!server.installed_version) status = <span className="text-fg-muted">未安装工具</span>;
   else if (server.last_error) status = <span className="text-danger">{server.last_error}</span>;
   else if (server.last_sync_at) status = <span>上次同步 {ago(server.last_sync_at)}</span>;
   else status = <span>还没同步过</span>;
@@ -294,12 +294,12 @@ function ServerRow({
             {outdated && <Badge tone="warning">工具有更新</Badge>}
           </div>
           <div className="mt-0.5 truncate text-caption text-fg-muted">
-            {projects.length ? `项目：${projects.join('、')}` : '还没选项目，服务器写不进任何项目'}
+            {projects.length ? `项目：${projects.join('、')}` : '未选项目'}
           </div>
           <div className="mt-0.5 text-caption text-fg-subtle">
             {status}
             {server.waiting_newer > 0 && (
-              <span className="text-warning"> · {server.waiting_newer} 条记录需要更新 PaperPilot 才能导入</span>
+              <span className="text-warning"> · {server.waiting_newer} 条需新版 PaperPilot</span>
             )}
           </div>
         </div>
@@ -320,7 +320,7 @@ function ServerRow({
               ...(server.installed_version
                 ? [
                     { key: 'reinstall', label: '重新安装工具', icon: <Download />, onSelect: () => void install() },
-                    { key: 'agent', label: showAgent ? '收起 agent 配置' : '在服务器上接入 agent', icon: <Copy />, onSelect: () => setShowAgent((v) => !v) },
+                    { key: 'agent', label: showAgent ? '收起 agent 配置' : 'agent 配置', icon: <Copy />, onSelect: () => setShowAgent((v) => !v) },
                   ]
                 : []),
               { key: 'delete', label: '解绑', icon: <Trash2 />, danger: true, onSelect: () => void remove() },
@@ -331,7 +331,7 @@ function ServerRow({
       {showAgent && server.installed_version && (
         <div className="mt-3 ml-10">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-caption text-fg-muted">在服务器上运行，让那里的 agent 把实验记到 PaperPilot：</span>
+            <span className="text-caption text-fg-muted">在服务器上运行：</span>
             <Button size="sm" variant="ghost" icon={copied ? <Check /> : <Copy />} onClick={() => void copy()}>
               {copied ? '已复制' : '复制'}
             </Button>
@@ -384,8 +384,7 @@ export function RemoteServersSection(): React.ReactElement {
       loading={servers === null}
       description={
         <>
-          在 GPU 服务器上跑实验时，那里的 agent 或训练脚本可以把实验记进服务器上的 pp-outbox，PaperPilot 再通过你自己的 SSH
-          取回来。不经过任何第三方服务器。导入的改动和本机 agent 一样会标出来，可以撤销；「允许 agent 写入」关闭时不会导入。
+          让 GPU 服务器上的 agent 和训练脚本记录实验，经你的 SSH 同步回来，不经第三方。
         </>
       }
       footer={
@@ -402,7 +401,7 @@ export function RemoteServersSection(): React.ReactElement {
       }
     >
       {servers && servers.length === 0 ? (
-        <p className="m-0 text-caption text-fg-subtle">还没有绑定服务器。</p>
+        <p className="m-0 text-caption text-fg-subtle">还没有服务器</p>
       ) : (
         <ul className="m-0 -my-3 list-none p-0">
           {servers?.map((s) => (
@@ -427,7 +426,7 @@ export function RemoteServersSection(): React.ReactElement {
         onSaved={(saved, isNew) => {
           setDialogOpen(false);
           void load();
-          if (isNew) toast.success({ title: `已添加 ${saved.name}`, description: '下一步：点「安装工具」把 pp-outbox 装到服务器上。' });
+          if (isNew) toast.success({ title: `已添加 ${saved.name}`, description: '下一步：安装工具' });
         }}
       />
     </SettingsSection>
