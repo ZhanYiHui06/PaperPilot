@@ -9,5 +9,6 @@ export { Dialog, ConfirmHost, confirm } from './Dialog';
 export { Menu, ContextMenu, Tooltip, TooltipProvider, Popover, type MenuItemSpec } from './Overlay';
 export { toast, ToastHost } from './Toast';
 export { Panel, Card, PageHeader, EmptyState, Stat, PageScroll, Page } from './Layout';
-export { Badge, StatusDot, Kbd, Spinner, Skeleton, Markdown, type Tone } from './Display';
+export { Badge, StatusDot, Kbd, Spinner, Skeleton, type Tone } from './Display';
+export { Markdown } from './Markdown';
 export { Table, type Column } from './Table';
