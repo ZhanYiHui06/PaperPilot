@@ -182,3 +182,129 @@ describe('project phase follows the progress graph', () => {
     expect(dbModule.getProject(project.id)?.phase).toBe('accepted');
   });
 });
+
+describe('progress flow actions', () => {
+  const statusOf = (db: DbModule, projectId: string): string[] =>
+    db.listProgressNodes(projectId).map((n) => `${n.phase}:${n.status}`);
+
+  /** Walk the main path from 选题 to 已投稿. */
+  const walkToSubmitted = (db: DbModule, projectId: string): void => {
+    for (const phase of ['coding', 'experiment', 'writing', 'pending_submit', 'submitted'] as const) {
+      db.advanceProgress(projectId, phase);
+    }
+  };
+
+  it('advances to the next core phase and updates the project phase together', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+
+    const result = dbModule.advanceProgress(project.id, 'coding');
+
+    expect(result.nodes.slice(0, 2).map((n) => n.status)).toEqual(['done', 'in_progress']);
+    expect(result.project.phase).toBe('coding');
+    const stored = dbModule
+      .getDatabase()
+      .prepare('SELECT phase FROM projects WHERE id = ?')
+      .get(project.id) as { phase: string };
+    expect(stored.phase).toBe('coding');
+  });
+
+  it('refuses an illegal target and leaves the graph untouched', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    const before = statusOf(dbModule, project.id);
+
+    expect(() => dbModule!.advanceProgress(project.id, 'writing')).toThrow(/只能推进到：编码/);
+    expect(statusOf(dbModule, project.id)).toEqual(before);
+  });
+
+  it('appends post-submission phases and rolls back the whole action on failure', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    walkToSubmitted(dbModule, project.id);
+
+    const rejected = dbModule.advanceProgress(project.id, 'rejected');
+    const last = rejected.nodes[rejected.nodes.length - 1];
+    expect(last.phase).toBe('rejected');
+    expect(last.status).toBe('in_progress');
+    expect(last.order_index).toBe(6);
+    expect(rejected.project.phase).toBe('rejected');
+
+    // Terminal: nothing changes.
+    const before = statusOf(dbModule, project.id);
+    expect(() => dbModule!.advanceProgress(project.id, 'accepted')).toThrow(/终点/);
+    expect(statusOf(dbModule, project.id)).toEqual(before);
+  });
+
+  it('creates a resubmission branch only from a rejected node', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    expect(() => dbModule!.createProgressBranch(project.id, '转投', 'pending_submit')).toThrow(/被拒稿/);
+
+    walkToSubmitted(dbModule, project.id);
+    const rejected = dbModule.advanceProgress(project.id, 'rejected');
+    const rejectedNode = rejected.nodes.find((n) => n.phase === 'rejected')!;
+
+    const result = dbModule.createProgressBranch(project.id, '  转投 CVPR ', 'writing');
+    const branch = result.nodes.find((n) => n.parent_branch_id === rejectedNode.id)!;
+    expect(branch.label).toBe('转投 CVPR');
+    expect(branch.phase).toBe('writing');
+    expect(branch.status).toBe('in_progress');
+    expect(result.nodes.find((n) => n.id === rejectedNode.id)?.status).toBe('done');
+    expect(result.project.phase).toBe('writing');
+
+    // Advancing inside the branch appends to the branch, not the main path.
+    const next = dbModule.advanceProgress(project.id, 'pending_submit');
+    const created = next.nodes.find((n) => n.parent_branch_id === rejectedNode.id && n.phase === 'pending_submit');
+    expect(created?.order_index).toBe(1);
+  });
+
+  it('goes back on the main path, resetting core phases and removing dynamic ones', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    expect(() => dbModule!.goBackProgress(project.id)).toThrow(/第一个阶段/);
+
+    dbModule.advanceProgress(project.id, 'coding');
+    const back = dbModule.goBackProgress(project.id);
+    expect(back.nodes.slice(0, 2).map((n) => n.status)).toEqual(['in_progress', 'pending']);
+    expect(back.project.phase).toBe('ideation');
+
+    walkToSubmitted(dbModule, project.id);
+    dbModule.advanceProgress(project.id, 'pending_revise');
+    const undone = dbModule.goBackProgress(project.id);
+    expect(undone.nodes.some((n) => n.phase === 'pending_revise')).toBe(false);
+    expect(undone.nodes.find((n) => n.phase === 'submitted')?.status).toBe('in_progress');
+    expect(undone.project.phase).toBe('submitted');
+  });
+
+  it('goes back out of a branch to its rejected parent', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    walkToSubmitted(dbModule, project.id);
+    dbModule.advanceProgress(project.id, 'rejected');
+    dbModule.createProgressBranch(project.id, '转投', 'pending_submit');
+
+    const result = dbModule.goBackProgress(project.id);
+    expect(result.nodes.some((n) => n.parent_branch_id !== null)).toBe(false);
+    expect(result.nodes.find((n) => n.phase === 'rejected')?.status).toBe('in_progress');
+    expect(result.project.phase).toBe('rejected');
+  });
+
+  it('ends the flow by skipping the pending nodes after the current one', async () => {
+    dbModule = await initTestDb(userDataDir);
+    const project = dbModule.createProject({ title: 'P' });
+    dbModule.advanceProgress(project.id, 'coding');
+
+    const result = dbModule.endProgressFlow(project.id);
+    expect(result.nodes.map((n) => n.status)).toEqual([
+      'done', 'done', 'skipped', 'skipped', 'skipped', 'skipped',
+    ]);
+    expect(result.project.phase).toBe('coding');
+    expect(() => dbModule!.endProgressFlow(project.id)).toThrow(/没有进行中的阶段/);
+  });
+
+  it('refuses an unknown project', async () => {
+    dbModule = await initTestDb(userDataDir);
+    expect(() => dbModule!.advanceProgress('missing', 'coding')).toThrow(/项目不存在/);
+  });
+});

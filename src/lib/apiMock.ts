@@ -11,6 +11,8 @@ import type {
   CreateProjectInput,
   ProgressNode,
   CreateProgressNodeInput,
+  ProgressFlowResult,
+  ProjectPhase,
   CodeVersion,
   Experiment,
   LatexVersion,
@@ -34,6 +36,13 @@ import type {
   LatexEngineType,
   LatexFileNode,
 } from '@shared/types';
+import {
+  planAdvance,
+  planBranch,
+  planEndFlow,
+  planGoBack,
+  type ProgressPlan,
+} from '@shared/progressFlow';
 
 const STORAGE_KEY = 'paperpilot-mock-db';
 
@@ -213,6 +222,47 @@ export function injectApiMockIfMissing(): void {
 
     const persist = (): void => saveDB(state);
 
+    // ─── Progress flow: same shared plan as the main process ───
+    const runProgressAction = (
+      projectId: string,
+      makePlan: (nodes: ProgressNode[]) => ProgressPlan,
+    ): ProgressFlowResult => {
+      const project = state.projects.find((p) => p.id === projectId);
+      if (!project) throw new Error('项目不存在');
+      const plan = makePlan(state.progressNodes.filter((n) => n.project_id === projectId));
+      for (const m of plan.mutations) {
+        if (m.kind === 'setStatus') {
+          const node = state.progressNodes.find((n) => n.id === m.id);
+          if (node) Object.assign(node, { status: m.status, updated_at: nowISO() });
+        } else if (m.kind === 'delete') {
+          state.progressNodes = state.progressNodes.filter(
+            (n) => n.id !== m.id && n.parent_branch_id !== m.id,
+          );
+        } else {
+          state.progressNodes.push({
+            id: uuid(),
+            project_id: projectId,
+            phase: m.input.phase,
+            label: m.input.label,
+            status: m.input.status ?? 'pending',
+            order_index: m.input.order_index,
+            parent_branch_id: m.input.parent_branch_id ?? null,
+            created_at: nowISO(),
+            updated_at: nowISO(),
+          });
+        }
+      }
+      if (plan.projectPhase) {
+        project.phase = plan.projectPhase;
+        project.updated_at = nowISO();
+      }
+      persist();
+      return {
+        nodes: state.progressNodes.filter((n) => n.project_id === projectId),
+        project: { ...project },
+      };
+    };
+
     // ─── Virtual LaTeX file helpers ───
     const filesOf = (projectId: string): Record<string, MockLatexFile> => {
       if (!state.latexFiles[projectId]) state.latexFiles[projectId] = {};
@@ -377,6 +427,12 @@ export function injectApiMockIfMissing(): void {
             );
             persist();
           },
+          advance: async (projectId: string, phase: ProjectPhase) =>
+            runProgressAction(projectId, (nodes) => planAdvance(nodes, projectId, phase)),
+          createBranch: async (projectId: string, label: string, startPhase: ProjectPhase) =>
+            runProgressAction(projectId, (nodes) => planBranch(nodes, projectId, label, startPhase)),
+          goBack: async (projectId: string) => runProgressAction(projectId, planGoBack),
+          endFlow: async (projectId: string) => runProgressAction(projectId, planEndFlow),
         },
         codeVersions: {
           list: async (projectId: string) =>

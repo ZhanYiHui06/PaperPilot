@@ -6,6 +6,8 @@ import type {
   CreateProjectInput,
   ProgressNode,
   CreateProgressNodeInput,
+  ProgressFlowResult,
+  ProjectPhase,
   CodeVersion,
   Experiment,
   LatexVersion,
@@ -49,6 +51,14 @@ interface PaperPilotAPI {
       create: (input: CreateProgressNodeInput) => Promise<ProgressNode>;
       update: (id: string, input: Partial<ProgressNode>) => Promise<ProgressNode>;
       delete: (id: string) => Promise<void>;
+      advance: (projectId: string, phase: ProjectPhase) => Promise<ProgressFlowResult>;
+      createBranch: (
+        projectId: string,
+        label: string,
+        startPhase: ProjectPhase,
+      ) => Promise<ProgressFlowResult>;
+      goBack: (projectId: string) => Promise<ProgressFlowResult>;
+      endFlow: (projectId: string) => Promise<ProgressFlowResult>;
     };
     codeVersions: {
       list: (projectId: string) => Promise<CodeVersion[]>;

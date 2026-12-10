@@ -27,7 +27,7 @@ import {
   BRANCHABLE_PHASES,
 } from '@renderer/lib/phaseConfig';
 import { useProjectStore } from '@renderer/stores/projectStore';
-import type { ProgressNode, ProjectPhase, ProgressNodeStatus } from '@shared/types';
+import type { ProgressFlowResult, ProgressNode, ProjectPhase, ProgressNodeStatus } from '@shared/types';
 import {
   NODE_WIDTH,
   NODE_UNIT_Y,
@@ -36,10 +36,6 @@ import {
   computeLayout,
   computeMaxDepth,
   findCurrentNode,
-  getPathNodes,
-  pendingNodesAfter,
-  resolveAdvanceTarget,
-  resolveGoBack,
   canGoBack as canGoBackFrom,
 } from './progressLayout';
 
@@ -130,7 +126,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [branchLabel, setBranchLabel] = useState('');
   const [branchStartPhase, setBranchStartPhase] = useState<ProjectPhase>('pending_submit');
-  const updateProject = useProjectStore((s) => s.updateProject);
+  const applyProject = useProjectStore((s) => s.applyProject);
 
   const fetchNodes = useCallback(async () => {
     try {
@@ -169,26 +165,17 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
     }
   };
 
+  // Each flow action is one transaction in the main process (database/db.ts),
+  // planned by the shared rules in shared/progressFlow.ts.
+  const applyResult = (result: ProgressFlowResult): void => {
+    setNodes(result.nodes);
+    applyProject(result.project);
+  };
+
   const advanceTo = async (targetPhase: ProjectPhase): Promise<void> => {
     if (!currentNode) return;
     try {
-      await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
-      const pathNodes = getPathNodes(nodes, currentNode);
-      const target = resolveAdvanceTarget(pathNodes, targetPhase);
-      if (target.existingId) {
-        await window.api.db.progressNodes.update(target.existingId, { status: 'in_progress' });
-      } else {
-        await window.api.db.progressNodes.create({
-          project_id: projectId,
-          phase: targetPhase,
-          label: phaseConfig[targetPhase].label,
-          order_index: target.nextOrderIndex,
-          parent_branch_id: currentNode.parent_branch_id ?? null,
-          status: 'in_progress',
-        });
-      }
-      await updateProject(projectId, { phase: targetPhase });
-      await fetchNodes();
+      applyResult(await window.api.db.progressNodes.advance(projectId, targetPhase));
     } catch {
       toast.error({ title: '更新失败' });
     }
@@ -204,17 +191,9 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
   const handleCreateBranch = async (): Promise<void> => {
     if (!currentNode || !branchLabel.trim()) return;
     try {
-      await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
-      await window.api.db.progressNodes.create({
-        project_id: projectId,
-        phase: branchStartPhase,
-        label: branchLabel.trim(),
-        order_index: 0,
-        parent_branch_id: currentNode.id,
-        status: 'in_progress',
-      });
-      await updateProject(projectId, { phase: branchStartPhase });
-      await fetchNodes();
+      applyResult(
+        await window.api.db.progressNodes.createBranch(projectId, branchLabel.trim(), branchStartPhase),
+      );
       setBranchModalOpen(false);
       toast.success({ title: '转投分支已创建' });
     } catch {
@@ -226,26 +205,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
   const handleGoBack = async (): Promise<void> => {
     if (!currentNode) return;
     try {
-      const plan = resolveGoBack(nodes, currentNode);
-      if (plan.mode === 'none') return;
-      if (plan.mode === 'branch') {
-        await window.api.db.progressNodes.delete(currentNode.id);
-        if (plan.parentNode) {
-          await window.api.db.progressNodes.update(plan.parentNode.id, { status: 'in_progress' });
-          await updateProject(projectId, { phase: plan.parentNode.phase });
-        }
-      } else {
-        if (plan.currentAction === 'delete') {
-          await window.api.db.progressNodes.delete(currentNode.id);
-        } else {
-          await window.api.db.progressNodes.update(currentNode.id, { status: 'pending' });
-        }
-        if (plan.prevNode) {
-          await window.api.db.progressNodes.update(plan.prevNode.id, { status: 'in_progress' });
-          await updateProject(projectId, { phase: plan.prevNode.phase });
-        }
-      }
-      await fetchNodes();
+      applyResult(await window.api.db.progressNodes.goBack(projectId));
     } catch {
       toast.error({ title: '更新失败' });
     }
@@ -255,12 +215,7 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
   const handleEndFlow = async (): Promise<void> => {
     if (!currentNode) return;
     try {
-      await window.api.db.progressNodes.update(currentNode.id, { status: 'done' });
-      const pathNodes = getPathNodes(nodes, currentNode);
-      const afterCurrent = pendingNodesAfter(pathNodes, currentNode);
-      await Promise.all(afterCurrent.map((n) => window.api.db.progressNodes.update(n.id, { status: 'skipped' })));
-      await updateProject(projectId, { phase: currentNode.phase });
-      await fetchNodes();
+      applyResult(await window.api.db.progressNodes.endFlow(projectId));
       toast.success({ title: '流程已结束' });
     } catch {
       toast.error({ title: '更新失败' });
