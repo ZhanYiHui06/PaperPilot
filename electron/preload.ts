@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { IPC_CHANNELS } from '../shared/types';
+import type { McpLaunch } from '../shared/mcpClientConfig';
 import type {
   Project,
   CreateProjectInput,
@@ -275,6 +276,10 @@ const api = {
       ipcRenderer.invoke(IPC_CHANNELS.NOTES_SAVE_IMAGE, projectId, fileName, base64),
     snapshot: (projectId: string): Promise<NoteSnapshot[]> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_SNAPSHOT, projectId),
     openFolder: (projectId: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.NOTES_OPEN_FOLDER, projectId),
+  },
+  mcp: {
+    /** How agent clients start PaperPilot's MCP server on this machine. */
+    getLaunch: (): Promise<McpLaunch> => ipcRenderer.invoke(IPC_CHANNELS.MCP_GET_LAUNCH),
   },
   window: {
     /** 'darwin' | 'win32' | 'linux' — the title bar reserves room for native controls. */

@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
-import { existsSync, readFileSync } from 'fs';
-import { join } from 'path';
+// Bundled as text, so the schema travels inside whichever bundle opens the database.
+import SCHEMA_SQL from './schema.sql?raw';
 import type {
   Project,
   CreateProjectInput,
@@ -88,6 +88,52 @@ export function getSchemaVersion(): number {
   return getDatabase().pragma('user_version', { simple: true }) as number;
 }
 
+/** The database file was written by a PaperPilot whose schema this process does not know. */
+export class SchemaVersionError extends Error {
+  constructor(
+    readonly found: number,
+    readonly expected: number,
+  ) {
+    super(
+      found < expected
+        ? `数据库版本是 ${found}，这个程序需要 ${expected}。请先打开一次 PaperPilot，让它完成升级。`
+        : `数据库版本是 ${found}，比这个程序认识的 ${expected} 更新。请把 PaperPilot 更新到最新版本。`,
+    );
+    this.name = 'SchemaVersionError';
+  }
+}
+
+export interface OpenExistingOptions {
+  /** Refuse every write on this connection (PRAGMA query_only). */
+  queryOnly?: boolean;
+}
+
+/**
+ * Open a database the app has already created and migrated, from another process
+ * (the MCP server). Never creates the file and never migrates: a schema version
+ * other than SCHEMA_VERSION is refused with SchemaVersionError.
+ */
+export function openExistingDatabase(dbPath: string, options: OpenExistingOptions = {}): void {
+  if (db) return;
+  const handle = new Database(dbPath, { fileMustExist: true });
+  try {
+    handle.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    const found = handle.pragma('user_version', { simple: true }) as number;
+    if (found !== SCHEMA_VERSION) throw new SchemaVersionError(found, SCHEMA_VERSION);
+    if (options.queryOnly) handle.pragma('query_only = ON');
+  } catch (e) {
+    handle.close();
+    throw e;
+  }
+  db = handle;
+}
+
+/** Close the connection, if any, so a later open starts fresh. */
+export function closeDatabase(): void {
+  db?.close();
+  db = null;
+}
+
 export function initDatabase(options: InitDatabaseOptions): void {
   if (db) return;
 
@@ -95,18 +141,7 @@ export function initDatabase(options: InitDatabaseOptions): void {
   db.pragma(`journal_mode = ${options.journalMode ?? 'WAL'}`);
   db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
 
-  // schema.sql lives next to this file in the source tree (tests), two levels up
-  // from the bundled main process (out/main) in dev, and in resources/ when packaged.
-  const schemaCandidates = [
-    join(__dirname, 'schema.sql'),
-    join(__dirname, '..', '..', 'database', 'schema.sql'),
-    ...(process.resourcesPath ? [join(process.resourcesPath, 'database', 'schema.sql')] : []),
-  ];
-  const schemaPath = schemaCandidates.find((p) => existsSync(p));
-  if (!schemaPath) {
-    throw new Error(`schema.sql not found (looked in: ${schemaCandidates.join(', ')})`);
-  }
-  db.exec(readFileSync(schemaPath, 'utf-8'));
+  db.exec(SCHEMA_SQL);
 
   // Migration: add message_id column to emails table for existing databases.
   // CREATE TABLE IF NOT EXISTS won't add columns to an existing table, so we

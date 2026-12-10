@@ -1,6 +1,7 @@
 // API type declarations for the renderer process
 // This file declares the window.api interface that's exposed by the preload script
 
+import type { McpLaunch } from '@shared/mcpClientConfig';
 import type {
   Project,
   CreateProjectInput,
@@ -182,6 +183,9 @@ interface PaperPilotAPI {
     saveImage: (projectId: string, fileName: string, base64: string) => Promise<string>;
     snapshot: (projectId: string) => Promise<NoteSnapshot[]>;
     openFolder: (projectId: string) => Promise<void>;
+  };
+  mcp: {
+    getLaunch: () => Promise<McpLaunch>;
   };
   window: {
     /** process.platform in Electron; 'web' in the browser preview. */

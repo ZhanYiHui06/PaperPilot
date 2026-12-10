@@ -402,4 +402,6 @@ export const IPC_CHANNELS = {
   NOTES_OPEN_FOLDER: 'notes:openFolder',
 
   WINDOW_SET_THEME: 'window:setTheme',
+
+  MCP_GET_LAUNCH: 'mcp:getLaunch',
 } as const;

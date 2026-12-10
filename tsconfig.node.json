@@ -26,6 +26,7 @@
     "database/**/*",
     "scripts/**/*",
     "shared/**/*",
+    "mcp/**/*",
     "electron.vite.config.ts"
   ]
 }
