@@ -280,6 +280,27 @@ def load_manifest():
         return None
 
 
+def _imported_since_manifest():
+    """Names in done/ that PaperPilot imported after it last pushed the
+    manifest, i.e. records the manifest cannot reflect yet. Older ones are
+    left out: the manifest is the truth for them (the experiment may even
+    have been deleted in PaperPilot since)."""
+    try:
+        since = os.path.getmtime(os.path.join(home(), "manifest.json"))
+    except OSError:
+        since = 0
+    names = set()
+    folder = outbox("done")
+    if os.path.isdir(folder):
+        for name in os.listdir(folder):
+            try:
+                if UUID_FILE.match(name) and os.path.getmtime(os.path.join(folder, name)) >= since:
+                    names.add(name)
+            except OSError:
+                pass
+    return names
+
+
 def manifest_experiment(manifest, experiment_id):
     for p in (manifest or {}).get("projects", []):
         for e in p.get("experiments", []):
@@ -350,22 +371,29 @@ def write_record(rec):
     return rec
 
 
-def last_own_record(experiment_id):
+def last_own_record(experiment_id, subs=("pending", "held")):
     """The newest record this server wrote for an experiment and PaperPilot has
-    not reported back on yet (pending or held), as the base for the next change."""
+    not reported back on yet (pending or held), as the base for the next change.
+    With subs=("done",): the newest one PaperPilot has already imported."""
     latest = None
-    for sub in ("pending", "held"):
-        for _, rec in _read_records(sub):
+    fresh = _imported_since_manifest() if "done" in subs else None
+    for sub in subs:
+        for name, rec in _read_records(sub):
+            if sub == "done" and name not in fresh:
+                continue
             if rec and rec.get("experiment_id") == experiment_id:
                 if latest is None or (rec.get("seq") or 0) > (latest.get("seq") or 0):
                     latest = rec
     return latest
 
 
-def pending_creates():
+def pending_creates(subs=("pending", "held")):
     out = []
-    for sub in ("pending", "held"):
-        for _, rec in _read_records(sub):
+    fresh = _imported_since_manifest() if "done" in subs else None
+    for sub in subs:
+        for name, rec in _read_records(sub):
+            if sub == "done" and name not in fresh:
+                continue
             if rec and rec.get("op") == "create_experiment":
                 out.append(rec)
     return out
@@ -407,9 +435,23 @@ def create_experiment(args, client="cli", session_id=None):
 
 def _known_table(experiment_id, manifest):
     """Metric names of an experiment's table as far as this server knows."""
+    own = _own_table(experiment_id, ("pending", "held"))
+    if own:
+        return own
+    _, e = manifest_experiment(manifest, experiment_id)
+    if e:
+        return e.get("metric_names") or None
+    # Imported already, but the manifest has not caught up (or is not pushed).
+    return _own_table(experiment_id, ("done",))
+
+
+def _own_table(experiment_id, subs):
     own = None
-    for sub in ("pending", "held"):
-        for _, rec in _read_records(sub):
+    fresh = _imported_since_manifest() if "done" in subs else None
+    for sub in subs:
+        for name, rec in _read_records(sub):
+            if sub == "done" and name not in fresh:
+                continue
             if not rec or rec.get("experiment_id") != experiment_id:
                 continue
             p = rec.get("payload") or {}
@@ -419,10 +461,7 @@ def _known_table(experiment_id, manifest):
             a = p.get("append_results") or {}
             if a.get("metric_names") and own is None:
                 own = a["metric_names"]
-    if own:
-        return own
-    _, e = manifest_experiment(manifest, experiment_id)
-    return (e or {}).get("metric_names") or None
+    return own
 
 
 def update_experiment(args, client="cli", session_id=None):
@@ -431,6 +470,10 @@ def update_experiment(args, client="cli", session_id=None):
     experiment_id = args.get("experiment_id")
     _, known = manifest_experiment(manifest, experiment_id)
     own = last_own_record(experiment_id)
+    if not own and not known:
+        # Imported by PaperPilot but not in the manifest yet (a sync in
+        # progress, or manifest push turned off): build on that record.
+        own = last_own_record(experiment_id, ("done",))
     if not known and not own and manifest:
         raise RecordError("没有 ID 为 {} 的实验。先调用 list_experiments 查看可用的实验 ID。".format(experiment_id))
     fields = {k: args[k] for k in ("name", "experiment_type", "dataset", "model", "hyperparameters", "notes", "status", "results") if k in args}
@@ -522,7 +565,10 @@ def _move(name, target, reason=None):
             if reason is not None:
                 with io.open(os.path.join(outbox(target), name[:-5] + ".reason.txt"), "w", encoding="utf-8") as f:
                     f.write(reason)
-            os.rename(src, os.path.join(outbox(target), name))
+            dest = os.path.join(outbox(target), name)
+            os.rename(src, dest)
+            # mtime = when PaperPilot reported back (see _imported_since_manifest).
+            os.utime(dest, None)
             old_reason = os.path.join(outbox(sub), name[:-5] + ".reason.txt")
             if sub == "held" and os.path.isfile(old_reason):
                 os.remove(old_reason)
@@ -688,8 +734,10 @@ def _tool_list_experiments(args, _ctx):
     if manifest and project is None:
         raise RecordError("没有 ID 为 {} 的项目。先调用 list_projects。".format(project_id))
     exps = [dict(e, synced=True) for e in (project or {}).get("experiments", [])]
-    for rec in pending_creates():
-        if rec.get("project_id") == project_id:
+    listed = set(e.get("id") for e in exps)
+    for rec in pending_creates() + pending_creates(("done",)):
+        if rec.get("project_id") == project_id and rec.get("experiment_id") not in listed:
+            listed.add(rec.get("experiment_id"))
             p = rec.get("payload") or {}
             exps.append(
                 {

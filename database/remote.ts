@@ -355,6 +355,16 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
     result.error = e instanceof Error ? e.message : String(e);
   }
 
+  // Manifest first, then the ack: an experiment the server just created never
+  // drops out of its view (no longer pending, not yet in the manifest).
+  if (server.push_manifest && !result.error) {
+    try {
+      await transport.run('_manifest', JSON.stringify(buildManifest(server)));
+    } catch (e) {
+      result.error = `没能把项目快照推到服务器：${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+
   // Outcomes of conflicts the user resolved since the last sync.
   const resolved = db
     .prepare("SELECT record_id, file_name, status FROM remote_conflicts WHERE server_id = ? AND status != 'open' AND acked = 0")
@@ -373,14 +383,6 @@ export async function syncServer(server: RemoteServer, transport: OutboxTranspor
       // Applied records are safe: next sync sees them again, finds them in
       // inbox_applied and acks them then.
       result.error ??= `已导入，但没能通知服务器：${e instanceof Error ? e.message : String(e)}`;
-    }
-  }
-
-  if (server.push_manifest && !result.error) {
-    try {
-      await transport.run('_manifest', JSON.stringify(buildManifest(server)));
-    } catch (e) {
-      result.error = `没能把项目快照推到服务器：${e instanceof Error ? e.message : String(e)}`;
     }
   }
 

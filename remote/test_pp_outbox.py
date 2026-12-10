@@ -116,6 +116,30 @@ class OutboxTest(unittest.TestCase):
         self.assertEqual(rec["base_updated_at"], "2026-12-10 11:00:00.001")
         self.assertNotIn("base_record_id", rec)
 
+    def test_imported_create_stays_known_until_the_manifest_catches_up(self):
+        # Found on a real server: a sync acked the create (pending -> done)
+        # before the new manifest arrived, and add-result in that gap said
+        # the experiment did not exist.
+        self.push_manifest()
+        _, out, _ = self.run_cli("create", "--project", "p1", "--name", "Run", "--method", "Ours", "--metrics", "acc=1,f1=2")
+        exp_id = out.strip()
+        (create,) = self.records("pending")
+        self.run_cli("_ack", stdin=json.dumps({"done": [create["record_id"] + ".json"]}))
+        self.run_cli("add-result", "--experiment", exp_id, "--method", "Base", "--metrics", "f1=3,acc=4")
+        self.run_cli("set", "--experiment", exp_id, "--status", "done")
+        append, status = self.records("pending")
+        self.assertEqual(append["payload"]["append_results"]["methods"][0]["values"], ["4", "3"])
+        self.assertEqual(append["base_record_id"], create["record_id"])
+        self.assertEqual(status["base_record_id"], append["record_id"])
+        ids = [e["id"] for e in json.loads(self.run_cli("experiments", "--project", "p1")[1])["experiments"]]
+        self.assertEqual(ids, [exp_id])
+        # Once a newer manifest is pushed, it is the truth again: an experiment
+        # deleted in PaperPilot no longer shows up from done/.
+        os.utime(os.path.join(self.home, "outbox", "done", create["record_id"] + ".json"), (1, 1))
+        self.push_manifest()
+        ids = [e["id"] for e in json.loads(self.run_cli("experiments", "--project", "p1")[1])["experiments"]]
+        self.assertEqual(ids, [])
+
     def test_export_ack_and_status(self):
         self.push_manifest()
         ids = [self.run_cli("create", "--project", "p1", "--name", "r%d" % i)[1].strip() for i in range(3)]

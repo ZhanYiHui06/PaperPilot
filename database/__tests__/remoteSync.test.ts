@@ -221,6 +221,25 @@ describe.skipIf(!python)('syncServer with pp_outbox.py', () => {
     expect(await sync()).toMatchObject({ applied: 1, paused: 0 });
   });
 
+  it('pushes the manifest before acking, and works with the manifest turned off', async () => {
+    const calls: string[] = [];
+    const spy = { run: (c: Parameters<typeof transport.run>[0], s?: string) => (calls.push(c), transport.run(c, s)) };
+    await sync();
+    const expId = pp(['create', '--project', projectId, '--name', 'Run']).trim();
+    await remote.syncServer(remote.getRemoteServer(server.id)!, spy);
+    expect(calls).toEqual(['_export', '_manifest', '_ack']);
+
+    remote.saveRemoteServer({ name: 'gpu01', ssh_target: 'me@gpu01', project_ids: [projectId], push_manifest: false }, server.id);
+    const id2 = pp(['create', '--project', projectId, '--name', 'Run 2', '--method', 'A', '--metrics', 'Acc=1']).trim();
+    expect((await sync()).applied).toBe(1);
+    // Not in any manifest, already imported: the server still knows it.
+    pp(['add-result', '--experiment', id2, '--method', 'B', '--metrics', 'Acc=2']);
+    pp(['set', '--experiment', id2, '--status', 'done']);
+    expect(await sync()).toMatchObject({ applied: 2, held: 0, rejected: 0 });
+    expect(db.getExperiment(id2)).toMatchObject({ status: 'done' });
+    expect(db.getExperiment(expId)).not.toBeNull();
+  });
+
   it('reports a server without the tool instead of throwing', async () => {
     const broken = { run: async () => Promise.reject(new Error('还没安装 pp-outbox')) };
     const r = await remote.syncServer(server, broken);
