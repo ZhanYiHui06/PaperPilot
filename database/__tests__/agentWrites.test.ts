@@ -157,7 +157,7 @@ describe('agent write switch', () => {
   });
 });
 
-describe('schema 2 migration', () => {
+describe('schema 2+ migration', () => {
   it('adds batch_id to an existing change log', async () => {
     db.createExperiment({ project_id: projectId, name: 'x', experiment_type: 'other' });
     db.closeDatabase();
@@ -167,7 +167,7 @@ describe('schema 2 migration', () => {
     raw.pragma('user_version = 1');
     raw.close();
     db = await initTestDb(dir);
-    expect(db.getSchemaVersion()).toBe(2);
+    expect(db.getSchemaVersion()).toBe(db.SCHEMA_VERSION);
     const rows = log();
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r) => typeof r.batch_id === 'string' && r.batch_id.length > 0)).toBe(true);

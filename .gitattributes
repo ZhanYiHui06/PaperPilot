@@ -3,3 +3,4 @@ electron/path.txt text eol=lf
 *.tsx text eol=lf
 *.json text eol=lf
 *.sql text eol=lf
+*.py text eol=lf

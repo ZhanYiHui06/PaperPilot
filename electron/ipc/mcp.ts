@@ -48,6 +48,42 @@ function label(entry: ChangeLogEntry): string | null {
   }
 }
 
+let lastSeenId: number | null = null;
+
+/**
+ * Send the windows every change_log row since the last call, so they reload
+ * and say who changed what. Called by the poller below for other processes'
+ * commits, and directly after a remote sync, which commits on this process's
+ * own connection (PRAGMA data_version does not move for those).
+ */
+export function flushChanges(force = false): void {
+  if (lastSeenId === null) lastSeenId = maxChangeLogId();
+  const changes: ExternalChange[] = [];
+  for (;;) {
+    const batch = listChangeLogSince(lastSeenId);
+    if (batch.length === 0) break;
+    lastSeenId = batch[batch.length - 1].id;
+    for (const e of batch) {
+      changes.push({
+        id: e.id,
+        actor_kind: e.actor_kind,
+        actor_name: e.actor_name,
+        tool: e.tool,
+        entity: e.entity,
+        entity_id: e.entity_id,
+        project_id: e.project_id,
+        op: e.op,
+        label: label(e),
+      });
+    }
+    if (batch.length < 500) break;
+  }
+  if (changes.length === 0 && !force) return;
+  for (const w of BrowserWindow.getAllWindows()) {
+    w.webContents.send(IPC_CHANNELS.DB_EXTERNAL_CHANGE, changes);
+  }
+}
+
 /**
  * Notice commits made by other processes (the MCP server) and tell the windows.
  * PRAGMA data_version changes only when another connection commits, so polling
@@ -55,36 +91,14 @@ function label(entry: ChangeLogEntry): string | null {
  */
 export function startExternalChangeWatcher(intervalMs = 1500): () => void {
   let version = getDataVersion();
-  let lastId = maxChangeLogId();
+  lastSeenId = maxChangeLogId();
   const timer = setInterval(() => {
     try {
       const v = getDataVersion();
       if (v === version) return;
       version = v;
-      const changes: ExternalChange[] = [];
-      for (;;) {
-        const batch = listChangeLogSince(lastId);
-        if (batch.length === 0) break;
-        lastId = batch[batch.length - 1].id;
-        for (const e of batch) {
-          changes.push({
-            id: e.id,
-            actor_kind: e.actor_kind,
-            actor_name: e.actor_name,
-            tool: e.tool,
-            entity: e.entity,
-            entity_id: e.entity_id,
-            project_id: e.project_id,
-            op: e.op,
-            label: label(e),
-          });
-        }
-        if (batch.length < 500) break;
-      }
       // An external commit with no log rows (e.g. the write switch) still means "reload".
-      for (const w of BrowserWindow.getAllWindows()) {
-        w.webContents.send(IPC_CHANNELS.DB_EXTERNAL_CHANGE, changes);
-      }
+      flushChanges(true);
     } catch (err) {
       console.error('[external-change] poll failed:', err);
     }

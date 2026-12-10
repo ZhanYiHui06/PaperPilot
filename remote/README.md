@@ -11,6 +11,13 @@
 
 PaperPilot 在「设置 → 远程服务器」绑定服务器时会自动装好：通过 SSH 把这个文件拷到服务器的 `~/.paperpilot/bin/pp-outbox`。
 
+1. 点「添加服务器」，填名称、SSH 主机（`~/.ssh/config` 里的别名或 `user@host`），勾选允许这台服务器写入的项目。
+2. 点「安装工具」。装好后会立刻同步一次，把勾选项目的名称和实验 ID 推到服务器上。
+3. 之后 PaperPilot 打开时和每 5 分钟自动同步；也可以随时点「同步」。
+4. 「设置 → Agent 接入」里的「允许 agent 写入」同样管远程服务器：关闭时，服务器上的记录会留在那里，打开后下次同步再导入。
+
+解绑服务器不会删除服务器上的文件，已导入的改动也会保留。
+
 也可以手动安装：
 
 ```sh
@@ -89,7 +96,7 @@ PaperPilot 调用系统自带的 `ssh` 命令，所以会沿用你的 `~/.ssh/co
     ControlPersist 8h
   ```
 
-  先在终端里 `ssh gpu01` 完成验证，之后 8 小时内 PaperPilot 都能直接同步。Windows 自带的 OpenSSH 不支持 ControlMaster，这种情况下只能先在终端连上，再在 PaperPilot 里手动点「同步」。
+  先在终端里 `ssh gpu01` 完成验证，之后 8 小时内 PaperPilot 都能直接同步。Windows 自带的 OpenSSH 不支持 ControlMaster，所以需要二次验证的集群暂时没法从 Windows 上的 PaperPilot 同步。
 - **Windows**：系统自带 OpenSSH 客户端，但 ssh-agent 服务默认是关闭的。私钥有口令时，需要先在「服务」里启动 OpenSSH Authentication Agent。
 
 ## 测试

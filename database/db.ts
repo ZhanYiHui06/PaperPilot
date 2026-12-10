@@ -74,7 +74,7 @@ function mapProject(row: Record<string, unknown>): Project {
  * open the same file (the MCP server) compare against it and refuse to write
  * to a database whose version they do not know.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface InitDatabaseOptions {
   /** Absolute path of the SQLite file. */
