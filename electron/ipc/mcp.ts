@@ -42,7 +42,7 @@ function label(entry: ChangeLogEntry): string | null {
   if (!raw) return null;
   try {
     const row = JSON.parse(raw) as Record<string, unknown>;
-    return (row.name ?? row.label ?? row.title ?? null) as string | null;
+    return (row.name ?? row.label ?? row.title ?? row.path ?? null) as string | null;
   } catch {
     return null;
   }

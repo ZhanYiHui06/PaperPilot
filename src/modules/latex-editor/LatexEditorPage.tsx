@@ -12,7 +12,8 @@ import {
   RotateCcw,
   Save,
 } from 'lucide-react';
-import { Badge, Button, EmptyState, Page, Panel, Tooltip, cn, toast } from '@renderer/ui';
+import { Badge, Button, EmptyState, Page, Panel, Tooltip, cn, confirm, toast } from '@renderer/ui';
+import { useExternalChangeStore } from '@renderer/stores/externalChangeStore';
 import { useParams } from 'react-router-dom';
 import { useLatexEngineStore } from '@renderer/stores/latexEngineStore';
 import { FileViewer } from './FileViewer';
@@ -58,6 +59,9 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const [fileDirty, setFileDirty] = useState(false);
   const [importing, setImporting] = useState(false);
   const [fileTreeCollapsed, setFileTreeCollapsed] = useState(() => window.innerWidth < 1280);
+  /** The active file as last read from or written to disk; tells us when something else changed it. */
+  const diskRef = useRef<string | null>(null);
+  const warnedRef = useRef<string | null>(null);
 
   // When the panes get narrow, pushing the editor aside for the file tree
   // would leave only a sliver of it. Below this width the tree floats over
@@ -129,6 +133,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       try {
         if (kind === 'text') {
           const content = await window.api.latex.readFile(projectId, filePath);
+          diskRef.current = content;
           setEditorContent(content);
         } else {
           // PDF, image, or other binary file
@@ -175,6 +180,83 @@ function LatexEditorPageComp(): React.ReactElement | null {
     void refreshFiles();
   }, [refreshFiles]);
 
+  /**
+   * Save the open file. If something else (an agent, another editor) changed
+   * it on disk since we loaded it, ask before overwriting; without asking
+   * (auto-save), skip the save. Returns whether the file was written.
+   */
+  const writeActive = useCallback(
+    async (interactive: boolean): Promise<boolean> => {
+      if (!projectId || !activeFile) return false;
+      let disk: string | null = null;
+      try {
+        disk = await window.api.latex.readFile(projectId, activeFile);
+      } catch {
+        disk = null;
+      }
+      if (diskRef.current !== null && disk !== null && disk !== diskRef.current && disk !== editorContent) {
+        if (!interactive) {
+          toast.warning({ title: '没有自动保存', description: `${activeFile} 已在外部被修改，请手动保存` });
+          return false;
+        }
+        const ok = await confirm({
+          title: `${activeFile} 已在外部被修改`,
+          description: '可能是 agent 改的。覆盖会丢掉那些改动。',
+          confirmText: '覆盖',
+          danger: true,
+        });
+        if (!ok) return false;
+      }
+      await window.api.latex.writeFile(projectId, activeFile, editorContent);
+      diskRef.current = editorContent;
+      setFileDirty(false);
+      return true;
+    },
+    [projectId, activeFile, editorContent],
+  );
+
+  /** Pick up changes made outside the editor: reload a clean file, warn about a dirty one. */
+  const syncFromDisk = useCallback(async () => {
+    if (!projectId) return;
+    try {
+      const result = await window.api.latex.listFiles(projectId);
+      setFiles(result.files);
+      setMainFile(result.mainFile);
+    } catch {
+      return;
+    }
+    if (!activeFile || activeFileKind !== 'text') return;
+    let disk: string;
+    try {
+      disk = await window.api.latex.readFile(projectId, activeFile);
+    } catch {
+      return;
+    }
+    if (disk === diskRef.current) return;
+    if (!fileDirty) {
+      diskRef.current = disk;
+      setEditorContent(disk);
+      toast.info({ title: `${activeFile} 已更新`, description: '文件在外部被修改，已重新载入' });
+    } else if (warnedRef.current !== disk) {
+      warnedRef.current = disk;
+      toast.warning({ title: `${activeFile} 已在外部被修改`, description: '你有未保存的改动，保存时会再确认' });
+    }
+  }, [projectId, activeFile, activeFileKind, fileDirty, setEditorContent]);
+
+  const revision = useExternalChangeStore((s) => s.revision);
+  useEffect(() => {
+    if (revision === 0) return;
+    void syncFromDisk();
+    if (projectId) void loadVersions(projectId);
+    // Only on a new revision, not whenever syncFromDisk is recreated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
+  useEffect(() => {
+    const onFocus = (): void => void syncFromDisk();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [syncFromDisk]);
+
   // ---- File operations ----
   const handleFileSelect = useCallback(
     async (filePath: string) => {
@@ -183,8 +265,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       // Auto-save previous file if dirty (only for text files)
       if (fileDirty && activeFile && activeFileKind === 'text') {
         try {
-          await window.api.latex.writeFile(projectId, activeFile, editorContent);
-          setFileDirty(false);
+          if (!(await writeActive(true))) return;
         } catch (e) {
           toast.error({
             title: '自动保存失败',
@@ -195,7 +276,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       setActiveFile(filePath);
       await loadFileContent(filePath);
     },
-    [projectId, treeOverlay, fileDirty, activeFile, activeFileKind, editorContent, loadFileContent],
+    [projectId, treeOverlay, fileDirty, activeFile, activeFileKind, writeActive, loadFileContent],
   );
 
   const handleImportZip = useCallback(
@@ -237,8 +318,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       return;
     }
     try {
-      await window.api.latex.writeFile(projectId, activeFile, editorContent);
-      setFileDirty(false);
+      if (!(await writeActive(true))) return;
       toast.success({ title: '已保存', description: activeFile });
     } catch (e) {
       toast.error({ title: '保存失败', description: (e as Error).message });
@@ -248,7 +328,8 @@ function LatexEditorPageComp(): React.ReactElement | null {
   // Track editor content changes for dirty state
   const handleEditorChange = (value: string): void => {
     setEditorContent(value);
-    setFileDirty(true);
+    // A reload from disk also comes through here; it is not an edit.
+    setFileDirty(value !== diskRef.current);
   };
 
   // Ctrl+S / Cmd+S to save file
@@ -286,8 +367,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
     // Auto-save before compile if there's an active text file
     if (fileDirty && activeFile && activeFileKind === 'text') {
       try {
-        await window.api.latex.writeFile(projectId, activeFile, editorContent);
-        setFileDirty(false);
+        if (!(await writeActive(true))) return;
       } catch (e) {
         toast.error({
           title: '编译前自动保存失败',
@@ -347,7 +427,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       // Analyze the exception message as well
       void analyzeCompileError(msg);
     }
-  }, [projectId, fileDirty, activeFile, activeFileKind, editorContent, files, mainFile, analyzeCompileError]);
+  }, [projectId, fileDirty, activeFile, activeFileKind, writeActive, files, mainFile, analyzeCompileError]);
 
   const handleCompile = (): void => {
     // Only block compilation when using Tectonic and it's not installed.
@@ -380,8 +460,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
     // Flush unsaved edits first — the version snapshots files from disk.
     if (fileDirty && activeFile && activeFileKind === 'text') {
       try {
-        await window.api.latex.writeFile(projectId, activeFile, editorContent);
-        setFileDirty(false);
+        if (!(await writeActive(true))) return;
       } catch (e) {
         toast.error({ title: '保存失败', description: (e as Error).message });
         return;

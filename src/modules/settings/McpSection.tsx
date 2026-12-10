@@ -67,7 +67,7 @@ export function McpSection(): React.ReactElement {
       loading={!launch || !config}
       description={
         <>
-          让 Claude Code、Cursor 等 agent 读写项目和实验。只在本机运行。
+          让 Claude Code、Cursor 等 agent 读写项目、实验和论文。只在本机运行。
         </>
       }
     >
@@ -77,7 +77,7 @@ export function McpSection(): React.ReactElement {
             允许 agent 写入
           </label>
           <p className="m-0 mt-0.5 max-w-[56ch] text-caption text-fg-muted">
-            可新建、更新实验和推进进度，不能删除。改动可在概览里撤销。
+            可改实验、论文文件和进度，不能删除。改动可在概览里撤销。
           </p>
         </div>
         <Switch

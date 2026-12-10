@@ -74,7 +74,8 @@ export interface ChangeLogEntry {
   actor_name: string | null;
   session_id: string | null;
   tool: string | null;
-  entity: 'experiment' | 'progress_node' | 'project';
+  /** latex_file: a file in the project's LaTeX folder; entity_id is its relative path. */
+  entity: 'experiment' | 'progress_node' | 'project' | 'latex_file';
   entity_id: string;
   project_id: string | null;
   op: 'insert' | 'update' | 'delete';

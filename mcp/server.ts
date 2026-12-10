@@ -29,7 +29,8 @@ import {
   projectSummary,
   requireProject,
 } from './format';
-import { registerWriteTools, type WriteContext } from './writeTools';
+import { createWriteGate, registerWriteTools, type WriteContext } from './writeTools';
+import { registerWritingTools } from './writingTools';
 
 export const SERVER_NAME = 'paperpilot';
 
@@ -43,14 +44,20 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 
 // ─── Server ───
 
-export function createPaperPilotServer(version: string, context: Partial<WriteContext> = {}): McpServer {
+export interface ServerContext extends Partial<WriteContext> {
+  /** PaperPilot's userData folder (next to paperpilot.db): where LaTeX projects are found. */
+  userDataDir?: string;
+}
+
+export function createPaperPilotServer(version: string, context: ServerContext = {}): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version },
     {
       instructions:
         'PaperPilot tracks research papers: their experiments and their path from idea to ' +
         'submission. Start with list_projects, then get_project_overview for one project. ' +
-        'Writes (create_experiment, update_experiment, advance_progress) work only after the ' +
+        'For the paper itself, start with get_writing_workspace. ' +
+        'Writes (experiments, progress, writing files and versions) work only after the ' +
         'user allows agent writes in PaperPilot settings; every write is shown to the user ' +
         'and can be undone. Nothing can be deleted.',
     },
@@ -175,6 +182,8 @@ export function createPaperPilotServer(version: string, context: Partial<WriteCo
     },
   );
 
-  registerWriteTools(server, context);
+  const gate = createWriteGate(server, context);
+  registerWriteTools(server, gate);
+  if (context.userDataDir) registerWritingTools(server, gate, context.userDataDir);
   return server;
 }
