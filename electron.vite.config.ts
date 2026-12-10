@@ -18,6 +18,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve('electron/index.ts'),
+          // The MCP server agents start over stdio (see mcp/index.ts). The MCP SDK
+          // and zod are devDependencies, so they are bundled into it, not shipped whole.
+          mcp: resolve('mcp/index.ts'),
         },
       },
     },

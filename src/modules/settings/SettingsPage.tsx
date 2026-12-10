@@ -1,11 +1,12 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Cpu, HardDrive, Mail, Palette, Sparkles } from 'lucide-react';
+import { Bot, Cpu, HardDrive, Mail, Palette, Sparkles } from 'lucide-react';
 import { PageHeader, cn } from '@renderer/ui';
 import { LLMConfigSection } from './LLMConfigSection';
 import { EmailConfigSection } from './EmailConfigSection';
 import { StorageSection } from './StorageSection';
 import { LatexEngineSection } from './LatexEngineSection';
 import { AppearanceSection } from './AppearanceSection';
+import { McpSection } from './McpSection';
 
 const GITHUB_URL = 'https://github.com/ZhanYiHui06/PaperPilot';
 
@@ -24,6 +25,7 @@ const SECTIONS = [
   { id: 'email', label: '投稿邮箱', icon: Mail },
   { id: 'latex', label: 'LaTeX 编译', icon: Cpu },
   { id: 'storage', label: '存储位置', icon: HardDrive },
+  { id: 'mcp', label: 'Agent 接入', icon: Bot },
   { id: 'appearance', label: '外观', icon: Palette },
 ] as const;
 
@@ -90,6 +92,7 @@ function SettingsPageComp(): React.ReactElement {
           <EmailConfigSection />
           <LatexEngineSection />
           <StorageSection />
+          <McpSection />
           <AppearanceSection />
 
           <footer className="flex items-center justify-center gap-2.5 pt-6 text-caption text-fg-subtle">

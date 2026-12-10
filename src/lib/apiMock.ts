@@ -836,6 +836,13 @@ export function injectApiMockIfMissing(): void {
           throw new Error('浏览器预览没有本地笔记文件夹');
         },
       },
+      mcp: {
+        getLaunch: async () => ({
+          command: '/Applications/PaperPilot.app/Contents/MacOS/PaperPilot',
+          script: '/Applications/PaperPilot.app/Contents/Resources/app.asar/out/main/mcp.js',
+          dbPath: '~/Library/Application Support/PaperPilot/paperpilot.db',
+        }),
+      },
       window: {
         platform: 'web',
         setTheme: () => undefined,

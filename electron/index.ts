@@ -10,6 +10,7 @@ import { registerLatexIpc } from './ipc/latex';
 import { registerLatexFileIpc } from './ipc/latex-files';
 import { registerWindowIpc, titleBarOptions } from './ipc/window';
 import { registerNotesIpc } from './ipc/notes';
+import { registerMcpIpc } from './ipc/mcp';
 import { initAppDatabase } from '../database/config';
 import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
@@ -118,6 +119,7 @@ app.whenReady().then(() => {
   registerLatexFileIpc();
   registerWindowIpc();
   registerNotesIpc();
+  registerMcpIpc();
 
   createWindow();
 
