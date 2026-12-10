@@ -10,7 +10,7 @@ import { registerLatexIpc } from './ipc/latex';
 import { registerLatexFileIpc } from './ipc/latex-files';
 import { registerWindowIpc, titleBarOptions } from './ipc/window';
 import { registerNotesIpc } from './ipc/notes';
-import { initDatabase } from '../database/db';
+import { initAppDatabase } from '../database/config';
 import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
 // Opt-in sandbox mode (PAPER_PILOT_SANDBOX=1): redirect userData to a local
@@ -98,7 +98,7 @@ function createWindow(): BrowserWindow {
 app.whenReady().then(() => {
   // Initialize database — if this fails, show an error dialog and quit.
   try {
-    initDatabase();
+    initAppDatabase();
   } catch (err) {
     dialog.showErrorBox(
       'PaperPilot 启动失败',

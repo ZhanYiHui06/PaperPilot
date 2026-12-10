@@ -3,7 +3,8 @@ import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { EmailConfig, Email, EmailTestResult, EmailType } from '../../shared/types';
-import { getEmailConfig, getEmailById, findEmailByNaturalKey, findEmailByMessageId, insertEmail, updateEmail } from '../../database/db';
+import { getEmailConfig } from '../../database/config';
+import { getEmailById, findEmailByNaturalKey, findEmailByMessageId, insertEmail, updateEmail } from '../../database/db';
 import { classifyEmailViaLLM } from './llm';
 
 // Keywords that indicate a submission-related email

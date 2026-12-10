@@ -56,6 +56,36 @@ export interface CreateProgressNodeInput {
   status?: ProgressNodeStatus;
 }
 
+/** Who made a change recorded in change_log. People are the default; agents name themselves. */
+export interface ChangeActor {
+  kind: 'human' | 'agent';
+  /** Agent client name as it reported itself (MCP clientInfo), e.g. "Claude Code". A label, not an identity. */
+  name?: string | null;
+  /** One MCP connection or remote outbox session, so its changes can be undone together. */
+  session_id?: string | null;
+  /** The tool the agent called. */
+  tool?: string | null;
+}
+
+export interface ChangeLogEntry {
+  id: number;
+  ts: string;
+  actor_kind: ChangeActor['kind'];
+  actor_name: string | null;
+  session_id: string | null;
+  tool: string | null;
+  entity: 'experiment' | 'progress_node' | 'project';
+  entity_id: string;
+  project_id: string | null;
+  op: 'insert' | 'update' | 'delete';
+  /** The whole row before the change, as JSON; null for an insert. */
+  before_json: string | null;
+  /** The whole row after the change, as JSON; null for a delete. */
+  after_json: string | null;
+  /** The change_log id of the entry that undid this one. */
+  reverted_by: number | null;
+}
+
 /** The graph and project after a progress flow action (advance, branch, go back, end). */
 export interface ProgressFlowResult {
   nodes: ProgressNode[];
@@ -76,6 +106,8 @@ export interface CodeVersion {
 
 export type ExperimentType = 'comparison' | 'ablation' | 'sensitivity' | 'other';
 
+export type ExperimentStatus = 'planned' | 'running' | 'done' | 'failed';
+
 export interface Experiment {
   id: string;
   project_id: string;
@@ -86,8 +118,9 @@ export interface Experiment {
   hyperparameters: Record<string, unknown> | null;
   metrics: Record<string, unknown> | null;
   notes: string | null;
-  status: string;
+  status: ExperimentStatus;
   created_at: string;
+  updated_at: string;
 }
 
 export interface LatexVersion {

@@ -34,6 +34,8 @@ import {
   getEmailById,
   updateEmail,
   deleteEmail,
+} from '../../database/db';
+import {
   getLLMConfig,
   updateLLMConfig,
   getEmailConfig,
@@ -43,7 +45,7 @@ import {
   saveGitConfig,
   getAppConfig,
   saveAppConfig,
-} from '../../database/db';
+} from '../../database/config';
 
 export function registerDatabaseIpc(): void {
   // Projects

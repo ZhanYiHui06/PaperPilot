@@ -5,7 +5,7 @@ import { HumanMessage } from '@langchain/core/messages';
 import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LLMConfig, LLMTestResult, LLMClassifyEmailResult, ParsedExperimentData } from '../../shared/types';
-import { getLLMConfig } from '../../database/db';
+import { getLLMConfig } from '../../database/config';
 
 const SYSTEM_PROMPTS: Record<string, string> = {
   code: 'You are a helpful assistant that summarizes code changes. Given a git diff or code snippet, provide a concise summary of what changed and why it matters. Respond in Chinese.',

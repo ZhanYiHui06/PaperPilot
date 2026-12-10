@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS experiments (
   metrics TEXT,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'running',
-  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  updated_at TEXT
 );
 
 -- LaTeX document versions
@@ -124,6 +125,24 @@ CREATE TABLE IF NOT EXISTS app_config (
   updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
+-- Audit trail of writes to experiments and progress, by people and agents.
+-- Each row keeps the whole row before and after, so a change can be undone.
+CREATE TABLE IF NOT EXISTS change_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  actor_kind TEXT NOT NULL,
+  actor_name TEXT,
+  session_id TEXT,
+  tool TEXT,
+  entity TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  project_id TEXT,
+  op TEXT NOT NULL,
+  before_json TEXT,
+  after_json TEXT,
+  reverted_by INTEGER
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_progress_nodes_project ON progress_nodes(project_id);
 CREATE INDEX IF NOT EXISTS idx_code_versions_project ON code_versions(project_id);
@@ -131,3 +150,5 @@ CREATE INDEX IF NOT EXISTS idx_experiments_project ON experiments(project_id);
 CREATE INDEX IF NOT EXISTS idx_latex_versions_project ON latex_versions(project_id);
 CREATE INDEX IF NOT EXISTS idx_latex_version_files_version ON latex_version_files(version_id);
 CREATE INDEX IF NOT EXISTS idx_emails_project ON emails(project_id);
+CREATE INDEX IF NOT EXISTS idx_change_log_project ON change_log(project_id, id);
+CREATE INDEX IF NOT EXISTS idx_change_log_entity ON change_log(entity, entity_id);

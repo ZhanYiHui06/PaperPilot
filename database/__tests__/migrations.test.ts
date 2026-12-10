@@ -5,6 +5,7 @@ import {
   columnNames,
   createTempUserDataDir,
   dbFilePath,
+  importConfig,
   initTestDb,
   type DbHandle,
   type DbModule,
@@ -186,7 +187,7 @@ describe('initDatabase column migrations', () => {
       .prepare("SELECT * FROM email_config WHERE id = 'default'")
       .get() as Record<string, unknown>;
     expect(config.sync_days).toBe(30);
-    expect(dbModule.getEmailConfig()?.sync_days).toBe(30);
+    expect((await importConfig()).getEmailConfig()?.sync_days).toBe(30);
 
     const index = database
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_emails_message_id'")
