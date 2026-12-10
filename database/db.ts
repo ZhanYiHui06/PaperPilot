@@ -17,7 +17,16 @@ import type {
   EmailConfig,
   GitConfig,
   AppConfig,
+  ProgressFlowResult,
+  ProjectPhase,
 } from '../shared/types';
+import {
+  planAdvance,
+  planBranch,
+  planEndFlow,
+  planGoBack,
+  type ProgressPlan,
+} from '../shared/progressFlow';
 import { getDbFilename, getJournalMode, isSandboxMode } from '../electron/devEnv';
 
 let db: Database.Database | null = null;
@@ -448,6 +457,80 @@ export function updateProgressNode(id: string, input: Partial<ProgressNode>): Pr
   db.prepare(`UPDATE progress_nodes SET ${fields.join(', ')} WHERE id = ?`).run(...values);
   const row = db.prepare('SELECT * FROM progress_nodes WHERE id = ?').get(id) as Record<string, unknown>;
   return mapProgressNode(row);
+}
+
+// ============ Progress Flow ============
+// Flow actions read the graph and apply the shared plan (shared/progressFlow.ts)
+// in one IMMEDIATE transaction: the node changes and the project's stored phase
+// land together or not at all, whoever calls them (the UI today, an agent later).
+
+function applyProgressPlan(projectId: string, plan: ProgressPlan): void {
+  const db = getDatabase();
+  const setStatus = db.prepare(
+    "UPDATE progress_nodes SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ? AND project_id = ?",
+  );
+  const remove = db.prepare(
+    'DELETE FROM progress_nodes WHERE project_id = ? AND (id = ? OR parent_branch_id = ?)',
+  );
+  const insert = db.prepare(
+    `INSERT INTO progress_nodes (id, project_id, phase, label, status, order_index, parent_branch_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const m of plan.mutations) {
+    if (m.kind === 'setStatus') {
+      setStatus.run(m.status, m.id, projectId);
+    } else if (m.kind === 'delete') {
+      remove.run(projectId, m.id, m.id);
+    } else {
+      insert.run(
+        crypto.randomUUID(),
+        projectId,
+        m.input.phase,
+        m.input.label,
+        m.input.status ?? 'pending',
+        m.input.order_index,
+        m.input.parent_branch_id ?? null,
+      );
+    }
+  }
+  if (plan.projectPhase) {
+    db.prepare(
+      "UPDATE projects SET phase = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
+    ).run(plan.projectPhase, projectId);
+  }
+}
+
+function runProgressAction(
+  projectId: string,
+  makePlan: (nodes: ProgressNode[]) => ProgressPlan,
+): ProgressFlowResult {
+  const db = getDatabase();
+  const run = db.transaction(() => {
+    if (!getProject(projectId)) throw new Error('项目不存在');
+    applyProgressPlan(projectId, makePlan(listProgressNodes(projectId)));
+  });
+  run.immediate();
+  return { nodes: listProgressNodes(projectId), project: getProject(projectId)! };
+}
+
+export function advanceProgress(projectId: string, targetPhase: ProjectPhase): ProgressFlowResult {
+  return runProgressAction(projectId, (nodes) => planAdvance(nodes, projectId, targetPhase));
+}
+
+export function createProgressBranch(
+  projectId: string,
+  label: string,
+  startPhase: ProjectPhase,
+): ProgressFlowResult {
+  return runProgressAction(projectId, (nodes) => planBranch(nodes, projectId, label, startPhase));
+}
+
+export function goBackProgress(projectId: string): ProgressFlowResult {
+  return runProgressAction(projectId, planGoBack);
+}
+
+export function endProgressFlow(projectId: string): ProgressFlowResult {
+  return runProgressAction(projectId, planEndFlow);
 }
 
 // ============ Code Versions ============

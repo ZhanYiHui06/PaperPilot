@@ -56,6 +56,12 @@ export interface CreateProgressNodeInput {
   status?: ProgressNodeStatus;
 }
 
+/** The graph and project after a progress flow action (advance, branch, go back, end). */
+export interface ProgressFlowResult {
+  nodes: ProgressNode[];
+  project: Project;
+}
+
 export interface CodeVersion {
   id: string;
   project_id: string;
@@ -271,6 +277,10 @@ export const IPC_CHANNELS = {
   DB_PROGRESS_NODES_CREATE: 'db:progressNodes:create',
   DB_PROGRESS_NODES_UPDATE: 'db:progressNodes:update',
   DB_PROGRESS_NODES_DELETE: 'db:progressNodes:delete',
+  DB_PROGRESS_ADVANCE: 'db:progress:advance',
+  DB_PROGRESS_BRANCH: 'db:progress:branch',
+  DB_PROGRESS_GO_BACK: 'db:progress:goBack',
+  DB_PROGRESS_END_FLOW: 'db:progress:endFlow',
 
   DB_CODE_VERSIONS_LIST: 'db:codeVersions:list',
   DB_CODE_VERSIONS_CREATE: 'db:codeVersions:create',

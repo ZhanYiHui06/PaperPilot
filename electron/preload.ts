@@ -5,6 +5,8 @@ import type {
   CreateProjectInput,
   ProgressNode,
   CreateProgressNodeInput,
+  ProgressFlowResult,
+  ProjectPhase,
   CodeVersion,
   Experiment,
   LatexVersion,
@@ -59,6 +61,18 @@ const api = {
         ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_NODES_UPDATE, id, input),
       delete: (id: string): Promise<void> =>
         ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_NODES_DELETE, id),
+      advance: (projectId: string, phase: ProjectPhase): Promise<ProgressFlowResult> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_ADVANCE, projectId, phase),
+      createBranch: (
+        projectId: string,
+        label: string,
+        startPhase: ProjectPhase,
+      ): Promise<ProgressFlowResult> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_BRANCH, projectId, label, startPhase),
+      goBack: (projectId: string): Promise<ProgressFlowResult> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_GO_BACK, projectId),
+      endFlow: (projectId: string): Promise<ProgressFlowResult> =>
+        ipcRenderer.invoke(IPC_CHANNELS.DB_PROGRESS_END_FLOW, projectId),
     },
     codeVersions: {
       list: (projectId: string): Promise<CodeVersion[]> =>

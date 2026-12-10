@@ -13,6 +13,10 @@ import {
   createProgressNode,
   updateProgressNode,
   deleteProgressNode,
+  advanceProgress,
+  createProgressBranch,
+  goBackProgress,
+  endProgressFlow,
   listCodeVersions,
   createCodeVersion,
   updateCodeVersion,
@@ -66,6 +70,20 @@ export function registerDatabaseIpc(): void {
   );
   ipcMain.handle(IPC_CHANNELS.DB_PROGRESS_NODES_DELETE, async (_e, id: string) =>
     deleteProgressNode(id),
+  );
+  ipcMain.handle(IPC_CHANNELS.DB_PROGRESS_ADVANCE, async (_e, projectId: string, phase) =>
+    advanceProgress(projectId, phase),
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.DB_PROGRESS_BRANCH,
+    async (_e, projectId: string, label: string, startPhase) =>
+      createProgressBranch(projectId, label, startPhase),
+  );
+  ipcMain.handle(IPC_CHANNELS.DB_PROGRESS_GO_BACK, async (_e, projectId: string) =>
+    goBackProgress(projectId),
+  );
+  ipcMain.handle(IPC_CHANNELS.DB_PROGRESS_END_FLOW, async (_e, projectId: string) =>
+    endProgressFlow(projectId),
   );
 
   // Code Versions

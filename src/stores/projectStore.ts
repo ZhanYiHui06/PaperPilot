@@ -20,6 +20,8 @@ interface ProjectState {
   archiveProject: (id: string) => Promise<void>;
   restoreProject: (id: string) => Promise<void>;
   getProject: (id: string) => Promise<Project | null>;
+  /** Replace a project already changed in the database (e.g. by a progress flow action). */
+  applyProject: (project: Project) => void;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -96,6 +98,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({
       archivedProjects: get().archivedProjects.filter((p) => p.id !== id),
       projects: restored ? [restored, ...get().projects] : get().projects,
+    });
+  },
+
+  applyProject: (project) => {
+    set({
+      projects: get().projects.map((p) => (p.id === project.id ? project : p)),
+      currentProject: get().currentProject?.id === project.id ? project : get().currentProject,
     });
   },
 
