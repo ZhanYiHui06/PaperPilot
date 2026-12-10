@@ -9,6 +9,7 @@ import { ProjectSidebar } from './ProjectSidebar';
 import { ProgressGraph } from './ProgressGraph';
 import { OverviewDashboard } from './OverviewDashboard';
 import { AgentActivityPanel } from './AgentActivityPanel';
+import { RemoteConflictsPanel } from './RemoteConflictsPanel';
 
 function DashboardPageComp(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
@@ -68,6 +69,7 @@ function DashboardPageComp(): React.ReactElement {
             {currentProject && (
               <>
                 <ProgressGraph projectId={id} targetVenue={currentProject.target_venue ?? null} />
+                <RemoteConflictsPanel projectId={id} />
                 <AgentActivityPanel projectId={id} />
                 <OverviewDashboard projectId={id} />
               </>

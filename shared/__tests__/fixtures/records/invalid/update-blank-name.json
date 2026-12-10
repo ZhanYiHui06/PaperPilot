@@ -1,0 +1,18 @@
+{
+ "format_version": 1,
+ "record_id": "r2",
+ "op": "update_experiment",
+ "experiment_id": "e1",
+ "source": {
+  "host": "gpu01",
+  "client": "Claude Code",
+  "session_id": "s1",
+  "tool": "create_experiment"
+ },
+ "payload": {
+  "fields": {
+   "name": ""
+  }
+ },
+ "base_updated_at": "x"
+}
