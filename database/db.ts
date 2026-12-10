@@ -406,12 +406,26 @@ export function withWritable<T>(fn: () => T): T {
   }
 }
 
-export function findAppliedRecord(recordId: string): { op: string; entity_id: string | null } | null {
+export interface AppliedRecord {
+  op: string;
+  entity_id: string | null;
+  batch_id: string | null;
+}
+
+export function findAppliedRecord(recordId: string): AppliedRecord | null {
   return (
     (getDatabase()
-      .prepare('SELECT op, entity_id FROM inbox_applied WHERE record_id = ?')
-      .get(recordId) as { op: string; entity_id: string | null } | undefined) ?? null
+      .prepare('SELECT op, entity_id, batch_id FROM inbox_applied WHERE record_id = ?')
+      .get(recordId) as AppliedRecord | undefined) ?? null
   );
+}
+
+/** The batch of the newest change to a row, or null if it was never logged. */
+export function latestChangeBatch(entity: ChangeLogEntry['entity'], entityId: string): string | null {
+  const row = getDatabase()
+    .prepare('SELECT batch_id FROM change_log WHERE entity = ? AND entity_id = ? ORDER BY id DESC LIMIT 1')
+    .get(entity, entityId) as { batch_id: string } | undefined;
+  return row?.batch_id ?? null;
 }
 
 export function markRecordApplied(recordId: string, op: string, entityId: string | null, batchId: string): void {

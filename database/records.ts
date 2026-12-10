@@ -21,6 +21,7 @@ import {
   getExperiment,
   getProject,
   inBatch,
+  latestChangeBatch,
   markRecordApplied,
   updateExperiment,
 } from './db';
@@ -107,6 +108,14 @@ function apply(record: AgentRecord, batchId: string): Experiment {
   }
   if (record.base_updated_at && record.base_updated_at !== current.updated_at) {
     throw new ExperimentConflictError(current);
+  }
+  if (record.base_record_id) {
+    // The experiment must still be exactly what that record left: its newest
+    // change is the batch that applied it (not a later edit, and not undone).
+    const base = findAppliedRecord(record.base_record_id);
+    if (!base?.batch_id || latestChangeBatch('experiment', current.id) !== base.batch_id) {
+      throw new ExperimentConflictError(current);
+    }
   }
   const fields = record.payload.fields ?? {};
   const dataset = fields.dataset !== undefined ? fields.dataset : current.dataset;

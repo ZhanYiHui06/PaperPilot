@@ -1,0 +1,18 @@
+{
+ "format_version": 1,
+ "record_id": "r2",
+ "op": "update_experiment",
+ "experiment_id": "e1",
+ "payload": {
+  "append_results": {
+   "methods": [
+    {
+     "name": "A",
+     "values": [
+      1
+     ]
+    }
+   ]
+  }
+ }
+}
