@@ -481,6 +481,7 @@ export function injectApiMockIfMissing(): void {
               notes: input.notes ?? null,
               status: input.status ?? 'running',
               created_at: input.created_at ?? nowISO(),
+              updated_at: nowISO(),
             };
             state.experiments.push(v);
             persist();
@@ -489,7 +490,7 @@ export function injectApiMockIfMissing(): void {
           update: async (id: string, input: Partial<Experiment>) => {
             const idx = state.experiments.findIndex((n) => n.id === id);
             if (idx < 0) throw new Error('Experiment not found');
-            state.experiments[idx] = { ...state.experiments[idx], ...input };
+            state.experiments[idx] = { ...state.experiments[idx], ...input, updated_at: nowISO() };
             persist();
             return state.experiments[idx];
           },

@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { app, safeStorage } from 'electron';
 import type {
   Project,
   CreateProjectInput,
@@ -13,13 +12,16 @@ import type {
   LatexVersionFile,
   LatexVersionFileInput,
   Email,
-  LLMConfig,
-  EmailConfig,
-  GitConfig,
-  AppConfig,
   ProgressFlowResult,
   ProjectPhase,
+  ChangeActor,
+  ChangeLogEntry,
 } from '../shared/types';
+import {
+  EXPERIMENT_STATUSES,
+  isExperimentStatus,
+  normalizeExperimentStatus,
+} from '../shared/experimentStatus';
 import {
   planAdvance,
   planBranch,
@@ -27,15 +29,8 @@ import {
   planGoBack,
   type ProgressPlan,
 } from '../shared/progressFlow';
-import { getDbFilename, getJournalMode, isSandboxMode } from '../electron/devEnv';
 
 let db: Database.Database | null = null;
-
-function getDbPath(): string {
-  // userData is redirected to .data/electron only in sandbox mode
-  // (PAPER_PILOT_SANDBOX=1), which also selects the dev DB filename.
-  return join(app.getPath('userData'), getDbFilename());
-}
 
 function parseJsonArray(value: string | null | undefined): string[] {
   if (!value) return [];
@@ -71,14 +66,34 @@ function mapProject(row: Record<string, unknown>): Project {
   };
 }
 
-export function initDatabase(): void {
+/**
+ * Schema version stored in `PRAGMA user_version` once every migration below has run.
+ * Bump it with each new migration. Only the app migrates; other processes that
+ * open the same file (the MCP server) compare against it and refuse to write
+ * to a database whose version they do not know.
+ */
+export const SCHEMA_VERSION = 1;
+
+export interface InitDatabaseOptions {
+  /** Absolute path of the SQLite file. */
+  dbPath: string;
+  /** WAL by default; sandbox mode passes MEMORY to avoid -wal/-shm sidecar files. */
+  journalMode?: 'WAL' | 'MEMORY';
+}
+
+/** Wait this long for another process's write lock before failing with SQLITE_BUSY. */
+const BUSY_TIMEOUT_MS = 5000;
+
+export function getSchemaVersion(): number {
+  return getDatabase().pragma('user_version', { simple: true }) as number;
+}
+
+export function initDatabase(options: InitDatabaseOptions): void {
   if (db) return;
 
-  const dbPath = getDbPath();
-  db = new Database(dbPath);
-  // WAL by default; sandbox mode (PAPER_PILOT_SANDBOX=1) falls back to MEMORY to
-  // avoid creating -wal/-shm sidecar files, which can fail on sandboxed dev environments.
-  db.pragma(`journal_mode = ${getJournalMode()}`);
+  db = new Database(options.dbPath);
+  db.pragma(`journal_mode = ${options.journalMode ?? 'WAL'}`);
+  db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
 
   // schema.sql lives next to this file in the source tree (tests), two levels up
   // from the bundled main process (out/main) in dev, and in resources/ when packaged.
@@ -202,19 +217,17 @@ export function initDatabase(): void {
     }
   }
 
-  // Seed LLM config when running from source (npm run dev, sandbox mode) —
-  // packaged builds leave it empty and users configure it in Settings.
-  // The API key must never be bundled into the production app.
-  // Set DEEPSEEK_API_KEY env var to pre-fill the key in development.
-  if (!app.isPackaged || isSandboxMode()) {
-    const existing = db.prepare('SELECT id FROM llm_config WHERE id = ?').get('default');
-    if (!existing) {
-      const seedApiKey = process.env.DEEPSEEK_API_KEY ?? '';
-      db.prepare(
-        `INSERT INTO llm_config (id, provider, api_key, model, base_url) VALUES (?, ?, ?, ?, ?)`,
-      ).run('default', 'openai', seedApiKey, 'deepseek-chat', 'https://api.deepseek.com');
-    }
+  // Migration (schema 1): experiments.updated_at, for conflict detection.
+  const experimentCols = db.prepare('PRAGMA table_info(experiments)').all() as { name: string }[];
+  if (experimentCols.length > 0 && !experimentCols.some((c) => c.name === 'updated_at')) {
+    db.exec('ALTER TABLE experiments ADD COLUMN updated_at TEXT');
   }
+  db.exec('UPDATE experiments SET updated_at = created_at WHERE updated_at IS NULL');
+
+  // Migration (schema 1): experiment status becomes one of four values.
+  migrateExperimentStatuses(db);
+
+  db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
 
 export function getDatabase(): Database.Database {
@@ -235,6 +248,64 @@ function cleanupDuplicateEmails(database: Database.Database): void {
       GROUP BY subject, sender, received_at
     )
   `);
+}
+
+// ============ Change log ============
+// Writes to experiments and progress record the whole row before and after,
+// with who made them. People and agents both go through here, so undo can tell
+// whether a row changed again after the change being undone.
+
+export const HUMAN_ACTOR: ChangeActor = { kind: 'human' };
+
+function logChange(
+  actor: ChangeActor,
+  entity: ChangeLogEntry['entity'],
+  entityId: string,
+  projectId: string | null,
+  op: ChangeLogEntry['op'],
+  before: Record<string, unknown> | null | undefined,
+  after: Record<string, unknown> | null | undefined,
+): void {
+  getDatabase()
+    .prepare(
+      `INSERT INTO change_log (actor_kind, actor_name, session_id, tool, entity, entity_id, project_id, op, before_json, after_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      actor.kind,
+      actor.name ?? null,
+      actor.session_id ?? null,
+      actor.tool ?? null,
+      entity,
+      entityId,
+      projectId,
+      op,
+      before ? JSON.stringify(before) : null,
+      after ? JSON.stringify(after) : null,
+    );
+}
+
+/** Newest first. */
+export function listChangeLog(projectId: string, limit = 100): ChangeLogEntry[] {
+  return getDatabase()
+    .prepare('SELECT * FROM change_log WHERE project_id = ? ORDER BY id DESC LIMIT ?')
+    .all(projectId, limit) as ChangeLogEntry[];
+}
+
+// Statuses were free text before schema 1. Map each to one of the four values
+// and keep the original words in the notes, so nothing is lost.
+function migrateExperimentStatuses(database: Database.Database): void {
+  const rows = database
+    .prepare('SELECT id, status, notes FROM experiments')
+    .all() as { id: string; status: string | null; notes: string | null }[];
+  const update = database.prepare('UPDATE experiments SET status = ?, notes = ? WHERE id = ?');
+  for (const row of rows) {
+    if (isExperimentStatus(row.status)) continue;
+    const original = (row.status ?? '').trim();
+    const note = original ? `原状态：${original}` : null;
+    const notes = note ? (row.notes ? `${row.notes}\n\n${note}` : note) : row.notes;
+    update.run(normalizeExperimentStatus(row.status), notes, row.id);
+  }
 }
 
 // ============ Projects ============
@@ -464,26 +535,38 @@ export function updateProgressNode(id: string, input: Partial<ProgressNode>): Pr
 // in one IMMEDIATE transaction: the node changes and the project's stored phase
 // land together or not at all, whoever calls them (the UI today, an agent later).
 
-function applyProgressPlan(projectId: string, plan: ProgressPlan): void {
+function applyProgressPlan(projectId: string, plan: ProgressPlan, actor: ChangeActor): void {
   const db = getDatabase();
+  const selectNode = db.prepare('SELECT * FROM progress_nodes WHERE id = ? AND project_id = ?');
   const setStatus = db.prepare(
     "UPDATE progress_nodes SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ? AND project_id = ?",
   );
-  const remove = db.prepare(
-    'DELETE FROM progress_nodes WHERE project_id = ? AND (id = ? OR parent_branch_id = ?)',
-  );
   const insert = db.prepare(
-    `INSERT INTO progress_nodes (id, project_id, phase, label, status, order_index, parent_branch_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO progress_nodes (id, project_id, phase, label, status, order_index, parent_branch_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`,
   );
+  const node = (id: string): Record<string, unknown> | undefined =>
+    selectNode.get(id, projectId) as Record<string, unknown> | undefined;
+
   for (const m of plan.mutations) {
     if (m.kind === 'setStatus') {
+      const before = node(m.id);
+      if (!before) continue;
       setStatus.run(m.status, m.id, projectId);
+      logChange(actor, 'progress_node', m.id, projectId, 'update', before, node(m.id));
     } else if (m.kind === 'delete') {
-      remove.run(projectId, m.id, m.id);
+      // The node and its branch children, each logged so undo can restore them.
+      const doomed = db
+        .prepare('SELECT * FROM progress_nodes WHERE project_id = ? AND (id = ? OR parent_branch_id = ?)')
+        .all(projectId, m.id, m.id) as Record<string, unknown>[];
+      for (const row of doomed) {
+        db.prepare('DELETE FROM progress_nodes WHERE id = ?').run(row.id);
+        logChange(actor, 'progress_node', row.id as string, projectId, 'delete', row, null);
+      }
     } else {
+      const id = crypto.randomUUID();
       insert.run(
-        crypto.randomUUID(),
+        id,
         projectId,
         m.input.phase,
         m.input.label,
@@ -491,46 +574,61 @@ function applyProgressPlan(projectId: string, plan: ProgressPlan): void {
         m.input.order_index,
         m.input.parent_branch_id ?? null,
       );
+      logChange(actor, 'progress_node', id, projectId, 'insert', null, node(id));
     }
   }
   if (plan.projectPhase) {
+    const selectProject = db.prepare('SELECT * FROM projects WHERE id = ?');
+    const before = selectProject.get(projectId) as Record<string, unknown>;
     db.prepare(
       "UPDATE projects SET phase = ?, updated_at = datetime('now', 'localtime') WHERE id = ?",
     ).run(plan.projectPhase, projectId);
+    const after = selectProject.get(projectId) as Record<string, unknown>;
+    logChange(actor, 'project', projectId, projectId, 'update', before, after);
   }
 }
 
 function runProgressAction(
   projectId: string,
   makePlan: (nodes: ProgressNode[]) => ProgressPlan,
+  actor: ChangeActor,
 ): ProgressFlowResult {
   const db = getDatabase();
   const run = db.transaction(() => {
     if (!getProject(projectId)) throw new Error('项目不存在');
-    applyProgressPlan(projectId, makePlan(listProgressNodes(projectId)));
+    applyProgressPlan(projectId, makePlan(listProgressNodes(projectId)), actor);
   });
   run.immediate();
   return { nodes: listProgressNodes(projectId), project: getProject(projectId)! };
 }
 
-export function advanceProgress(projectId: string, targetPhase: ProjectPhase): ProgressFlowResult {
-  return runProgressAction(projectId, (nodes) => planAdvance(nodes, projectId, targetPhase));
+export function advanceProgress(
+  projectId: string,
+  targetPhase: ProjectPhase,
+  actor: ChangeActor = HUMAN_ACTOR,
+): ProgressFlowResult {
+  return runProgressAction(projectId, (nodes) => planAdvance(nodes, projectId, targetPhase), actor);
 }
 
 export function createProgressBranch(
   projectId: string,
   label: string,
   startPhase: ProjectPhase,
+  actor: ChangeActor = HUMAN_ACTOR,
 ): ProgressFlowResult {
-  return runProgressAction(projectId, (nodes) => planBranch(nodes, projectId, label, startPhase));
+  return runProgressAction(
+    projectId,
+    (nodes) => planBranch(nodes, projectId, label, startPhase),
+    actor,
+  );
 }
 
-export function goBackProgress(projectId: string): ProgressFlowResult {
-  return runProgressAction(projectId, planGoBack);
+export function goBackProgress(projectId: string, actor: ChangeActor = HUMAN_ACTOR): ProgressFlowResult {
+  return runProgressAction(projectId, planGoBack, actor);
 }
 
-export function endProgressFlow(projectId: string): ProgressFlowResult {
-  return runProgressAction(projectId, planEndFlow);
+export function endProgressFlow(projectId: string, actor: ChangeActor = HUMAN_ACTOR): ProgressFlowResult {
+  return runProgressAction(projectId, planEndFlow, actor);
 }
 
 // ============ Code Versions ============
@@ -651,44 +749,7 @@ export function deleteCodeVersion(id: string): void {
 }
 
 // ============ Experiments ============
-export function listExperiments(projectId: string): Experiment[] {
-  const db = getDatabase();
-  const rows = db
-    .prepare('SELECT * FROM experiments WHERE project_id = ? ORDER BY created_at DESC')
-    .all(projectId) as Record<string, unknown>[];
-  return rows.map((row) => ({
-    id: row.id as string,
-    project_id: row.project_id as string,
-    name: row.name as string,
-    experiment_type: row.experiment_type as Experiment['experiment_type'],
-    dataset: (row.dataset as string) ?? null,
-    model: (row.model as string) ?? null,
-    hyperparameters: parseJsonObject(row.hyperparameters as string),
-    metrics: parseJsonObject(row.metrics as string),
-    notes: (row.notes as string) ?? null,
-    status: row.status as string,
-    created_at: row.created_at as string,
-  }));
-}
-
-export function createExperiment(input: Partial<Experiment>): Experiment {
-  const db = getDatabase();
-  const id = crypto.randomUUID();
-  db.prepare(
-    `INSERT INTO experiments (id, project_id, name, experiment_type, dataset, model, hyperparameters, metrics, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    input.project_id,
-    input.name,
-    input.experiment_type,
-    input.dataset ?? null,
-    input.model ?? null,
-    input.hyperparameters ? JSON.stringify(input.hyperparameters) : null,
-    input.metrics ? JSON.stringify(input.metrics) : null,
-    input.notes ?? null,
-  );
-  const row = db.prepare('SELECT * FROM experiments WHERE id = ?').get(id) as Record<string, unknown>;
+function mapExperiment(row: Record<string, unknown>): Experiment {
   return {
     id: row.id as string,
     project_id: row.project_id as string,
@@ -699,12 +760,73 @@ export function createExperiment(input: Partial<Experiment>): Experiment {
     hyperparameters: parseJsonObject(row.hyperparameters as string),
     metrics: parseJsonObject(row.metrics as string),
     notes: (row.notes as string) ?? null,
-    status: row.status as string,
+    status: normalizeExperimentStatus(row.status as string),
     created_at: row.created_at as string,
+    updated_at: ((row.updated_at as string) ?? row.created_at) as string,
   };
 }
 
-export function updateExperiment(id: string, input: Partial<Experiment>): Experiment {
+function selectExperimentRow(id: string): Record<string, unknown> | undefined {
+  return getDatabase().prepare('SELECT * FROM experiments WHERE id = ?').get(id) as
+    | Record<string, unknown>
+    | undefined;
+}
+
+function assertExperimentStatus(status: unknown): void {
+  if (status !== undefined && !isExperimentStatus(status)) {
+    throw new Error(`实验状态只能是：${EXPERIMENT_STATUSES.join('、')}`);
+  }
+}
+
+export function listExperiments(projectId: string): Experiment[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare('SELECT * FROM experiments WHERE project_id = ? ORDER BY created_at DESC')
+    .all(projectId) as Record<string, unknown>[];
+  return rows.map(mapExperiment);
+}
+
+export function getExperiment(id: string): Experiment | null {
+  const row = selectExperimentRow(id);
+  return row ? mapExperiment(row) : null;
+}
+
+export function createExperiment(
+  input: Partial<Experiment>,
+  actor: ChangeActor = HUMAN_ACTOR,
+): Experiment {
+  assertExperimentStatus(input.status);
+  const db = getDatabase();
+  const id = input.id ?? crypto.randomUUID();
+  const run = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO experiments (id, project_id, name, experiment_type, dataset, model, hyperparameters, metrics, notes, status, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`,
+    ).run(
+      id,
+      input.project_id,
+      input.name,
+      input.experiment_type,
+      input.dataset ?? null,
+      input.model ?? null,
+      input.hyperparameters ? JSON.stringify(input.hyperparameters) : null,
+      input.metrics ? JSON.stringify(input.metrics) : null,
+      input.notes ?? null,
+      input.status ?? 'running',
+    );
+    const after = selectExperimentRow(id)!;
+    logChange(actor, 'experiment', id, after.project_id as string, 'insert', null, after);
+    return after;
+  });
+  return mapExperiment(run.immediate());
+}
+
+export function updateExperiment(
+  id: string,
+  input: Partial<Experiment>,
+  actor: ChangeActor = HUMAN_ACTOR,
+): Experiment {
+  assertExperimentStatus(input.status);
   const db = getDatabase();
   const fields: string[] = [];
   const values: unknown[] = [];
@@ -742,32 +864,28 @@ export function updateExperiment(id: string, input: Partial<Experiment>): Experi
     values.push(input.status);
   }
 
-  if (fields.length === 0) {
-    const row = db.prepare('SELECT * FROM experiments WHERE id = ?').get(id) as Record<string, unknown>;
-    return row as unknown as Experiment;
-  }
-
-  values.push(id);
-  db.prepare(`UPDATE experiments SET ${fields.join(', ')} WHERE id = ?`).run(...values);
-  const row = db.prepare('SELECT * FROM experiments WHERE id = ?').get(id) as Record<string, unknown>;
-  return {
-    id: row.id as string,
-    project_id: row.project_id as string,
-    name: row.name as string,
-    experiment_type: row.experiment_type as Experiment['experiment_type'],
-    dataset: (row.dataset as string) ?? null,
-    model: (row.model as string) ?? null,
-    hyperparameters: parseJsonObject(row.hyperparameters as string),
-    metrics: parseJsonObject(row.metrics as string),
-    notes: (row.notes as string) ?? null,
-    status: row.status as string,
-    created_at: row.created_at as string,
-  };
+  const run = db.transaction(() => {
+    const before = selectExperimentRow(id);
+    if (!before) throw new Error('实验不存在');
+    if (fields.length === 0) return before;
+    fields.push("updated_at = datetime('now', 'localtime')");
+    db.prepare(`UPDATE experiments SET ${fields.join(', ')} WHERE id = ?`).run(...values, id);
+    const after = selectExperimentRow(id)!;
+    logChange(actor, 'experiment', id, before.project_id as string, 'update', before, after);
+    return after;
+  });
+  return mapExperiment(run.immediate());
 }
 
-export function deleteExperiment(id: string): void {
+export function deleteExperiment(id: string, actor: ChangeActor = HUMAN_ACTOR): void {
   const db = getDatabase();
-  db.prepare('DELETE FROM experiments WHERE id = ?').run(id);
+  const run = db.transaction(() => {
+    const before = selectExperimentRow(id);
+    if (!before) return;
+    db.prepare('DELETE FROM experiments WHERE id = ?').run(id);
+    logChange(actor, 'experiment', id, before.project_id as string, 'delete', before, null);
+  });
+  run.immediate();
 }
 
 // ============ LaTeX Versions ============
@@ -985,220 +1103,4 @@ export function updateEmail(id: string, input: Partial<Email>): Email {
 export function deleteEmail(id: string): void {
   const db = getDatabase();
   db.prepare('DELETE FROM emails WHERE id = ?').run(id);
-}
-
-// ============ Credential encryption at rest ============
-// Secrets (LLM API key, IMAP password) are encrypted with Electron's safeStorage
-// before they reach the DB file. Encrypted values carry a marker prefix so legacy
-// plaintext rows written by older versions stay readable and can be upgraded.
-const ENCRYPTED_MARKER = 'enc:v1:';
-let safeStorageWarned = false;
-
-function warnSafeStorageOnce(message: string): void {
-  if (safeStorageWarned) return;
-  safeStorageWarned = true;
-  console.warn(message);
-}
-
-function isEncryptionAvailable(): boolean {
-  try {
-    return safeStorage.isEncryptionAvailable();
-  } catch {
-    return false;
-  }
-}
-
-function isEncryptedValue(value: unknown): boolean {
-  return typeof value === 'string' && value.startsWith(ENCRYPTED_MARKER);
-}
-
-function encryptSecret(plain: string): string {
-  if (!plain) return plain;
-  if (!isEncryptionAvailable()) {
-    warnSafeStorageOnce('[db] safeStorage 不可用，凭据将以明文保存');
-    return plain;
-  }
-  try {
-    return ENCRYPTED_MARKER + safeStorage.encryptString(plain).toString('base64');
-  } catch {
-    warnSafeStorageOnce('[db] safeStorage 加密失败，凭据将以明文保存');
-    return plain;
-  }
-}
-
-function decryptSecret(stored: unknown, label: string): string {
-  const value = typeof stored === 'string' ? stored : '';
-  if (!value || !isEncryptedValue(value)) return value;
-  // Never fall back to an empty string: that would look like "not configured" and
-  // let the user overwrite the only copy of the secret. The ciphertext is left
-  // untouched in the DB so it stays recoverable on the machine that wrote it.
-  if (!isEncryptionAvailable()) {
-    throw new Error(
-      `无法解密已保存的${label}：当前系统的安全存储（safeStorage）不可用。请在「设置」中重新填写。`,
-    );
-  }
-  try {
-    return safeStorage.decryptString(Buffer.from(value.slice(ENCRYPTED_MARKER.length), 'base64'));
-  } catch {
-    throw new Error(
-      `无法解密已保存的${label}：该数据库可能来自其他设备或系统账户。请在「设置」中重新填写。`,
-    );
-  }
-}
-
-// Upgrade a legacy plaintext value to encrypted storage on first read.
-// Best-effort only — the plaintext value keeps working if the upgrade cannot run,
-// and it is re-encrypted on the next write.
-function upgradeLegacySecret(
-  table: 'llm_config' | 'email_config',
-  column: 'api_key' | 'password',
-  stored: unknown,
-  plain: string,
-): void {
-  if (!plain || isEncryptedValue(stored) || !isEncryptionAvailable()) return;
-  try {
-    getDatabase()
-      .prepare(`UPDATE ${table} SET ${column} = ? WHERE id = 'default'`)
-      .run(encryptSecret(plain));
-  } catch {
-    // keep the plaintext value working
-  }
-}
-
-// ============ Config Tables ============
-export function getLLMConfig(): LLMConfig | null {
-  const db = getDatabase();
-  const row = db.prepare('SELECT * FROM llm_config WHERE id = ?').get('default') as
-    | Record<string, unknown>
-    | undefined;
-  if (!row) return null;
-  const apiKey = decryptSecret(row.api_key, 'LLM API Key');
-  upgradeLegacySecret('llm_config', 'api_key', row.api_key, apiKey);
-  return {
-    id: row.id as string,
-    provider: row.provider as string,
-    api_key: apiKey,
-    model: row.model as string,
-    base_url: (row.base_url as string) ?? '',
-    updated_at: row.updated_at as string,
-  };
-}
-
-export function updateLLMConfig(config: LLMConfig): void {
-  const db = getDatabase();
-  db.prepare(
-    `INSERT INTO llm_config (id, provider, api_key, model, base_url, updated_at)
-     VALUES ('default', ?, ?, ?, ?, datetime('now', 'localtime'))
-     ON CONFLICT(id) DO UPDATE SET
-       provider = excluded.provider,
-       api_key = excluded.api_key,
-       model = excluded.model,
-       base_url = excluded.base_url,
-       updated_at = datetime('now', 'localtime')`,
-  ).run(config.provider, encryptSecret(config.api_key), config.model, config.base_url);
-}
-
-const DEFAULT_SYNC_DAYS = 30;
-
-function normalizeSyncDays(value: unknown): EmailConfig['sync_days'] {
-  const n = typeof value === 'number' ? value : Number(value);
-  if (n === 7 || n === 30 || n === 90 || n === 180 || n === 365) return n;
-  return DEFAULT_SYNC_DAYS;
-}
-
-export function getEmailConfig(): EmailConfig | null {
-  const db = getDatabase();
-  const row = db.prepare('SELECT * FROM email_config WHERE id = ?').get('default') as
-    | Record<string, unknown>
-    | undefined;
-  if (!row) return null;
-  const password = decryptSecret(row.password, '邮箱密码');
-  upgradeLegacySecret('email_config', 'password', row.password, password);
-  return {
-    id: row.id as string,
-    host: row.host as string,
-    port: row.port as number,
-    username: row.username as string,
-    password,
-    ssl: row.ssl as number,
-    sync_days: normalizeSyncDays(row.sync_days),
-    updated_at: row.updated_at as string,
-  };
-}
-
-export function saveEmailConfig(config: EmailConfig): void {
-  const db = getDatabase();
-  const syncDays = normalizeSyncDays(config.sync_days ?? DEFAULT_SYNC_DAYS);
-  db.prepare(
-    `INSERT INTO email_config (id, host, port, username, password, ssl, sync_days, updated_at)
-     VALUES ('default', ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-     ON CONFLICT(id) DO UPDATE SET
-       host = excluded.host,
-       port = excluded.port,
-       username = excluded.username,
-       password = excluded.password,
-       ssl = excluded.ssl,
-       sync_days = excluded.sync_days,
-       updated_at = datetime('now', 'localtime')`,
-  ).run(
-    config.host,
-    config.port,
-    config.username,
-    encryptSecret(config.password),
-    config.ssl ? 1 : 0,
-    syncDays,
-  );
-}
-
-export function deleteEmailConfig(): void {
-  const db = getDatabase();
-  db.prepare('DELETE FROM email_config WHERE id = ?').run('default');
-}
-
-export function getGitConfig(): GitConfig | null {
-  const db = getDatabase();
-  const row = db.prepare('SELECT * FROM git_config WHERE id = ?').get('default') as
-    | Record<string, unknown>
-    | undefined;
-  if (!row) return null;
-  return {
-    id: row.id as string,
-    default_repo_path: (row.default_repo_path as string) ?? '',
-    updated_at: row.updated_at as string,
-  };
-}
-
-export function saveGitConfig(config: GitConfig): void {
-  const db = getDatabase();
-  db.prepare(
-    `INSERT INTO git_config (id, default_repo_path, updated_at)
-     VALUES ('default', ?, datetime('now', 'localtime'))
-     ON CONFLICT(id) DO UPDATE SET
-       default_repo_path = excluded.default_repo_path,
-       updated_at = datetime('now', 'localtime')`,
-  ).run(config.default_repo_path);
-}
-
-export function getAppConfig(): AppConfig | null {
-  const db = getDatabase();
-  const row = db.prepare('SELECT * FROM app_config WHERE id = ?').get('default') as
-    | Record<string, unknown>
-    | undefined;
-  if (!row) return null;
-  return {
-    id: row.id as string,
-    theme: row.theme as 'light' | 'dark',
-    updated_at: row.updated_at as string,
-  };
-}
-
-export function saveAppConfig(config: AppConfig): void {
-  const db = getDatabase();
-  db.prepare(
-    `INSERT INTO app_config (id, theme, updated_at)
-     VALUES ('default', ?, datetime('now', 'localtime'))
-     ON CONFLICT(id) DO UPDATE SET
-       theme = excluded.theme,
-       updated_at = datetime('now', 'localtime')`,
-  ).run(config.theme);
 }

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Database } from 'lucide-react';
 import { listItemVariants } from '@renderer/lib/motion';
 import type { Experiment } from '@shared/types';
+import { EXPERIMENT_STATUS_LABELS } from '@shared/experimentStatus';
 import { ExperimentTypeBadge } from './experimentTypes';
 import { parseResultsTable } from './resultsUtils';
 
@@ -35,7 +36,11 @@ function ExperimentCardComp({ experiment, index, onClick }: ExperimentCardProps)
     >
       <div className="flex w-full items-center gap-2">
         <ExperimentTypeBadge type={experiment.experiment_type} />
-        {experiment.status && <span className="ml-auto text-caption text-fg-subtle">{experiment.status}</span>}
+        {experiment.status && (
+          <span className="ml-auto text-caption text-fg-subtle">
+            {EXPERIMENT_STATUS_LABELS[experiment.status] ?? experiment.status}
+          </span>
+        )}
       </div>
       <h3 className="m-0 mt-2.5 w-full truncate text-title font-semibold text-fg-strong">{experiment.name}</h3>
       <div className="mt-1 flex w-full items-center gap-1.5 text-body text-fg-muted">
