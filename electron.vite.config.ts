@@ -43,6 +43,10 @@ export default defineConfig({
     },
     build: {
       outDir: 'out/renderer',
+      // electron-vite leaves every target unminified by default. The renderer
+      // is the one bundle big enough to matter (React, Base UI, CodeMirror),
+      // so minify it; main/preload stay readable for stack traces.
+      minify: 'esbuild',
       rollupOptions: {
         input: {
           index: resolve('src/index.html'),

@@ -157,7 +157,7 @@ PaperPilot/
 ├── shared/                # 主进程/渲染进程共享类型
 ├── scripts/               # 构建、图标、种子数据脚本
 ├── resources/             # 应用图标
-└── electron-builder.json  # 打包配置
+└── package.json           # 依赖与脚本；"build" 字段是打包配置
 ```
 
 </details>

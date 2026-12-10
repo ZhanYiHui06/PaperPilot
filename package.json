@@ -34,51 +34,48 @@
     "postinstall": "electron-builder install-app-deps"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@langchain/core": "^0.3.0",
     "@langchain/openai": "^0.3.0",
-    "@types/mailparser": "^3.4.6",
-    "@xyflow/react": "^12.11.2",
     "better-sqlite3": "^11.3.0",
+    "imapflow": "^1.0.0",
+    "mailparser": "^3.9.14",
+    "simple-git": "^3.27.0",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/mailparser": "^3.4.6",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/yauzl": "^3.4.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "@xyflow/react": "^12.11.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "codemirror": "^5.65.0",
+    "cross-env": "^7.0.3",
     "date-fns": "^4.1.0",
-    "imapflow": "^1.0.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.0",
+    "electron-vite": "^3.1.0",
     "lucide-react": "^0.469.0",
-    "mailparser": "^3.9.14",
     "motion": "^12.0.0",
-    "openai": "^4.70.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.1.0",
     "remark-gfm": "^4.0.1",
-    "simple-git": "^3.27.0",
-    "tailwind-merge": "^3.7.3",
-    "uuid": "^11.0.0",
-    "yauzl": "^3.4.0",
-    "zustand": "^5.0.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "@types/better-sqlite3": "^7.6.12",
-    "@types/node": "^22.10.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@types/uuid": "^10.0.0",
-    "@types/yauzl": "^3.4.0",
-    "@vitejs/plugin-react": "^4.3.0",
-    "cross-env": "^7.0.3",
-    "electron": "^33.0.0",
-    "electron-builder": "^25.1.0",
-    "electron-vite": "^3.1.0",
     "sharp": "^0.33.0",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "zustand": "^5.0.0"
   },
   "build": {
     "appId": "com.paperpilot.app",
@@ -87,7 +84,11 @@
       "output": "dist"
     },
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "!**/node_modules/**/*.{map,md,markdown,d.ts,d.mts,d.cts}",
+      "!**/node_modules/better-sqlite3/{deps,src}/**",
+      "!**/node_modules/js-tiktoken/dist/index.{js,cjs}",
+      "!**/node_modules/js-tiktoken/{ranks,dist/ranks}/**"
     ],
     "extraResources": [
       {
