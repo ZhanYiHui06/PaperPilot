@@ -1,23 +1,35 @@
-// PaperPilot's MCP server: the tools an AI agent can call. Step 1 is read only.
+// PaperPilot's MCP server: the tools an AI agent can call. Five read tools here,
+// three write tools in writeTools.ts.
 //
-// The handlers read through database/db.ts, the same functions the app uses,
-// on a connection that the entry point (mcp/index.ts) opened with query_only.
-// Nothing here can reach settings or credentials (database/config.ts).
+// The handlers go through database/db.ts, the same functions the app uses, on a
+// connection that the entry point (mcp/index.ts) opened with query_only; a write
+// lifts it only for its own transaction. Nothing here can reach settings or
+// credentials (database/config.ts).
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import {
   getExperiment,
-  getProject,
   listEmails,
   listExperiments,
   listProgressNodes,
   listProjects,
 } from '../database/db';
-import { findCurrentNode, nextPhaseOptions, PHASE_LABELS } from '../shared/progressFlow';
-import { EXPERIMENT_STATUSES, EXPERIMENT_STATUS_LABELS } from '../shared/experimentStatus';
-import type { Email, Experiment, ProgressNode, Project, ProjectPhase } from '../shared/types';
+import { findCurrentNode, nextPhaseOptions } from '../shared/progressFlow';
+import { EXPERIMENT_STATUSES } from '../shared/experimentStatus';
+import {
+  emailSummary,
+  experimentDetail,
+  experimentSummary,
+  fail,
+  isResult,
+  ok,
+  phase,
+  progressNode,
+  projectSummary,
+  requireProject,
+} from './format';
+import { registerWriteTools, type WriteContext } from './writeTools';
 
 export const SERVER_NAME = 'paperpilot';
 
@@ -29,122 +41,18 @@ const EMAIL_TYPES = ['review', 'decision', 'revision', 'other'] as const;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 
-// ─── Result helpers ───
-
-function ok(data: unknown): CallToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(data) }] };
-}
-
-/** A tool error the agent can act on: what went wrong and what to do instead. */
-function fail(message: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text: message }] };
-}
-
-function phase(p: ProjectPhase): { id: ProjectPhase; label: string } {
-  return { id: p, label: PHASE_LABELS[p] ?? p };
-}
-
-function requireProject(projectId: string): Project | CallToolResult {
-  const project = getProject(projectId);
-  if (!project) return fail(`没有 ID 为 ${projectId} 的项目。先调用 list_projects 查看可用的项目 ID。`);
-  return project;
-}
-
-function isResult(v: unknown): v is CallToolResult {
-  return typeof v === 'object' && v !== null && 'content' in v;
-}
-
-// ─── Shapes returned to agents ───
-
-function projectSummary(p: Project) {
-  return {
-    id: p.id,
-    title: p.title,
-    target_venue: p.target_venue,
-    tags: p.tags,
-    phase: phase(p.phase),
-    updated_at: p.updated_at,
-  };
-}
-
-/**
- * Results as one shape: a methods × metrics table, or for older records the
- * key/value pairs they were saved as.
- */
-export function normalizeResults(metrics: Record<string, unknown> | null) {
-  if (!metrics) return null;
-  const m = metrics as { metric_names?: unknown; methods?: unknown };
-  if (Array.isArray(m.metric_names) && Array.isArray(m.methods)) {
-    return {
-      format: 'table' as const,
-      metric_names: m.metric_names.map(String),
-      methods: (m.methods as { name?: unknown; values?: unknown }[]).map((row) => ({
-        name: String(row?.name ?? ''),
-        values: Array.isArray(row?.values) ? row.values.map(String) : [],
-      })),
-    };
-  }
-  return { format: 'key_value' as const, values: metrics };
-}
-
-function experimentSummary(e: Experiment) {
-  const results = normalizeResults(e.metrics);
-  return {
-    id: e.id,
-    name: e.name,
-    type: e.experiment_type,
-    dataset: e.dataset,
-    model: e.model,
-    status: { id: e.status, label: EXPERIMENT_STATUS_LABELS[e.status] },
-    result_rows: results?.format === 'table' ? results.methods.length : 0,
-    created_at: e.created_at,
-    updated_at: e.updated_at,
-  };
-}
-
-function experimentDetail(e: Experiment) {
-  return {
-    ...experimentSummary(e),
-    project_id: e.project_id,
-    hyperparameters: e.hyperparameters,
-    results: normalizeResults(e.metrics),
-    notes: e.notes,
-  };
-}
-
-function progressNode(n: ProgressNode) {
-  return {
-    id: n.id,
-    phase: phase(n.phase),
-    label: n.label,
-    status: n.status,
-    branch_of: n.parent_branch_id,
-    updated_at: n.updated_at,
-  };
-}
-
-function emailSummary(e: Email) {
-  return {
-    id: e.id,
-    subject: e.subject,
-    sender: e.sender,
-    received_at: e.received_at,
-    type: e.email_type,
-    summary: e.ai_summary,
-    important: Boolean(e.is_important),
-  };
-}
-
 // ─── Server ───
 
-export function createPaperPilotServer(version: string): McpServer {
+export function createPaperPilotServer(version: string, context: Partial<WriteContext> = {}): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version },
     {
       instructions:
         'PaperPilot tracks research papers: their experiments and their path from idea to ' +
         'submission. Start with list_projects, then get_project_overview for one project. ' +
-        'This server is read only for now.',
+        'Writes (create_experiment, update_experiment, advance_progress) work only after the ' +
+        'user allows agent writes in PaperPilot settings; every write is shown to the user ' +
+        'and can be undone. Nothing can be deleted.',
     },
   );
 
@@ -267,5 +175,6 @@ export function createPaperPilotServer(version: string): McpServer {
     },
   );
 
+  registerWriteTools(server, context);
   return server;
 }

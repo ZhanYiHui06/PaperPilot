@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import type { Experiment } from '@shared/types';
+import { useExternalChangeStore } from '@renderer/stores/externalChangeStore';
+
+// A person's edit clears an agent's mark on the experiment, so tell the views
+// that read the change log to reload it.
+const changed = (): void => useExternalChangeStore.getState().bump();
 
 export type ExperimentViewMode = 'table' | 'card';
 
@@ -12,6 +17,8 @@ interface ExperimentState {
   viewMode: ExperimentViewMode;
 
   loadExperiments: (projectId: string) => Promise<void>;
+  /** Reload without the loading state, e.g. after an agent changed something. */
+  refreshExperiments: (projectId: string) => Promise<void>;
   selectExperiment: (id: string | null) => void;
   addExperiment: (input: Partial<Experiment>) => Promise<Experiment>;
   updateExperiment: (id: string, input: Partial<Experiment>) => Promise<Experiment>;
@@ -38,6 +45,20 @@ export const useExperimentStore = create<ExperimentState>((set, get) => ({
     }
   },
 
+  refreshExperiments: async (projectId: string): Promise<void> => {
+    try {
+      const experiments = await window.api.db.experiments.list(projectId);
+      const selectedId = get().selectedId;
+      set({
+        experiments,
+        // The open experiment may have been undone or removed meanwhile.
+        selectedId: selectedId && experiments.some((e) => e.id === selectedId) ? selectedId : null,
+      });
+    } catch {
+      // Keep what is on screen; the next change or visit reloads.
+    }
+  },
+
   selectExperiment: (id) => set({ selectedId: id }),
 
   addExperiment: async (input) => {
@@ -59,6 +80,7 @@ export const useExperimentStore = create<ExperimentState>((set, get) => ({
         experiments: get().experiments.map((e) => (e.id === id ? updated : e)),
         error: null,
       });
+      changed();
       return updated;
     } catch (e) {
       // Re-throw so the calling component can surface a toast.
@@ -74,6 +96,7 @@ export const useExperimentStore = create<ExperimentState>((set, get) => ({
       // Clear selection when the deleted experiment was the open one
       const newSelectedId = get().selectedId === id ? null : get().selectedId;
       set({ experiments: remaining, selectedId: newSelectedId, deletingId: null });
+      changed();
     } catch (e) {
       set({ deletingId: null });
       // Re-throw so the calling component can surface a toast.

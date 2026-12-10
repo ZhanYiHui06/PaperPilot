@@ -140,7 +140,29 @@ CREATE TABLE IF NOT EXISTS change_log (
   op TEXT NOT NULL,
   before_json TEXT,
   after_json TEXT,
-  reverted_by INTEGER
+  reverted_by INTEGER,
+  -- One user or agent action (for example one advance) can change several rows;
+  -- they share a batch_id and are undone together.
+  batch_id TEXT
+);
+
+-- Whether agents may write through MCP (Settings > Agent 接入). Off by default.
+-- The MCP process reads it before every write, so it holds when the app is closed.
+CREATE TABLE IF NOT EXISTS agent_config (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  allow_writes INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Agent write records already applied, by record_id (an agent's request_id, or a
+-- remote outbox record). Written in the same transaction as the change, so a
+-- retried record is recognised and applied once.
+CREATE TABLE IF NOT EXISTS inbox_applied (
+  record_id TEXT PRIMARY KEY,
+  op TEXT NOT NULL,
+  entity_id TEXT,
+  batch_id TEXT,
+  applied_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
 -- Indexes for performance

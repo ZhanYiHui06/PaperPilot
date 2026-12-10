@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { useKeyboardShortcuts } from '@renderer/hooks/useKeyboardShortcuts';
+import { useExternalChanges } from '@renderer/hooks/useExternalChanges';
 import { memo, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { TRANSITIONS } from '@renderer/lib/motion';
@@ -20,6 +21,7 @@ function usePageKey(): string {
 function AppShellComp(): React.ReactElement {
   const pageKey = usePageKey();
   useKeyboardShortcuts();
+  useExternalChanges();
 
   // Initialize global LaTeX engine store — subscribes to progress events
   // once for the entire app lifetime so downloads persist across page switches

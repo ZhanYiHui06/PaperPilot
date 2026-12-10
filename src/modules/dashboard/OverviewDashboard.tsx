@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Code, FileText, FlaskConical, History, Mail, NotebookPen } from 'lucide-react';
@@ -15,6 +15,7 @@ import type {
 } from '@shared/types';
 import { flattenFiles, NOTE_RE, noteTitle } from '@renderer/modules/notes/paths';
 import { listItemVariants } from '@renderer/lib/motion';
+import { useExternalChangeStore } from '@renderer/stores/externalChangeStore';
 import { EmptyState, Panel, Skeleton, Stat, cn } from '@renderer/ui';
 
 // Overview answers three questions, in this order:
@@ -50,10 +51,13 @@ const SERIES = ['var(--pp-series-1)', 'var(--pp-series-3)', 'var(--pp-series-4)'
 function useDashboardData(projectId: string): { data: DashboardData | null; loading: boolean } {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const revision = useExternalChangeStore((s) => s.revision);
+  const loadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // Reloads after an agent's change keep the current view instead of a skeleton.
+    if (loadedFor.current !== projectId) setLoading(true);
     Promise.all([
       window.api.db.experiments.list(projectId),
       window.api.db.codeVersions.list(projectId),
@@ -64,7 +68,9 @@ function useDashboardData(projectId: string): { data: DashboardData | null; load
     ])
       .then(([experiments, codeVersions, latexVersions, emails, noteTree]) => {
         const notes = flattenFiles(noteTree).filter((f) => NOTE_RE.test(f.path) && f.modifiedAt);
-        if (!cancelled) setData({ experiments, codeVersions, latexVersions, emails, notes });
+        if (cancelled) return;
+        loadedFor.current = projectId;
+        setData({ experiments, codeVersions, latexVersions, emails, notes });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -73,7 +79,7 @@ function useDashboardData(projectId: string): { data: DashboardData | null; load
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, revision]);
 
   return { data, loading };
 }

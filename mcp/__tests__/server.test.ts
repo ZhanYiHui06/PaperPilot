@@ -69,10 +69,11 @@ afterEach(async () => {
   cleanupTempDirs();
 });
 
-describe('MCP server (read only)', () => {
+describe('MCP server read tools', () => {
   it('lists five read-only tools', async () => {
-    const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual([
+    const { tools } = (await client.listTools()) as { tools: { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[] };
+    const reads = tools.filter((t) => t.annotations?.readOnlyHint);
+    expect(reads.map((t) => t.name).sort()).toEqual([
       'get_experiment',
       'get_project_overview',
       'list_experiments',
@@ -80,7 +81,6 @@ describe('MCP server (read only)', () => {
       'list_submission_emails',
     ]);
     for (const t of tools) {
-      expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.annotations?.destructiveHint).toBe(false);
     }
   });

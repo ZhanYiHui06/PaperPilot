@@ -27,6 +27,7 @@ import {
   BRANCHABLE_PHASES,
 } from '@renderer/lib/phaseConfig';
 import { useProjectStore } from '@renderer/stores/projectStore';
+import { useExternalChangeStore } from '@renderer/stores/externalChangeStore';
 import type { ProgressFlowResult, ProgressNode, ProjectPhase, ProgressNodeStatus } from '@shared/types';
 import {
   NODE_WIDTH,
@@ -143,6 +144,12 @@ function ProgressGraphComp({ projectId }: ProgressGraphProps): React.ReactElemen
     setLoading(true);
     fetchNodes();
   }, [fetchNodes]);
+
+  // An agent advanced the progress: reload in place.
+  const revision = useExternalChangeStore((s) => s.revision);
+  useEffect(() => {
+    if (revision > 0) void fetchNodes();
+  }, [revision, fetchNodes]);
 
   // ─── Derived state ───
   const currentNode = findCurrentNode(nodes);
