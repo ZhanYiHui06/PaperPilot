@@ -85,7 +85,7 @@ PaperPilot_3/
 ├── shared/                # Shared types (main/renderer)
 ├── scripts/               # Build, icon, seed scripts
 ├── resources/             # App icon
-└── electron-builder.json  # Packaging config
+└── package.json           # Deps & scripts; "build" field is the packaging config
 ```
 
 ## Getting Started
