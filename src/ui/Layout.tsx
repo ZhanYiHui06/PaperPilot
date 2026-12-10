@@ -277,6 +277,9 @@ export function PageScroll({
 // Project pages sit left-aligned against the sidebar, so the header never
 // moves when switching tabs, whatever each tab's content width.
 
+// Narrow windows (see COMPACT_QUERY) trade some gutter for content.
+const COMPACT_GUTTERS = 'max-[1119px]:px-5 max-[1119px]:pt-5';
+
 const PAGE_WIDTH = {
   default: 'max-w-[1320px]',
   full: '',
@@ -309,7 +312,7 @@ export function Page({
   );
   if (layout === 'fill') {
     return (
-      <div className={cn('flex h-full min-h-0 w-full flex-col px-8 pt-7 pb-6', PAGE_WIDTH[width])}>
+      <div className={cn('flex h-full min-h-0 w-full flex-col px-8 pt-7 pb-6', COMPACT_GUTTERS, PAGE_WIDTH[width])}>
         {header}
         <div className={cn('flex min-h-0 flex-1 gap-4', bodyClassName)}>{children}</div>
       </div>
@@ -317,7 +320,7 @@ export function Page({
   }
   return (
     <div className="h-full overflow-y-auto">
-      <div className={cn('flex w-full flex-col px-8 pt-7 pb-12', PAGE_WIDTH[width])}>
+      <div className={cn('flex w-full flex-col px-8 pt-7 pb-12', COMPACT_GUTTERS, PAGE_WIDTH[width])}>
         {header}
         <div className={cn('flex flex-col gap-4', bodyClassName)}>{children}</div>
       </div>

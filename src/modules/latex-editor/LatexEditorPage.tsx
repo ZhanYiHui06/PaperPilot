@@ -59,6 +59,20 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const [importing, setImporting] = useState(false);
   const [fileTreeCollapsed, setFileTreeCollapsed] = useState(() => window.innerWidth < 1280);
 
+  // When the panes get narrow, pushing the editor aside for the file tree
+  // would leave only a sliver of it. Below this width the tree floats over
+  // the editor instead and gets out of the way once a file is picked.
+  const [treeOverlay, setTreeOverlay] = useState(false);
+  const panesObserver = useRef<ResizeObserver | null>(null);
+  const panesRef = useCallback((el: HTMLDivElement | null) => {
+    panesObserver.current?.disconnect();
+    panesObserver.current = null;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setTreeOverlay(entry.contentRect.width < TREE_OVERLAY_BELOW));
+    ro.observe(el);
+    panesObserver.current = ro;
+  }, []);
+
   // ---- LaTeX engine state (global — persists across page navigations) ----
   const engineStatus = useLatexEngineStore((s) => s.engineStatus);
   const engineInstalling = useLatexEngineStore((s) => s.engineInstalling);
@@ -165,6 +179,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
   const handleFileSelect = useCallback(
     async (filePath: string) => {
       if (!projectId) return;
+      if (treeOverlay) setFileTreeCollapsed(true);
       // Auto-save previous file if dirty (only for text files)
       if (fileDirty && activeFile && activeFileKind === 'text') {
         try {
@@ -180,7 +195,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
       setActiveFile(filePath);
       await loadFileContent(filePath);
     },
-    [projectId, fileDirty, activeFile, activeFileKind, editorContent, loadFileContent],
+    [projectId, treeOverlay, fileDirty, activeFile, activeFileKind, editorContent, loadFileContent],
   );
 
   const handleImportZip = useCallback(
@@ -481,11 +496,11 @@ function LatexEditorPageComp(): React.ReactElement | null {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div ref={panesRef} className="flex min-h-0 flex-1 gap-4">
         <Panel
           flush
           scroll
-          className="flex-[1.4]"
+          className="min-w-[300px] flex-[1.4]"
           title={<span className="flex min-w-0 items-center gap-1.5">{leading}</span>}
           extra={
             <Tooltip content="保存文件" shortcut={IS_MAC ? '⌘S' : 'Ctrl+S'}>
@@ -501,13 +516,17 @@ function LatexEditorPageComp(): React.ReactElement | null {
               </Button>
             </Tooltip>
           }
-          bodyClassName="flex overflow-hidden"
+          bodyClassName="relative flex overflow-hidden"
         >
           <motion.aside
             initial={false}
             animate={{ width: fileTreeCollapsed ? 0 : 208 }}
             transition={TRANSITIONS.move}
-            className={cn('shrink-0 overflow-hidden', !fileTreeCollapsed && 'border-r border-hairline')}
+            className={cn(
+              'shrink-0 overflow-hidden',
+              !fileTreeCollapsed && 'border-r border-hairline',
+              treeOverlay && 'absolute inset-y-0 left-0 z-10 bg-surface shadow-md',
+            )}
           >
             <div className="h-full w-[208px]">
               <FileTreePanel
@@ -521,7 +540,10 @@ function LatexEditorPageComp(): React.ReactElement | null {
             </div>
           </motion.aside>
 
-          <section className="min-w-0 flex-1">
+          <section
+            className="min-w-0 flex-1"
+            onPointerDown={treeOverlay && !fileTreeCollapsed ? () => setFileTreeCollapsed(true) : undefined}
+          >
             {activeFile || fileLoading ? (
               <FileViewer
                 ref={editorRef}
@@ -547,7 +569,7 @@ function LatexEditorPageComp(): React.ReactElement | null {
         <Panel
           flush
           scroll
-          className="flex-1"
+          className="min-w-[240px] flex-1"
           title="预览"
           icon={<Eye />}
           extra={
@@ -586,6 +608,9 @@ function LatexEditorPageComp(): React.ReactElement | null {
     </Page>
   );
 }
+
+/** Pane-row width (px) below which the file tree floats over the editor. */
+const TREE_OVERLAY_BELOW = 960;
 
 const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 

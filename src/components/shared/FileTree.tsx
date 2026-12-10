@@ -293,7 +293,7 @@ function FileTreeComp({
 
   return (
     <div className="flex h-full w-[208px] flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-hairline pr-1.5 pl-3">
+      <div className="flex h-[37px] shrink-0 items-center justify-between border-b border-hairline pr-[5px] pl-3">
         <span className="text-caption font-medium tracking-wide text-fg-muted uppercase">文件</span>
         <div className="flex items-center">
           {headerExtra}
