@@ -3,6 +3,7 @@ import { FileQuestion } from 'lucide-react';
 import { Spinner } from '@renderer/ui';
 import { LatexCodeMirror } from './LatexCodeMirror';
 import type { LatexCodeMirrorHandle } from './LatexCodeMirror';
+import { PDF_VIEW_FLAGS } from './pdfView';
 
 export type FileKind = 'text' | 'pdf' | 'image' | 'binary';
 
@@ -86,7 +87,7 @@ function UnsupportedFile({ ext }: { ext: string }): React.ReactElement {
 
 function PdfViewer({ base64 }: { base64: string }): React.ReactElement {
   return (
-    <iframe src={`data:application/pdf;base64,${base64}`} title="PDF 预览" className="block h-full w-full border-0" />
+    <iframe src={`data:application/pdf;base64,${base64}${PDF_VIEW_FLAGS}`} title="PDF 预览" className="block h-full w-full border-0" />
   );
 }
 
