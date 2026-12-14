@@ -1,0 +1,31 @@
+{
+ "format_version": 1,
+ "record_id": "r1",
+ "op": "create_experiment",
+ "project_id": "p1",
+ "experiment_id": "e1",
+ "source": {
+  "host": "gpu01",
+  "client": "Claude Code",
+  "session_id": "s1",
+  "tool": "create_experiment"
+ },
+ "payload": {
+  "name": "x",
+  "experiment_type": "other",
+  "results": {
+   "metric_names": [
+    "a",
+    "b"
+   ],
+   "methods": [
+    {
+     "name": "m",
+     "values": [
+      1
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { createHash } from 'crypto';
 // Bundled as text, so the schema travels inside whichever bundle opens the database.
 import SCHEMA_SQL from './schema.sql?raw';
 import type {
@@ -74,7 +75,7 @@ function mapProject(row: Record<string, unknown>): Project {
  * open the same file (the MCP server) compare against it and refuse to write
  * to a database whose version they do not know.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface InitDatabaseOptions {
   /** Absolute path of the SQLite file. */
@@ -406,12 +407,26 @@ export function withWritable<T>(fn: () => T): T {
   }
 }
 
-export function findAppliedRecord(recordId: string): { op: string; entity_id: string | null } | null {
+export interface AppliedRecord {
+  op: string;
+  entity_id: string | null;
+  batch_id: string | null;
+}
+
+export function findAppliedRecord(recordId: string): AppliedRecord | null {
   return (
     (getDatabase()
-      .prepare('SELECT op, entity_id FROM inbox_applied WHERE record_id = ?')
-      .get(recordId) as { op: string; entity_id: string | null } | undefined) ?? null
+      .prepare('SELECT op, entity_id, batch_id FROM inbox_applied WHERE record_id = ?')
+      .get(recordId) as AppliedRecord | undefined) ?? null
   );
+}
+
+/** The batch of the newest change to a row, or null if it was never logged. */
+export function latestChangeBatch(entity: ChangeLogEntry['entity'], entityId: string): string | null {
+  const row = getDatabase()
+    .prepare('SELECT batch_id FROM change_log WHERE entity = ? AND entity_id = ? ORDER BY id DESC LIMIT 1')
+    .get(entity, entityId) as { batch_id: string } | undefined;
+  return row?.batch_id ?? null;
 }
 
 export function markRecordApplied(recordId: string, op: string, entityId: string | null, batchId: string): void {
@@ -425,11 +440,72 @@ export function markRecordApplied(recordId: string, op: string, entityId: string
 // row still equals what the change left behind. If anyone changed it since, the
 // whole undo is refused and nothing is written: it never overwrites later work.
 
-const ENTITY_TABLES: Record<ChangeLogEntry['entity'], string> = {
+const ENTITY_TABLES: Record<Exclude<ChangeLogEntry['entity'], 'latex_file'>, string> = {
   experiment: 'experiments',
   progress_node: 'progress_nodes',
   project: 'projects',
 };
+
+// ─── LaTeX files in the change log ───
+// A file change is logged with the whole previous content (before_json) and
+// the new content's hash (after_json). Undo writes the previous content back,
+// but only while the file still has that hash. The files live on disk, so the
+// process that undoes (the app) registers how to read and write them.
+
+export interface LatexFileAccess {
+  /** The file's text, or null if it does not exist. */
+  read(projectId: string, path: string): string | null;
+  /** Write text, or remove the file for null. */
+  write(projectId: string, path: string, content: string | null): void;
+}
+
+let latexFiles: LatexFileAccess | null = null;
+
+export function registerLatexFileAccess(access: LatexFileAccess | null): void {
+  latexFiles = access;
+}
+
+export function contentHash(content: string | null): string | null {
+  return content === null ? null : createHash('sha256').update(content, 'utf8').digest('hex');
+}
+
+/** Log a change to a LaTeX file made by `actor`. Call inside inBatch for one undoable action. */
+export function logLatexFileChange(
+  actor: ChangeActor,
+  projectId: string,
+  path: string,
+  before: string | null,
+  after: string | null,
+): number {
+  const op: ChangeLogEntry['op'] = before === null ? 'insert' : after === null ? 'delete' : 'update';
+  return logChange(
+    actor,
+    'latex_file',
+    path,
+    projectId,
+    op,
+    { path, content: before, sha256: contentHash(before) },
+    { path, sha256: contentHash(after), size: after === null ? null : Buffer.byteLength(after, 'utf8') },
+  );
+}
+
+/** Files written back during one undo, so a later failure can put them back. */
+let fileUndoJournal: { projectId: string; path: string; previous: string | null }[] | null = null;
+
+function revertFileEntry(entry: ChangeLogEntry, actor: ChangeActor): void {
+  if (!latexFiles) throw new Error('这里不能撤销论文文件的改动，请在 PaperPilot 里操作。');
+  const projectId = entry.project_id ?? '';
+  const before = entry.before_json ? (JSON.parse(entry.before_json) as { content: string | null }) : { content: null };
+  const after = entry.after_json ? (JSON.parse(entry.after_json) as { sha256: string | null }) : { sha256: null };
+  const current = latexFiles.read(projectId, entry.entity_id);
+  if (contentHash(current) !== after.sha256) {
+    throw new UndoConflictError('latex_file', entry.entity_id, entry.entity_id);
+  }
+  latexFiles.write(projectId, entry.entity_id, before.content);
+  fileUndoJournal?.push({ projectId, path: entry.entity_id, previous: current });
+  const undoId = logLatexFileChange(actor, projectId, entry.entity_id, current, before.content);
+  getDatabase().prepare('UPDATE change_log SET reverted_by = ? WHERE id = ?').run(undoId, entry.id);
+}
 
 /** Raised when a row changed after the change being undone. */
 export class UndoConflictError extends Error {
@@ -438,7 +514,7 @@ export class UndoConflictError extends Error {
     readonly entityId: string,
     readonly label: string,
   ) {
-    super(`「${label}」在这次改动之后又被修改过，不能撤销。请先撤销它之后的改动，或手动改回。`);
+    super(`「${label}」在这次改动之后又被改过，无法撤销。`);
     this.name = 'UndoConflictError';
   }
 }
@@ -456,6 +532,7 @@ function sameRow(current: Record<string, unknown>, expected: Record<string, unkn
 }
 
 function revertEntry(entry: ChangeLogEntry, actor: ChangeActor): void {
+  if (entry.entity === 'latex_file') return revertFileEntry(entry, actor);
   const database = getDatabase();
   const table = ENTITY_TABLES[entry.entity];
   const columns = new Set(
@@ -491,6 +568,25 @@ function revertEntry(entry: ChangeLogEntry, actor: ChangeActor): void {
 }
 
 function revertBatches(batchIds: string[], actor: ChangeActor): number {
+  fileUndoJournal = [];
+  try {
+    return revertBatchesInner(batchIds, actor);
+  } catch (e) {
+    // The database rolled back; put the files back the way they were too.
+    for (const f of fileUndoJournal.reverse()) {
+      try {
+        latexFiles?.write(f.projectId, f.path, f.previous);
+      } catch {
+        // best effort
+      }
+    }
+    throw e;
+  } finally {
+    fileUndoJournal = null;
+  }
+}
+
+function revertBatchesInner(batchIds: string[], actor: ChangeActor): number {
   const database = getDatabase();
   const run = database.transaction(() =>
     inBatch(() => {

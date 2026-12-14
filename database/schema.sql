@@ -165,6 +165,39 @@ CREATE TABLE IF NOT EXISTS inbox_applied (
   applied_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
+-- Remote GPU servers bound in Settings: PaperPilot pulls their outbox over the
+-- user's own ssh. project_ids is a JSON array of the projects the server may write to.
+CREATE TABLE IF NOT EXISTS remote_servers (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  ssh_target TEXT NOT NULL,
+  python TEXT NOT NULL DEFAULT 'python3',
+  project_ids TEXT NOT NULL DEFAULT '[]',
+  push_manifest INTEGER NOT NULL DEFAULT 1,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  installed_version TEXT,
+  last_sync_at TEXT,
+  last_error TEXT,
+  waiting_newer INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- Remote records that changed an experiment someone edited since the server
+-- last saw it. Held on the server (outbox/held) until the user picks a side;
+-- acked marks that the server has been told the outcome.
+CREATE TABLE IF NOT EXISTS remote_conflicts (
+  record_id TEXT PRIMARY KEY,
+  server_id TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  experiment_id TEXT,
+  project_id TEXT,
+  record_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  acked INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  resolved_at TEXT
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_progress_nodes_project ON progress_nodes(project_id);
 CREATE INDEX IF NOT EXISTS idx_code_versions_project ON code_versions(project_id);

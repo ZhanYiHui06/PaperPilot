@@ -92,7 +92,15 @@ function errorResult(e: unknown): CallToolResult {
   return fail(`写入失败：${e instanceof Error ? e.message : String(e)}`);
 }
 
-export function registerWriteTools(server: McpServer, partial: Partial<WriteContext> = {}): void {
+export interface WriteGate {
+  ctx: WriteContext;
+  /** The gate every write passes; fn runs on a writable connection. */
+  guarded: (fn: () => CallToolResult) => CallToolResult;
+  clientName: () => string;
+}
+
+/** One gate per connection, shared by every write tool (one rate limit). */
+export function createWriteGate(server: McpServer, partial: Partial<WriteContext> = {}): WriteGate {
   const ctx: WriteContext = {
     sessionId: partial.sessionId ?? randomUUID(),
     maxWritesPerMinute: partial.maxWritesPerMinute ?? 20,
@@ -102,7 +110,6 @@ export function registerWriteTools(server: McpServer, partial: Partial<WriteCont
 
   const clientName = (): string => server.server.getClientVersion()?.name ?? 'agent';
 
-  /** The gate every write passes; fn runs on a writable connection. */
   const guarded = (fn: () => CallToolResult): CallToolResult => {
     if (!getAgentConfig().allow_writes) {
       return fail(
@@ -124,6 +131,11 @@ export function registerWriteTools(server: McpServer, partial: Partial<WriteCont
       return errorResult(e);
     }
   };
+  return { ctx, guarded, clientName };
+}
+
+export function registerWriteTools(server: McpServer, gate: WriteGate): void {
+  const { ctx, guarded, clientName } = gate;
 
   const source = (tool: string): AgentRecord['source'] => ({
     host: null,

@@ -157,7 +157,7 @@ describe('agent write switch', () => {
   });
 });
 
-describe('schema 2 migration', () => {
+describe('schema 2+ migration', () => {
   it('adds batch_id to an existing change log', async () => {
     db.createExperiment({ project_id: projectId, name: 'x', experiment_type: 'other' });
     db.closeDatabase();
@@ -167,7 +167,7 @@ describe('schema 2 migration', () => {
     raw.pragma('user_version = 1');
     raw.close();
     db = await initTestDb(dir);
-    expect(db.getSchemaVersion()).toBe(2);
+    expect(db.getSchemaVersion()).toBe(db.SCHEMA_VERSION);
     const rows = log();
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r) => typeof r.batch_id === 'string' && r.batch_id.length > 0)).toBe(true);
@@ -183,5 +183,37 @@ describe('experiment versions', () => {
       expect(next > prev).toBe(true);
       prev = next;
     }
+  });
+});
+
+describe('base_record_id', () => {
+  function updateOnRecord(experimentId: string, payload: Record<string, unknown>, baseRecordId: string, recordId: string = crypto.randomUUID()) {
+    return records.applyRecord({
+      format_version: RECORD_FORMAT_VERSION,
+      record_id: recordId,
+      op: 'update_experiment',
+      experiment_id: experimentId,
+      base_record_id: baseRecordId,
+      source,
+      payload,
+    });
+  }
+
+  it('changes fields on top of an earlier record from the same source', () => {
+    const { experiment } = create({}, 'c-1');
+    const appended = updateOnRecord(experiment.id, { append_results: { metric_names: ['Acc'], methods: [{ name: 'A', values: [1] }] } }, 'c-1', 'u-1');
+    const done = updateOnRecord(appended.experiment.id, { fields: { status: 'done' } }, 'u-1');
+    expect(done.experiment.status).toBe('done');
+  });
+
+  it('is a conflict when someone changed the experiment after that record, or it was undone', () => {
+    const { experiment, batch_id } = create({}, 'c-2');
+    db.updateExperiment(experiment.id, { notes: 'person' });
+    expect(() => updateOnRecord(experiment.id, { fields: { status: 'done' } }, 'c-2')).toThrow(records.ExperimentConflictError);
+
+    const other = create({}, 'c-3');
+    db.undoBatch(other.batch_id!);
+    expect(() => updateOnRecord(other.experiment.id, { fields: { status: 'done' } }, 'c-3')).toThrow();
+    expect(batch_id).toBeTruthy();
   });
 });

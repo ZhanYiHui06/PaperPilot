@@ -74,7 +74,8 @@ export interface ChangeLogEntry {
   actor_name: string | null;
   session_id: string | null;
   tool: string | null;
-  entity: 'experiment' | 'progress_node' | 'project';
+  /** latex_file: a file in the project's LaTeX folder; entity_id is its relative path. */
+  entity: 'experiment' | 'progress_node' | 'project' | 'latex_file';
   entity_id: string;
   project_id: string | null;
   op: 'insert' | 'update' | 'delete';
@@ -105,6 +106,71 @@ export interface ExternalChange {
 export interface AgentConfig {
   allow_writes: boolean;
   updated_at: string | null;
+}
+
+/** A remote GPU server whose pp-outbox PaperPilot pulls over ssh. */
+export interface RemoteServer {
+  id: string;
+  /** Shown as the source of its changes, e.g. "gpu01". */
+  name: string;
+  /** ssh destination: a ~/.ssh/config alias or user@host. */
+  ssh_target: string;
+  /** Python command on the server. */
+  python: string;
+  /** Projects this server may write to. */
+  project_ids: string[];
+  /** Push the names/IDs snapshot (manifest.json) to the server after each sync. */
+  push_manifest: boolean;
+  enabled: boolean;
+  installed_version: string | null;
+  last_sync_at: string | null;
+  /** Null when the last sync worked. */
+  last_error: string | null;
+  /** Records left on the server because they need a newer PaperPilot. */
+  waiting_newer: number;
+  created_at: string;
+}
+
+export interface RemoteServerInput {
+  name: string;
+  ssh_target: string;
+  python?: string;
+  project_ids: string[];
+  push_manifest?: boolean;
+  enabled?: boolean;
+}
+
+export interface RemoteSyncResult {
+  server_id: string;
+  applied: number;
+  /** Already applied before (an earlier sync lost its ack). */
+  duplicates: number;
+  rejected: number;
+  held: number;
+  waiting_newer: number;
+  /** Left on the server because「允许 agent 写入」is off. */
+  paused: number;
+  /** Null when the sync worked. */
+  error: string | null;
+}
+
+export interface RemoteServerList {
+  servers: RemoteServer[];
+  /** pp-outbox version bundled with this PaperPilot; differs from installed_version → offer an update. */
+  bundled_version: string;
+}
+
+/** A remote change held because the experiment changed in PaperPilot meanwhile. */
+export interface RemoteConflict {
+  record_id: string;
+  server_id: string;
+  server_name: string;
+  experiment_id: string | null;
+  project_id: string | null;
+  /** The record as the server sent it (JSON). */
+  record_json: string;
+  status: 'open' | 'applied' | 'discarded';
+  created_at: string;
 }
 
 /** The graph and project after a progress flow action (advance, branch, go back, end). */
@@ -432,4 +498,14 @@ export const IPC_CHANNELS = {
   MCP_UNDO_SESSION: 'mcp:undoSession',
   /** main → renderer: another process (an agent) committed changes. */
   DB_EXTERNAL_CHANGE: 'db:externalChange',
+
+  REMOTE_LIST: 'remote:list',
+  REMOTE_SAVE: 'remote:save',
+  REMOTE_DELETE: 'remote:delete',
+  REMOTE_INSTALL: 'remote:install',
+  REMOTE_SYNC: 'remote:sync',
+  REMOTE_LIST_CONFLICTS: 'remote:listConflicts',
+  REMOTE_RESOLVE_CONFLICT: 'remote:resolveConflict',
+  /** main → renderer: a server synced (or the list changed: null). */
+  REMOTE_SYNCED: 'remote:synced',
 } as const;

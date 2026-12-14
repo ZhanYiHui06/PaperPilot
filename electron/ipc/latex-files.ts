@@ -15,14 +15,22 @@ import { pipeline } from 'stream/promises';
 import * as yauzl from 'yauzl';
 import { IPC_CHANNELS } from '../../shared/types';
 import type { LatexFileNode, LatexEngineType, LatexVersionFileInput } from '../../shared/types';
-import { createLatexVersion, listLatexVersionFiles } from '../../database/db';
+import { createLatexVersion, listLatexVersionFiles, registerLatexFileAccess } from '../../database/db';
 import { assertSafeId, resolveInside } from './safePath';
+import {
+  buildFileTree,
+  compiledOutputPaths,
+  findMainTexFile,
+  flattenFileTree,
+  LATEX_CONFIG_FILE,
+  latexStorageRoot,
+  PROJECT_CONFIG_FILE,
+  snapshotDir,
+} from '../../database/latexWorkspace';
 
 // --- Config ---------------------------------------------------------------
 
-const CONFIG_FILE = 'latex-config.json';
-const DEFAULT_STORAGE_DIRNAME = 'latex-projects';
-const PROJECT_CONFIG_FILE = '.paperpilot.json';
+const CONFIG_FILE = LATEX_CONFIG_FILE;
 
 interface LatexConfig {
   storagePath: string | null; // null = use default
@@ -58,11 +66,7 @@ function saveConfig(config: LatexConfig): void {
 }
 
 function getStoragePath(): string {
-  const config = loadConfig();
-  if (config.storagePath && existsSync(config.storagePath)) {
-    return config.storagePath;
-  }
-  return join(app.getPath('userData'), DEFAULT_STORAGE_DIRNAME);
+  return latexStorageRoot(app.getPath('userData'));
 }
 
 // Exported so latex.ts can resolve project directories for compileProject.
@@ -122,89 +126,7 @@ function lexists(p: string): boolean {
 
 // --- File tree ------------------------------------------------------------
 
-function buildFileTree(dir: string, relativeTo: string, mainFile: string | null): LatexFileNode[] {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-
-  const nodes: LatexFileNode[] = [];
-  for (const entry of entries) {
-    // Skip hidden files, config files, and OS junk
-    if (entry.name.startsWith('.')) continue;
-    if (entry.name === '__MACOSX') continue;
-    if (entry.name === 'Thumbs.db') continue;
-    if (entry.name === 'desktop.ini') continue;
-
-    const fullPath = join(dir, entry.name);
-    // Use path.relative() to get a clean relative path without leading slash.
-    // The old substring() approach produced paths like "/file.tex" which broke
-    // Tectonic (it interpreted the leading "/" as an absolute path root).
-    const relativePath = relative(relativeTo, fullPath).replace(/\\/g, '/');
-
-    if (entry.isDirectory()) {
-      const children = buildFileTree(fullPath, relativeTo, mainFile);
-      // Only include non-empty directories
-      if (children.length > 0) {
-        nodes.push({
-          name: entry.name,
-          path: relativePath,
-          type: 'directory',
-          children,
-        });
-      }
-    } else {
-      // Skip common LaTeX output files
-      const ext = extname(entry.name).toLowerCase();
-      if (['.aux', '.log', '.out', '.toc', '.bbl', '.blg', '.fls', '.fdb_latexmk', '.synctex.gz'].includes(ext)) {
-        continue;
-      }
-      nodes.push({
-        name: entry.name,
-        path: relativePath,
-        type: 'file',
-        isMain: mainFile === relativePath,
-      });
-    }
-  }
-
-  // Sort: directories first, then files, alphabetically
-  nodes.sort((a, b) => {
-    if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-
-  return nodes;
-}
-
 // --- Version snapshots ----------------------------------------------------
-
-// Extensions read as UTF-8 text. Everything else is stored as base64 so binary
-// assets (PDF / PNG / EPS) round-trip byte-for-byte when a version is restored.
-const SNAPSHOT_TEXT_EXTENSIONS = new Set([
-  'tex', 'bib', 'sty', 'cls', 'txt', 'md', 'csv', 'json', 'js', 'ts',
-  'jsx', 'tsx', 'py', 'sh', 'bat', 'yml', 'yaml', 'xml', 'html', 'css',
-  'scss', 'less', 'ini', 'cfg', 'conf', 'log', 'rtf', 'markdown', 'def', 'lco',
-]);
-
-function isTextSnapshotFile(filePath: string): boolean {
-  return SNAPSHOT_TEXT_EXTENSIONS.has(extname(filePath).slice(1).toLowerCase());
-}
-
-// Flatten a file tree into relative file paths (same skip rules as the tree).
-function flattenFileTree(nodes: LatexFileNode[]): string[] {
-  const paths: string[] = [];
-  for (const node of nodes) {
-    if (node.type === 'directory') {
-      if (node.children) paths.push(...flattenFileTree(node.children));
-    } else {
-      paths.push(node.path);
-    }
-  }
-  return paths;
-}
 
 /**
  * Resolve a renderer-supplied path inside the project directory, or throw.
@@ -231,48 +153,13 @@ function resolveInsideProject(
   }
 }
 
-// The PDF produced by compiling the main file. It is a build artifact, not a
-// source file: tectonic writes it into the project root, so without this check
-// every version would carry a full copy of the compiled PDF, and restoring an
-// old version would delete or roll back the current one.
 function getCompiledOutputPaths(projectId: string): Set<string> {
-  const mainFile = loadProjectConfig(projectId).mainFile;
-  if (!mainFile || !/\.tex$/i.test(mainFile)) return new Set();
-  const pdf = mainFile.replace(/\.tex$/i, '.pdf');
-  return new Set([pdf, basename(pdf)]);
+  return compiledOutputPaths(loadProjectConfig(projectId).mainFile);
 }
 
 // Read every project source file in one pass so a version can be diffed and restored.
 export function snapshotProjectFiles(projectId: string): LatexVersionFileInput[] {
-  const projectDir = getProjectDir(projectId);
-  const compiledOutputs = getCompiledOutputPaths(projectId);
-  const paths = flattenFileTree(buildFileTree(projectDir, projectDir, null)).filter(
-    (p) => !compiledOutputs.has(p),
-  );
-  const snapshot: LatexVersionFileInput[] = [];
-  for (const relativePath of paths) {
-    // Symlinks that lead out of the project are skipped, not read.
-    const fullPath = resolveInsideProject(projectDir, relativePath);
-    if (!fullPath) continue;
-    try {
-      if (isTextSnapshotFile(relativePath)) {
-        snapshot.push({
-          path: relativePath,
-          content: readFileSync(fullPath, 'utf-8'),
-          is_binary: false,
-        });
-      } else {
-        snapshot.push({
-          path: relativePath,
-          content: readFileSync(fullPath).toString('base64'),
-          is_binary: true,
-        });
-      }
-    } catch {
-      // Skip files that cannot be read (locked, removed mid-scan, …)
-    }
-  }
-  return snapshot;
+  return snapshotDir(getProjectDir(projectId), loadProjectConfig(projectId).mainFile);
 }
 
 // Label for the automatic pre-restore backup. Time-based rather than derived
@@ -435,56 +322,26 @@ export async function extractZip(zipPath: string, destDir: string): Promise<{ wr
 
 // --- Main file auto-detection --------------------------------------------
 
-// Search for .tex files containing \documentclass to identify the main file.
-function findMainTexFile(dir: string): string | null {
-  const texFiles: Array<{ relativePath: string; content: string }> = [];
-
-  function collectTexFiles(d: string, relativeTo: string): void {
-    let entries;
-    try {
-      entries = readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name.startsWith('.')) continue;
-      const fullPath = join(d, entry.name);
-      const relativePath = relative(relativeTo, fullPath).replace(/\\/g, '/');
-      if (entry.isDirectory()) {
-        collectTexFiles(fullPath, relativeTo);
-      } else if (entry.name.toLowerCase().endsWith('.tex')) {
-        try {
-          const content = readFileSync(fullPath, 'utf-8');
-          texFiles.push({ relativePath, content });
-        } catch {
-          // skip unreadable files
-        }
-      }
-    }
-  }
-
-  collectTexFiles(dir, dir);
-
-  // Priority 1: files named main.tex or ms.tex
-  const namedMain = texFiles.find((f) => {
-    const name = f.relativePath.split('/').pop()?.toLowerCase();
-    return name === 'main.tex' || name === 'ms.tex';
-  });
-  if (namedMain) return namedMain.relativePath;
-
-  // Priority 2: files containing \documentclass
-  const withDocClass = texFiles.find((f) => /\\documentclass/.test(f.content));
-  if (withDocClass) return withDocClass.relativePath;
-
-  // Priority 3: first .tex file
-  if (texFiles.length > 0) return texFiles[0].relativePath;
-
-  return null;
-}
-
 // --- IPC handlers ---------------------------------------------------------
 
 export function registerLatexFileIpc(): void {
+  // Undo of an agent's file edit (Agent 改动) reads and writes through here.
+  registerLatexFileAccess({
+    read: (projectId, path) => {
+      const full = resolveProjectPath(getProjectDir(projectId), path);
+      return existsSync(full) ? readFileSync(full, 'utf-8') : null;
+    },
+    write: (projectId, path, content) => {
+      const full = resolveProjectPath(getProjectDir(projectId), path, { noFollow: content === null });
+      if (content === null) {
+        rmSync(full, { force: true });
+        return;
+      }
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, content, 'utf-8');
+    },
+  });
+
   // Get the current LaTeX storage path (custom or default)
   ipcMain.handle(IPC_CHANNELS.LATEX_GET_STORAGE_PATH, async (): Promise<{ path: string; isCustom: boolean }> => {
     const config = loadConfig();

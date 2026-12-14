@@ -1,0 +1,16 @@
+{
+ "format_version": 1,
+ "op": "create_experiment",
+ "project_id": "p1",
+ "experiment_id": "e1",
+ "source": {
+  "host": "gpu01",
+  "client": "Claude Code",
+  "session_id": "s1",
+  "tool": "create_experiment"
+ },
+ "payload": {
+  "name": "Run",
+  "experiment_type": "ablation"
+ }
+}

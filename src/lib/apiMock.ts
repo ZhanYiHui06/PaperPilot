@@ -855,6 +855,22 @@ export function injectApiMockIfMissing(): void {
         undoSession: async () => 0,
         onExternalChange: () => () => {},
       },
+      remote: {
+        list: async () => ({ servers: [], bundled_version: '1.0.0' }),
+        save: async () => {
+          throw new Error('浏览器预览不能绑定远程服务器');
+        },
+        delete: async () => undefined,
+        install: async () => {
+          throw new Error('浏览器预览不能连接远程服务器');
+        },
+        sync: async () => {
+          throw new Error('浏览器预览不能连接远程服务器');
+        },
+        listConflicts: async () => [],
+        resolveConflict: async () => 'discarded' as const,
+        onSynced: () => () => {},
+      },
       window: {
         platform: 'web',
         setTheme: () => undefined,

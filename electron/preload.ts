@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { IPC_CHANNELS } from '../shared/types';
-import type { AgentConfig, ChangeLogEntry, ExternalChange } from '../shared/types';
+import type {
+  AgentConfig,
+  ChangeLogEntry,
+  ExternalChange,
+  RemoteConflict,
+  RemoteServer,
+  RemoteServerInput,
+  RemoteServerList,
+  RemoteSyncResult,
+} from '../shared/types';
 import type { McpLaunch } from '../shared/mcpClientConfig';
 import type {
   Project,
@@ -296,6 +305,27 @@ const api = {
       ipcRenderer.on(IPC_CHANNELS.DB_EXTERNAL_CHANGE, handler);
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.DB_EXTERNAL_CHANGE, handler);
+      };
+    },
+  },
+  remote: {
+    list: (): Promise<RemoteServerList> => ipcRenderer.invoke(IPC_CHANNELS.REMOTE_LIST),
+    save: (input: RemoteServerInput, id?: string): Promise<RemoteServer> =>
+      ipcRenderer.invoke(IPC_CHANNELS.REMOTE_SAVE, input, id),
+    delete: (id: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.REMOTE_DELETE, id),
+    /** Copy pp-outbox to the server over ssh, then sync once. */
+    install: (id: string): Promise<{ version: string; result: RemoteSyncResult }> =>
+      ipcRenderer.invoke(IPC_CHANNELS.REMOTE_INSTALL, id),
+    sync: (id: string): Promise<RemoteSyncResult> => ipcRenderer.invoke(IPC_CHANNELS.REMOTE_SYNC, id),
+    listConflicts: (projectId?: string): Promise<RemoteConflict[]> =>
+      ipcRenderer.invoke(IPC_CHANNELS.REMOTE_LIST_CONFLICTS, projectId),
+    resolveConflict: (recordId: string, choice: 'remote' | 'local'): Promise<RemoteConflict['status']> =>
+      ipcRenderer.invoke(IPC_CHANNELS.REMOTE_RESOLVE_CONFLICT, recordId, choice),
+    onSynced: (callback: (result: RemoteSyncResult | null) => void): (() => void) => {
+      const handler = (_e: unknown, result: RemoteSyncResult | null): void => callback(result);
+      ipcRenderer.on(IPC_CHANNELS.REMOTE_SYNCED, handler);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.REMOTE_SYNCED, handler);
       };
     },
   },

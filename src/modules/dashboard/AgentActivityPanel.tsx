@@ -56,7 +56,7 @@ function AgentActivityPanelComp({ projectId }: { projectId: string }): React.Rea
     const n = openBySession.get(b.session_id) ?? 0;
     const ok = await confirm({
       title: `撤销 ${b.actor_name ?? 'Agent'} 这次会话的全部 ${n} 项改动？`,
-      description: '从最新的一项开始依次撤销。只要有一项之后被人改过，就全部不撤销。',
+      description: '有任一项被改过则全部不撤销。',
       confirmText: '全部撤销',
       danger: true,
     });

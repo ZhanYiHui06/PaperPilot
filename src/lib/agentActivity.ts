@@ -59,6 +59,12 @@ export function describeBatch(batch: ActivityBatch): string {
     const phase = String(rowOf(project)?.phase ?? '');
     return `把投稿进度推进到“${PHASE_LABELS[phase as ProjectPhase] ?? phase}”`;
   }
+  const file = batch.entries.find((e) => e.entity === 'latex_file');
+  if (file) {
+    if (file.op === 'insert') return `新建论文文件 ${file.entity_id}`;
+    if (file.op === 'delete') return `删除论文文件 ${file.entity_id}`;
+    return `修改论文文件 ${file.entity_id}`;
+  }
   const exp = batch.entries.find((e) => e.entity === 'experiment');
   if (exp) {
     const name = String(rowOf(exp)?.name ?? '实验');

@@ -12,6 +12,8 @@ function describe(changes: ExternalChange[]): string {
     if (c.entity === 'experiment') {
       const verb = c.op === 'insert' ? '新建了实验' : c.op === 'delete' ? '删除了实验' : '更新了实验';
       text = c.label ? `${verb}「${c.label}」` : verb;
+    } else if (c.entity === 'latex_file') {
+      text = `修改了论文文件 ${c.entity_id}`;
     } else {
       text = '推进了投稿进度';
     }

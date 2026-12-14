@@ -1,7 +1,16 @@
 // API type declarations for the renderer process
 // This file declares the window.api interface that's exposed by the preload script
 
-import type { AgentConfig, ChangeLogEntry, ExternalChange } from '@shared/types';
+import type {
+  AgentConfig,
+  ChangeLogEntry,
+  ExternalChange,
+  RemoteConflict,
+  RemoteServer,
+  RemoteServerInput,
+  RemoteServerList,
+  RemoteSyncResult,
+} from '@shared/types';
 import type { McpLaunch } from '@shared/mcpClientConfig';
 import type {
   Project,
@@ -193,6 +202,16 @@ interface PaperPilotAPI {
     undoBatch: (batchId: string) => Promise<number>;
     undoSession: (sessionId: string) => Promise<number>;
     onExternalChange: (callback: (changes: ExternalChange[]) => void) => () => void;
+  };
+  remote: {
+    list: () => Promise<RemoteServerList>;
+    save: (input: RemoteServerInput, id?: string) => Promise<RemoteServer>;
+    delete: (id: string) => Promise<void>;
+    install: (id: string) => Promise<{ version: string; result: RemoteSyncResult }>;
+    sync: (id: string) => Promise<RemoteSyncResult>;
+    listConflicts: (projectId?: string) => Promise<RemoteConflict[]>;
+    resolveConflict: (recordId: string, choice: 'remote' | 'local') => Promise<RemoteConflict['status']>;
+    onSynced: (callback: (result: RemoteSyncResult | null) => void) => () => void;
   };
   window: {
     /** process.platform in Electron; 'web' in the browser preview. */

@@ -1,0 +1,40 @@
+{
+ "format_version": 1,
+ "record_id": "r1",
+ "op": "create_experiment",
+ "project_id": "p1",
+ "experiment_id": "e1",
+ "source": {
+  "host": "gpu01",
+  "client": "Claude Code",
+  "session_id": "s1",
+  "tool": "create_experiment"
+ },
+ "payload": {
+  "name": "DiT",
+  "experiment_type": "comparison",
+  "dataset": "ImageNet",
+  "model": "DiT-XL",
+  "hyperparameters": {
+   "lr": 0.0001,
+   "bs": 256
+  },
+  "notes": "seed 0",
+  "status": "done",
+  "results": {
+   "metric_names": [
+    "FID",
+    "IS"
+   ],
+   "methods": [
+    {
+     "name": "Ours",
+     "values": [
+      2.27,
+      "278.2"
+     ]
+    }
+   ]
+  }
+ }
+}

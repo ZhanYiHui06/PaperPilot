@@ -11,6 +11,7 @@ import { registerLatexFileIpc } from './ipc/latex-files';
 import { registerWindowIpc, titleBarOptions } from './ipc/window';
 import { registerNotesIpc } from './ipc/notes';
 import { registerMcpIpc, startExternalChangeWatcher } from './ipc/mcp';
+import { registerRemoteIpc, startRemoteSyncScheduler } from './ipc/remote';
 import { initAppDatabase } from '../database/config';
 import { isSandboxMode, getSandboxUserDataDir } from './devEnv';
 
@@ -120,9 +121,11 @@ app.whenReady().then(() => {
   registerWindowIpc();
   registerNotesIpc();
   registerMcpIpc();
+  registerRemoteIpc();
 
   createWindow();
   startExternalChangeWatcher();
+  startRemoteSyncScheduler();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

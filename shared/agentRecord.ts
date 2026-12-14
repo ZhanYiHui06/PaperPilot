@@ -65,8 +65,15 @@ export interface CreateExperimentRecord extends RecordBase {
 
 export interface UpdateExperimentRecord extends RecordBase {
   op: 'update_experiment';
-  /** The updated_at the agent last read. Required when payload.fields is set. */
+  /** The updated_at the agent last read. */
   base_updated_at?: string | null;
+  /**
+   * Or: the version is whatever this earlier record (from the same source) left.
+   * Lets a remote agent change an experiment it created or changed before
+   * PaperPilot has synced, without knowing the updated_at. One of the two is
+   * required when payload.fields is set.
+   */
+  base_record_id?: string | null;
   payload: {
     fields?: ExperimentFields;
     /** Rows added to the results table; never changes existing rows. */
@@ -152,7 +159,7 @@ export function parseResultsTable(v: unknown, field = 'results'): ResultsTable |
 function fields(v: unknown, field: string, creating: boolean): ExperimentFields {
   if (!isObj(v)) throw new RecordError(`${field} 必须是对象`);
   const out: ExperimentFields = {};
-  const name = text(v.name, `${field}.name`, LIMITS.name, creating);
+  const name = text(v.name, `${field}.name`, LIMITS.name, creating || v.name !== undefined);
   if (name === null) throw new RecordError(`${field}.name 不能为空`);
   if (name !== undefined) out.name = name;
 
@@ -235,12 +242,19 @@ export function validateRecord(input: unknown): AgentRecord {
       throw new RecordError('没有要改的内容：请至少传一个字段，或 append_results');
     }
     const baseUpdated = text(input.base_updated_at, 'base_updated_at', LIMITS.shortText);
-    if (payload.fields && !baseUpdated) {
+    const baseRecord = text(input.base_record_id, 'base_record_id', LIMITS.shortText);
+    if (payload.fields && !baseUpdated && !baseRecord) {
       throw new RecordError(
         '修改实验字段时必须带上 expected_updated_at（先用 get_experiment 读取实验，取它的 updated_at）。只追加结果行时可以不带。',
       );
     }
-    return { ...base, op: 'update_experiment', base_updated_at: baseUpdated ?? null, payload };
+    return {
+      ...base,
+      op: 'update_experiment',
+      base_updated_at: baseUpdated ?? null,
+      base_record_id: baseRecord ?? null,
+      payload,
+    };
   }
   throw new RecordError(`不认识的操作 ${String(input.op)}，只能是 create_experiment 或 update_experiment`);
 }

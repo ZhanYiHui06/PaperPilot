@@ -10,7 +10,7 @@
 
 import { existsSync } from 'fs';
 import { homedir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { closeDatabase, openExistingDatabase } from '../database/db';
 import { createPaperPilotServer } from './server';
@@ -55,7 +55,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const server = createPaperPilotServer(version);
+  const server = createPaperPilotServer(version, { userDataDir: dirname(dbPath) });
   await server.connect(new StdioServerTransport());
   log(`已连接，数据库：${dbPath}`);
 
