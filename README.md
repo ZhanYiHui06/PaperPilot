@@ -20,7 +20,7 @@
 
 | 项目首页 | 实验记录 |
 | --- | --- |
-| <img src="./assets/readme/screenshots/projects.png" alt="项目首页：每篇论文一张卡片" /> | <img src="./assets/readme/screenshots/experiments.png" alt="实验记录" /> |
+| <img src="./assets/readme/screenshots/projects.png" alt="项目首页：每篇论文一张卡片" /> | <img src="./assets/readme/screenshots/experiment-log.png" alt="实验记录" /> |
 | **LaTeX 撰写** | **项目概览** |
 | <img src="./assets/readme/screenshots/writing.png" alt="LaTeX 编辑器与 PDF 预览" /> | <img src="./assets/readme/screenshots/overview.png" alt="进度图谱与 agent 改动" /> |
 

@@ -22,7 +22,7 @@
 
 | Projects | Experiments |
 | --- | --- |
-| <img src="./assets/readme/screenshots/projects.png" alt="Project list: one card per paper" /> | <img src="./assets/readme/screenshots/experiments.png" alt="Experiment log" /> |
+| <img src="./assets/readme/screenshots/projects.png" alt="Project list: one card per paper" /> | <img src="./assets/readme/screenshots/experiment-log.png" alt="Experiment log" /> |
 | **LaTeX writing** | **Project overview** |
 | <img src="./assets/readme/screenshots/writing.png" alt="LaTeX editor with PDF preview" /> | <img src="./assets/readme/screenshots/overview.png" alt="Progress graph and agent changes" /> |
 
