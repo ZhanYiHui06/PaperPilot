@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, FileText, Lightbulb, RefreshCw, 
 import { Button, EmptyState, Markdown, Spinner, cn } from '@renderer/ui';
 import { TRANSITIONS } from '@renderer/lib/motion';
 import type { LatexEngineProgress, LatexEngineStatus, LatexEngineType } from '@shared/types';
+import { PDF_VIEW_FLAGS } from './pdfView';
 
 export type CompilePhase = 'idle' | 'compiling' | 'success' | 'error';
 
@@ -210,7 +211,7 @@ function PreviewPanelComp(props: PreviewPanelProps): React.ReactElement {
         <div className="relative min-h-0 flex-1">
           <iframe
             title="PDF 预览"
-            src={`data:application/pdf;base64,${pdfBase64}`}
+            src={`data:application/pdf;base64,${pdfBase64}${PDF_VIEW_FLAGS}`}
             className="absolute inset-0 h-full w-full border-0 bg-surface"
           />
           <AnimatePresence>
